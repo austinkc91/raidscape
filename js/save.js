@@ -114,6 +114,7 @@
       contracts: { day: '', completed: false, ids: [], total: 0 },
       skills: defaultSkills(),
       lore: {},
+      storyTitle: null,
       explored: {},
       discoveries: {},
       unlockedWaystones: {},
@@ -563,13 +564,29 @@
     // else: keep starter defaults (valid against starter stash)
 
     // Lore journals already read (id -> true). Unknown junk is dropped and the
-    // map stays empty for older saves so first reads still award XP.
+    // map stays empty for older saves so first reads still award XP. Title-
+    // proving flags are the strict exception: they require a raw own-key true,
+    // so junk values ("false", 1, {}, []) can never normalize into earned
+    // lore. All other lore keys keep the classic truthy normalization.
     const lr = raw.lore && typeof raw.lore === 'object' && !Array.isArray(raw.lore) ? raw.lore : null;
     if (lr) {
       const keys = Object.keys(lr);
       for (let i = 0; i < keys.length; i++) {
-        if (typeof keys[i] === 'string' && keys[i].length > 0 && keys[i].length < 64 && lr[keys[i]]) out.lore[keys[i]] = true;
+        const strict = Object.prototype.hasOwnProperty.call(STORY_TITLE_LORE_FLAGS, keys[i]);
+        const val = strict ? lr[keys[i]] === true : !!lr[keys[i]];
+        if (typeof keys[i] === 'string' && keys[i].length > 0 && keys[i].length < 64 && val) out.lore[keys[i]] = true;
       }
+    }
+
+    // Active cosmetic Chronicle distinction: keep only a canonical title id
+    // that the current lore flags still prove. Forged, unknown or unearned
+    // values are cleared so older or tampered saves stay valid (no error).
+    const stt = raw.storyTitle;
+    if (typeof stt === 'string' && Object.prototype.hasOwnProperty.call(STORY_TITLES, stt)) {
+      const stNotes = STORY_TITLES[stt].lore;
+      let stEarned = true;
+      for (let i = 0; i < stNotes.length; i++) if (!out.lore[stNotes[i]]) { stEarned = false; break; }
+      if (stEarned) out.storyTitle = stt;
     }
 
     const usp = raw.unlockedSpawns && typeof raw.unlockedSpawns === 'object' && !Array.isArray(raw.unlockedSpawns) ? raw.unlockedSpawns : null;
@@ -1121,6 +1138,80 @@
     let n = 0;
     for (const k in data.lore) if (data.lore[k]) n++;
     return n;
+  }
+
+  // ---- Earned cosmetic personal titles (Chronicle distinctions) -----------
+  // Canonical title ids mapped to the exact lore plaque flags that prove the
+  // story (mirrors Collection CHRONICLE_STORIES). Purely cosmetic: never
+  // touches stats, gear, XP or items.
+  const STORY_TITLES = {
+    lantern_keeper: { label: 'Lantern Keeper', lore: ['poi_druid_stone_circle', 'poi_whispering_obelisk_grove', 'poi_blighted_root_hollow'] },
+    marsh_witness: { label: 'Marsh Witness', lore: ['poi_sunken_watchtower', 'poi_petrified_giants_ribcage', 'poi_hermits_alchemy_hut'] },
+    frostbound_witness: { label: 'Frostbound Witness', lore: ['poi_runic_monolith_ring', 'poi_frozen_cairn_altar'] },
+    tidebound_chronicler: { label: 'Tidebound Chronicler', lore: ['poi_shipwreck_cove', 'poi_smugglers_tidepool'] },
+  };
+
+  // Raw-true proof set: the exact lore flags that can prove a title, derived
+  // from the canonical map so selection and migration can never drift apart.
+  const STORY_TITLE_LORE_FLAGS = (function () {
+    const m = {};
+    for (const tid in STORY_TITLES) {
+      if (!Object.prototype.hasOwnProperty.call(STORY_TITLES, tid)) continue;
+      const notes = STORY_TITLES[tid].lore;
+      for (let j = 0; j < notes.length; j++) m[notes[j]] = true;
+    }
+    return m;
+  })();
+
+  function isStoryTitleId(id) {
+    return typeof id === 'string' && Object.prototype.hasOwnProperty.call(STORY_TITLES, id);
+  }
+
+  // A title is earned only when every proving plaque has actually been read
+  // (strict own-key + true check, so inherited/forged keys never count).
+  function storyTitleEarned(id) {
+    if (!isStoryTitleId(id)) return false;
+    const notes = STORY_TITLES[id].lore;
+    for (let i = 0; i < notes.length; i++) {
+      if (!(data.lore && Object.prototype.hasOwnProperty.call(data.lore, notes[i]) && data.lore[notes[i]] === true)) return false;
+    }
+    return true;
+  }
+
+  function storyTitleLabel(id) {
+    return isStoryTitleId(id) ? STORY_TITLES[id].label : null;
+  }
+
+  // Read-only list for UI selectors: [{ id, label, earned }].
+  function storyTitles() {
+    const list = [];
+    for (const id in STORY_TITLES) {
+      if (Object.prototype.hasOwnProperty.call(STORY_TITLES, id)) {
+        list.push({ id: id, label: STORY_TITLES[id].label, earned: storyTitleEarned(id) });
+      }
+    }
+    return list;
+  }
+
+  function getStoryTitle() {
+    return isStoryTitleId(data.storyTitle) && storyTitleEarned(data.storyTitle) ? data.storyTitle : null;
+  }
+
+  // Select or clear (explicit null only) the worn distinction. Cosmetic only,
+  // one durable write on a real change: undefined, unknown or unearned
+  // requests are refused with zero writes and zero mutation; a refused
+  // storage write rolls the in-memory value back exactly so a retry after
+  // storage recovery persists it once.
+  function setStoryTitle(id) {
+    const prev = isStoryTitleId(data.storyTitle) ? data.storyTitle : null;
+    let next;
+    if (id === null) next = null; // explicit clear only
+    else if (isStoryTitleId(id) && storyTitleEarned(id)) next = id;
+    else return false; // invalid input: no changes, no writes
+    if (next === prev) return true; // true no-op: zero writes
+    data.storyTitle = next;
+    if (!save()) { data.storyTitle = prev; return false; } // quota/rollback
+    return true;
   }
 
   // First-discovery record. Returns true only the first time a place is
@@ -2269,6 +2360,11 @@
     markLoreRead,
     isLoreRead,
     loreCount,
+    getStoryTitle,
+    setStoryTitle,
+    storyTitleEarned,
+    storyTitleLabel,
+    storyTitles,
     markDiscovered,
     isDiscovered,
     discoveredCount,
