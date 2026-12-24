@@ -160,12 +160,66 @@
       ['props/town-stall-'+(id==='storm'||id==='tide'?'fish':'goods'),-180,180,.7,45],
       ['props/town-well',0,-100,.75,30]
     ].map(([key,dx,dy,scale,radius])=>({key,dx,dy,scale,radius}));
+    // Native pilot hub streets: an octagonal market loop plus cardinal plaza
+    // access appended AFTER every preserved route/spur, so the first sixteen
+    // path geometries and all authored topology stay byte-identical. The ring
+    // and the Greenwarden supply road share their east/west axis by design.
+    let hubServices;
+    if(pilot){
+      const tx=town.x,ty=town.y;
+      paths.push([
+        [tx-900,ty-400],[tx-650,ty-730],[tx-250,ty-850],[tx,ty-850],[tx+250,ty-850],[tx+650,ty-730],
+        [tx+900,ty-400],[tx+1000,ty],[tx+900,ty+400],[tx+650,ty+730],[tx+250,ty+850],[tx,ty+850],
+        [tx-250,ty+850],[tx-650,ty+730],[tx-900,ty+400],[tx-1000,ty],[tx-900,ty-400]
+      ]);                                                       // octagonal market loop
+      paths.push([[tx,ty-850],[tx,ty-400],[tx,ty],[tx,ty+400],[tx,ty+850]]);   // north-south plaza access
+      paths.push([[tx-1000,ty],[tx,ty],[tx+1000,ty]]);         // east-west plaza access
+      hubServices=[
+        {id:'verdant:quest',role:'quest',name:'Greenwarden Lorekeeper',regionId:'verdant',x:tx-400,y:ty-120,approach:{x:tx-400,y:ty-65}},
+        {id:'verdant:provision',role:'provision',name:'Greenwarden Quartermaster',regionId:'verdant',x:tx+420,y:ty+120,approach:{x:tx+420,y:ty+65}},
+        {id:'verdant:relay',role:'relay',name:'Greenwarden Trail Guide',regionId:'verdant',x:tx,y:ty+430,approach:{x:tx,y:ty+370}}
+      ];
+      // Authored hub square: civic buildings, market stalls, wayfinding and
+      // two planted canopy trees on explicit quarter-turn facings. Radii are
+      // conservative covers of the canonical visible footprints and every
+      // pair is separated beyond its combined collision envelope; the plaza
+      // core, both cardinal streets and every service approach stay clear.
+      // Relocate the five inherited hub props onto the civic plan with
+      // conservative footprint-cover radii; other regions keep the legacy
+      // generic square untouched.
+      townProps[0].dx=-200;townProps[0].dy=-620;townProps[0].radius=156;townProps[0].rot=Math.PI/2;
+      townProps[1].dx=430;townProps[1].dy=-430;townProps[1].radius=175;townProps[1].rot=Math.PI;
+      townProps[2].dx=430;townProps[2].dy=430;townProps[2].radius=174;townProps[2].rot=0;
+      townProps[3].dx=240;townProps[3].dy=280;townProps[3].radius=58;townProps[3].rot=0;
+      townProps[4].dx=-260;townProps[4].dy=320;townProps[4].radius=41;townProps[4].rot=0;
+      townProps.push(
+        {key:'props/town-stall-produce',dx:-180,dy:-360,scale:.7,radius:58,rot:Math.PI/2},
+        {key:'props/town-stall-cloth',dx:-640,dy:420,scale:.7,radius:58,rot:Math.PI},
+        {key:'props/town-lamppost',dx:-120,dy:-300,scale:1.1,radius:12,rot:0},
+        {key:'props/town-lamppost',dx:180,dy:-300,scale:1.1,radius:12,rot:Math.PI/2},
+        {key:'props/town-lamppost',dx:-160,dy:160,scale:1.1,radius:12,rot:Math.PI},
+        {key:'props/town-bench',dx:-300,dy:120,scale:1,radius:49,rot:Math.PI/2},
+        {key:'props/town-bench',dx:300,dy:120,scale:1,radius:49,rot:3*Math.PI/2},
+        {key:'props/signpost',dx:150,dy:-150,scale:1,radius:15,rot:0},
+        {key:'props/roadside-stables',dx:640,dy:-180,scale:.8,radius:119,rot:Math.PI/2},
+        {key:'props/town-sawmill',dx:-750,dy:-300,scale:.8,radius:128,rot:0},
+        {key:'props/library-hall',dx:-430,dy:430,scale:.85,radius:121,rot:Math.PI/2},
+        {key:'props/tree-oak',dx:-620,dy:-160,scale:1,radius:34,rot:0},
+        {key:'props/tree-pine-2',dx:640,dy:300,scale:1,radius:22,rot:0},
+        // Gate-market stall: its body stands exactly one radius south of the
+        // east-gate brazier, so the brazier's own placement check finds the
+        // ground taken and the gate road keeps its full walking width.
+        {key:'props/town-stall-goods',dx:1158,dy:83,scale:.7,radius:58,rot:Math.PI}
+      );
+    }
     const profile={id,places,town,spawn,resource,zones,paths,camps,dangerZones,biome,localBounds:[w,h],
       authoredRouteIds:r.routes.map(p=>p.id),authoredRouteCount:authoredCount,additionalSpurs:spurs,
       landmarks:[{id:landmark.id,name:landmark.name,x:landmark.x,y:landmark.y,kind:'shrine',clearR:230,glow:accent}],
       dungeons,bossLairs:[bossLair],terrain:{feature:r.terrainFeature,base:elev,amplitude:amp,wavelength:wave,detail,phase:Object.keys(recipes).indexOf(id)*.79,
         ...(pilot?{landforms:copy(VERDANT_LANDFORMS)}:{})},
-      visual:{ground,road,accent,treeDensity:density,treeKinds,rockKey:'props/'+rock,landmarkKey:'props/'+mark,townProps},
+      visual:{ground,road,accent,treeDensity:density,treeKinds,rockKey:'props/'+rock,landmarkKey:'props/'+mark,townProps,
+        ...(pilot?{townClearance:1400}:{})},
+      ...(pilot?{hubServices}:{}),
       objectives:{gather:{placeId:resource.id,nodeType:biome.harvest},landmark:landmark.id,clearCamps:camps.map(c=>c.id),dungeons:dungeons.map(d=>d.id),boss:{placeId:boss.id,archetype:e.bossArchetype},extract:zones.map(z=>z.id)},
       status:{enabled:false,distinctBossImplemented:false,newItemDefinitionsIncluded:false,customHazardImplemented:false,terrainCollisionVerified:false}};
     const region=Object.assign(copy(base),{id,name:r.name,kicker:'CONTINENT · LEVEL '+r.minLevel+'+',desc:r.identity,risk:r.minLevel>=60?4:r.minLevel>=35?3:2,
