@@ -3634,7 +3634,23 @@
             const d = Math.hypot(e.x - fx.x, e.y - fx.y);
             if (d > fx.radius + e.r) continue;
             const ang = Math.atan2(e.y - fx.y, e.x - fx.x);
+            const hpBefore = e.hp;
             this._applyDamage(e, dmg, ang, 'magic', e.x, e.y, true);
+            // 32adventure-mage-enemy-counterplay: a well-timed Meteor that
+            // deals real HP damage to an ordinary heavy enemy mid heavy
+            // telegraph cancels that one charge and forces a real recovery,
+            // mirroring the shielded-ward shatter counter in affixes.js.
+            // Bosses (lich, warlord, treant, ...) keep their scripted slams,
+            // and a fully soaked ward (zero HP loss) never interrupts.
+            if (e.hp < hpBefore && e.alive && e.windup >= 0 && isHeavy(e.kind) &&
+                !(e.def && e.def.boss) && e.rank !== 'boss' && !e.isWorldBoss && !e.isSuperunique &&
+                typeof e.cancelWindup === 'function') {
+              e.cancelWindup();
+              e.attackCd = Math.max(e.attackCd || 0, 0.8);
+              if (RS.Render) {
+                RS.Render.spawnFloat('CAST BROKEN — SLAM INTERRUPTED', e.x, e.y - e.r - 44, '#ffd166', 13);
+              }
+            }
           }
           // Meteor blast bursts barrels and crates in its crater.
           const brk = this.world.breakables;
