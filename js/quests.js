@@ -1402,7 +1402,14 @@
   // credited once inside the same Save.tx transaction, and any refusal,
   // short stock, mismatch or quota/throw rolls back the full profile so a
   // retry after storage recovery grants exactly once. No coins, no XP.
+  // Nested-transaction safety: if another Save transaction is already open,
+  // its snapshot owns the only durable write — a nested begin/commit here
+  // would flush the outer profile (even half-staged mutations) early and a
+  // later outer abort could never undo it. Refuse before opening any
+  // transaction or touching any state; the caller retries once the outer tx
+  // closes. Ordinary shop rows are deliberately untouched.
   function buyBarterEntry(entry) {
+    if (!txSlotFree()) return { ok: false, msg: 'Commission busy — try again' };
     const mats = entry.materials;
     if (!Array.isArray(mats) || !mats.length) return { ok: false, msg: 'Barter unavailable' };
     const used = equippedCounts();
