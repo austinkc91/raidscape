@@ -1,0 +1,133 @@
+// Staged physical layout authoring: Starfall Expanse linked clone
+// (48,000 x 32,000). Pure authoring module. It derives the physical layout
+// from the compiled native star profile with exact doubled local anchors and
+// never registers, unlocks or mutates anything live: the shipped
+// 24,000 x 16,000 world, place ids, zone radii, dungeon floors, boss identity,
+// camp rosters, loot tables, region multipliers and the 600s raid timer all
+// stay untouched. Live gate creation and graph activation are a separate
+// audited integration step.
+(function(){
+  'use strict';
+  const RS = window.RS = window.RS || {};
+  const W = 48000, H = 32000;
+
+  // Future physical boundary approaches: the same route ids, destinations and
+  // sides as the native 24k atlas trunk links (exactly doubled anchors).
+  const gates = [
+    { routeId: 'route-6',  destination: 'aurora', x: 400,   y: 13496, name: 'Trail · Aurora Wilds' },
+    { routeId: 'route-9',  destination: 'ash',    x: 13512, y: 31600, name: 'Trail · Ashfall Dominion' },
+    { routeId: 'route-10', destination: 'dread',  x: 22484, y: 31600, name: 'Trail · Dreadmoor Reach' }
+  ];
+
+  // Authored district roads for the staged physical geography. Every anchor is
+  // a doubled native place or authored gate, so each new road meets the native
+  // circuit or a future boundary approach exactly.
+  const districtRoads = [
+    [[24000,16000],[18600,15400],[12800,14700],[6800,14100],[400,13496]],    // Bastion -> Aurora west gate
+    [[24000,16000],[20800,19800],[17600,25400],[13512,31600]],               // Bastion -> Ashfall south gate
+    [[25300,16000],[25000,20800],[23900,26200],[22484,31600]],               // Return Gate -> Dreadmoor south gate
+    [[24000,16000],[26400,19800],[27828,24218]],                             // Bastion -> Starfall Orefield
+    [[15440,18362],[19700,17300],[24000,16000]],                             // Skybridge Camp -> Bastion axis
+    [[36706,17302],[31800,22400],[26800,27800],[22484,31600]],               // Sentinel Crags -> Dreadmoor gate
+    [[25970,5420],[30200,7200],[33800,11400],[36706,17302]],                 // Astral Crypt -> Sentinel ridge
+    [[15440,18362],[12400,17200],[8230,15156]]                               // Skybridge -> Constellation shrine
+  ];
+
+  // Staged geography only: named districts inside the physical extent.
+  const districts = [
+    { name: 'Astral Bastion Market',          x: 24000, y: 16000 },
+    { name: 'Skybridge Camp Approach',        x: 15440, y: 18362 },
+    { name: 'Shattered Constellation Shrine', x: 8230,  y: 15156 },
+    { name: 'Celestial Beacon Shore',         x: 17180, y: 23976 },
+    { name: 'Astral Sentinel Crags',          x: 36706, y: 17302 },
+    { name: 'Emberfall South Pass',           x: 13512, y: 31600 },
+    { name: 'Dreadmoor South Gate',           x: 22484, y: 31600 }
+  ];
+
+  // Meaningful expanded settlement composition; the native five Astral
+  // Bastion props are kept verbatim ahead of these extras.
+  const extraTownProps = [
+    { key: 'props/wizard-tower',      dx: 60,  dy: -330, scale: 0.9, radius: 80 },
+    { key: 'props/ruin-pillar-short', dx: -60, dy: 330,  scale: 0.8, radius: 34 },
+    { key: 'props/lookout-ruin',      dx: -430, dy: -60, scale: 0.8, radius: 60 },
+    { key: 'props/brazier',           dx: 430, dy: 60,   scale: 0.9, radius: 24 }
+  ];
+
+  // Detached deep copy of every enumerable value. Non-enumerable metadata
+  // links (native dangerZones.continentProfile / zone.continentZones, set by
+  // the native runtime) are intentionally not copied; the staged build
+  // re-links them to its own profile and zone list below.
+  const detach = v => Array.isArray(v) ? v.map(detach)
+    : (v && typeof v === 'object')
+      ? Object.keys(v).reduce((o, k) => (o[k] = detach(v[k]), o), {})
+      : v;
+
+  const anchor2 = q => { const c = detach(q); c.x *= 2; c.y *= 2;
+    if (c.localX !== undefined) { c.localX *= 2; c.localY *= 2; }
+    return c; };
+  const anchorXY = q => { const c = detach(q); c.x *= 2; c.y *= 2; return c; };
+  const trail2 = t => (t || []).map(pt => [pt[0] * 2, pt[1] * 2]);
+
+  function buildStar() {
+    const native = RS.ContinentRuntime && RS.ContinentRuntime.getProfile('star');
+    const nativeRegion = RS.Regions.get('star');
+    if (!native || !nativeRegion) throw new Error('Physical star layout needs the compiled native star profile.');
+
+    const places = native.places.map(anchor2);
+    const town = anchor2(native.town);
+    const spawn = anchor2(native.spawn);
+    const resource = anchor2(native.resource);
+    const zones = native.zones.map(anchorXY);
+    const dungeons = native.dungeons.map(d => { const c = anchorXY(d); c.trail = trail2(d.trail); return c; });
+    const bossLairs = native.bossLairs.map(anchorXY);
+    const camps = native.camps.map(anchorXY);
+    // _gradientTier is a derived cache native tierOf() lazily writes onto raw
+    // zones; drop it on staged clones so tierOf recomputes from staged coords.
+    const dangerZones = native.dangerZones.map(q => {
+      const c = anchorXY(q); delete c._gradientTier; return c;
+    });
+    const landmarks = native.landmarks.map(anchorXY);
+    const paths = native.paths
+      .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
+      .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])));
+    const visual = detach(native.visual);
+    visual.townProps = (visual.townProps || []).concat(extraTownProps.map(detach));
+    const biome = detach(native.biome);
+    biome.poly = [[0,0],[W,0],[W,H],[0,H]];
+    biome.label = [town.x, town.y];
+
+    const profile = {
+      ...native,
+      places, town, spawn, resource, zones, paths, camps, dangerZones, landmarks, dungeons, bossLairs,
+      biome,
+      localBounds: [W, H],
+      authoredRouteIds: (native.authoredRouteIds || []).slice(),
+      authoredRouteCount: native.authoredRouteCount,
+      additionalSpurs: detach(native.additionalSpurs || []),
+      terrain: detach(native.terrain),
+      visual,
+      objectives: detach(native.objectives),
+      status: detach(native.status)
+    };
+
+    // Mirror the native runtime danger metadata (world_continent_runtime.js):
+    // non-enumerable links so resolveDanger/_gradientTier see the staged
+    // profile and the staged danger-zone list, without altering serialization.
+    Object.defineProperty(dangerZones, 'continentProfile', { value: profile });
+    for (const z of dangerZones) Object.defineProperty(z, 'continentZones', { value: dangerZones });
+
+    const region = detach(nativeRegion);
+    region.continentProfile = profile;
+    region.physicalBounds = { w: W, h: H };
+    region.spawn = anchor2(nativeRegion.spawn || native.spawn);
+    region.zones = zones;
+    region.bossLairs = bossLairs;
+    region.paths = paths;
+    region.mobCamps = camps;
+
+    return { region, profile, gates: gates.map(g => ({ ...g })), districts: districts.map(d => ({ ...d })) };
+  }
+
+  RS.PhysicalRegionLayouts = RS.PhysicalRegionLayouts || {};
+  RS.PhysicalRegionLayouts.star = buildStar;
+})();
