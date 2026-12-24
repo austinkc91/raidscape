@@ -324,8 +324,7 @@
     return 'unid__' + trueId;
   }
 
-  function buildSocketedDef(id, parsed) {
-    const baseDef = ensureItemDef(parsed.baseId);
+  function buildSocketedDef(id, parsed, baseDef) {
     if (!baseDef) return null;
     const out = {};
     for (const k in baseDef) out[k] = baseDef[k];
@@ -396,7 +395,7 @@
     }
     const parsed = parseSocketId(id);
     if (parsed) {
-      const def = buildSocketedDef(id, parsed);
+      const def = buildSocketedDef(id, parsed, ensureItemDef(parsed.baseId));
       if (def && RS.ITEMS) RS.ITEMS[id] = def;
       return def;
     }
@@ -1226,22 +1225,18 @@
     return archText + ' ' + bandText;
   }
 
-  // Cumulative socket bonus preview for the gem picker. Builds the actual
-  // projected variant through the SAME native builder the real socket action
-  // uses (parseSocketId → buildSocketId → ensureItemDef) and diffs it against
-  // the root base def, so only genuine socket mods ever enter the totals —
-  // inherent gear stats, enchants and passives cannot double count. Strictly
-  // read-only: no Save touch, no debit/credit, no storage writes.
+  // Build a temporary variant and subtract its base stats. Only ensureItemDef
+  // should register variants in the catalog shared with the Item Wiki.
   function socketBonusTotalHtml(def, socketIndex, gemKey) {
     const parsed = parseSocketId(def && def.id);
     if (!parsed || !validSocketIndex(socketIndex, parsed.count)) return '';
     if (parsed.sockets[socketIndex]) return '';
     if (!gemKey || !SOCKETABLES[gemKey]) return '';
-    const nextSockets = parsed.sockets.slice();
-    nextSockets[socketIndex] = gemKey;
-    const nextDef = ensureItemDef(buildSocketId(parsed.baseId, nextSockets));
-    const rootDef = ensureItemDef(parsed.baseId);
-    if (!nextDef || !rootDef) return '';
+    const rootDef = RS.ITEMS && RS.ITEMS[parsed.baseId];
+    if (!rootDef) return '';
+    // parseSocketId returns a fresh array, independent of the owned item.
+    parsed.sockets[socketIndex] = gemKey;
+    const nextDef = buildSocketedDef(buildSocketId(parsed.baseId, parsed.sockets), parsed, rootDef);
     const delta = function (stat) {
       const a = typeof nextDef[stat] === 'number' ? nextDef[stat] : 0;
       const b = typeof rootDef[stat] === 'number' ? rootDef[stat] : 0;
