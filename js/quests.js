@@ -284,6 +284,34 @@
         waystoneName: 'Reliquary Sanctum Waystone',
       },
     },
+    {
+      // Veilbound Expeditions — opening chapter. Opt-in narrative commission;
+      // sites are the real Druid Circle (2600,5800) and Whispering Obelisk
+      // (5800,1800) in the haven world. The `requires` chain enforces the
+      // circle → obelisk → alive-extraction order; rewards are deliberately
+      // small: 1 QP, 180 gp, one small XP lamp — no waystone, no stat bonus.
+      id: 'borrowed_dawn_lanterns',
+      title: 'Lanterns Beneath the Pines',
+      difficulty: 'Novice',
+      points: 1,
+      giverId: 'archivist',
+      giverName: 'Archivist Elara',
+      summary: 'Veilbound Expeditions chapter I — trace borrowed dawn-light from the Druid Circle to the Whispering Obelisk, in order, and extract alive.',
+      dialogue: {
+        intro: "My lanterns gutter at dawn, and the pines along the old ward-line are drinking light that was never theirs. This is Veilbound work — borrowed dawn-light, bleeding out of the Druid Circle and draining toward the Whispering Obelisk. Walk the line in order: the circle first, then the obelisk, and come back to me alive. I will not archive another missing expedition.",
+        inProgress: "The ward-line still hums out of order: the Druid Circle first, then the Whispering Obelisk, and only then a safe extraction. Borrowed light must be walked home the right way round.",
+        complete: "You traced the drain-line in order and carried the story back in one piece. The archive owes you — take these coins and a small lamp; its flame remembers the dawn you gave back. No ward-stone is yours for this, and no power but the truth of it.",
+      },
+      steps: [
+        { id: 'visit_circle', kind: 'reach_loc', x: 2600, y: 5800, r: 480, locName: 'Druid Circle', label: 'Reach the Druid Circle', goal: 1 },
+        { id: 'visit_obelisk', kind: 'reach_loc', x: 5800, y: 1800, r: 480, requires: 'visit_circle', locName: 'Whispering Obelisk', label: 'Reach the Whispering Obelisk', goal: 1 },
+        { id: 'extract_alive', kind: 'extract_any', requires: 'visit_obelisk', label: 'Extract safely from a raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 180,
+        items: [{ id: 'xp_lamp_small', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
@@ -360,6 +388,20 @@
     if (qState.status === 'complete') return step.goal;
     const v = qState.steps && typeof qState.steps[step.id] === 'number' ? qState.steps[step.id] : 0;
     return Math.min(step.goal, Math.max(0, Math.floor(v)));
+  }
+
+  // Optional per-step prerequisite (Veilbound chapter ordering): a step with
+  // `requires` only advances once the named earlier step of the same quest is
+  // at goal, so wrong-order site visits and premature extractions never count.
+  // Legacy quests carry no `requires`, so their progression is untouched.
+  function stepUnlocked(questDef, qState, step) {
+    if (!step || !step.requires) return true;
+    for (let i = 0; i < questDef.steps.length; i++) {
+      if (questDef.steps[i].id === step.requires) {
+        return stepProgress(questDef, qState, questDef.steps[i]) >= questDef.steps[i].goal;
+      }
+    }
+    return false;
   }
 
   function allStepsDone(questDef, qState) {
@@ -584,7 +626,7 @@
       if (!qSt.steps) qSt.steps = {};
       for (let j = 0; j < q.steps.length; j++) {
         const s = q.steps[j];
-        if ((s.kind === 'kill_kind' || s.kind === 'kill_named') && s.enemyKind === kind) {
+        if ((s.kind === 'kill_kind' || s.kind === 'kill_named') && s.enemyKind === kind && stepUnlocked(q, qSt, s)) {
           const prev = stepProgress(q, qSt, s);
           if (prev < s.goal) {
             qSt.steps[s.id] = prev + 1;
@@ -629,6 +671,7 @@
         const s = q.steps[j];
         if (s.kind !== 'reach_loc') continue;
         if (stepProgress(q, qSt, s) >= s.goal) continue;
+        if (!stepUnlocked(q, qSt, s)) continue;
         const d = Math.hypot(player.x - s.x, player.y - s.y);
         if (d <= (s.r || 450)) {
           qSt.steps[s.id] = s.goal;
@@ -665,6 +708,7 @@
         const s = q.steps[j];
         const prev = stepProgress(q, qSt, s);
         if (prev >= s.goal) continue;
+        if (!stepUnlocked(q, qSt, s)) continue;
         if (s.kind === 'extract_any') {
           qSt.steps[s.id] = s.goal;
           dirty = true;
