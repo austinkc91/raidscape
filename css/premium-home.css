@@ -416,7 +416,9 @@
 #settings-modal #settings-reset:hover { border-color: #e9a08a; }
 
 #settings-modal .settings-head {
-  background: rgba(12,16,11,.52);
+  /* Opaque themed fill: wins over style.css' #131b25 head so body rows
+     never bleed through the sticky header while scrolling. */
+  background: var(--rs-front-raised, #23251f);
   border-bottom: 1px solid var(--rs-front-soft-line);
 }
 

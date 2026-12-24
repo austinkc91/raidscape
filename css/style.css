@@ -8071,17 +8071,25 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   #item-detail .detail-salvage{grid-row:6;margin-top:5px;padding:3px 7px}
   #item-detail .detail-salvage .dsalv-head{margin-bottom:2px}
   #item-detail .detail-actions{grid-row:7;position:static;margin-top:5px;padding:0;gap:6px;flex-wrap:nowrap}
-  #item-detail .detail-actions .btn{min-width:0;white-space:nowrap}
-  /* Out-specifies the later premium-inventory wrap rule: one line per action. */
-  #item-detail.detail-sheet .detail-actions .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
+  #item-detail .detail-actions .btn{min-width:0}
+  /* Action labels stay readable: wrap inside the button when narrow (Close
+     stays one line); never ellipsis-clip or clamp to a fixed height. */
+  #item-detail.detail-sheet .detail-actions .btn{white-space:normal;overflow-wrap:anywhere;letter-spacing:.02em}
+  #item-detail.detail-sheet .detail-actions [data-detail-act="close-detail"]{white-space:nowrap}
   #item-detail .detail-actions .btn,
-  body.touch-ui #item-detail .detail-actions .btn{min-height:32px;height:32px;padding:4px 8px;font-size:10px}
+  body.touch-ui #item-detail .detail-actions .btn{min-height:32px;height:auto;padding:4px 8px;font-size:10px}
   #item-detail .detail-head{align-items:center}
   #item-detail .detail-ico{width:34px;height:34px}
   #item-detail .detail-salvage{margin-top:3px;padding:2px 7px}
   #item-detail .detail-salvage .dsalv-chips{gap:3px}
   #item-detail .detail-salvage .dsalv-chip{padding:1px 5px}
   #item-detail .ds-stat strong{white-space:normal}
+  /* True safe gutter for the pinned Close: header, description, VS WORN
+     comparison and set note keep their text clear of it at any scroll. */
+  #item-detail .detail-head,
+  #item-detail .detail-desc,
+  #item-detail .detail-compare,
+  #item-detail .ds-set-note{padding-right:64px}
 
   /* Quest journal: REWARDS and the Accept / Turn In button share the bottom row,
      so the pinned button never sits on top of the reward chips. */
