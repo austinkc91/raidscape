@@ -1113,21 +1113,18 @@
   //     desktop mouse position) is transformed to a world angle exactly once
   //     at the edge (getAim / the real raycast) and held while the source is
   //     held — a held stick never re-triggers through the rotating camera;
-  //   - movement intent re-latches only when the RAW screen direction enters
-  //     a new 45-degree sector, against the applied yaw at that edge, so an
-  //     intentional 90/180-degree turn happens once by shortest arc while
-  //     forward/strafe within a held sector never rotates the rig;
-  //   - camera-relative TRANSFORMED velocity never feeds the target: a
-  //     per-frame target recomputed from the transformed direction is a rigid
-  //     feedback loop (stage-1 review reproduced a held Right input orbiting
-  //     the camera 16.37 rad in 2 s).
+  //   - movement intent NEVER rotates the rig: plain movement (joystick/WASD,
+  //     back/strafe, analog sweeps) translates in the stable camera-relative
+  //     frame at the applied yaw and must not re-latch the heading — no
+  //     automatic 90/180 turns, no 45-degree sector steps, and no per-frame
+  //     feedback loop through the rotating view (stage-1 review reproduced a
+  //     held Right input orbiting the camera 16.37 rad in 2 s). Only deliberate
+  //     aim turns the camera/actor.
   // Damping is Camera.updateFacing's shortest-arc exponential fed with
   // actor=null; syncCamera renders exactly the applied yaw.
   // ---------------------------------------------------------------------------
   const CAM_AIM_EDGE = 0.03; // rad — ignore sub-degree aim jitter
-  const CAM_MOVE_SECTOR = Math.PI / 4; // 8 raw screen sectors for movement edges
   let _camAimSrc = null;   // raw source key of the latched aim edge
-  let _camMoveKey = null;  // sector key of the latched movement edge
   let _camMouseKey = null; // quantized desktop mouse position key
   let _camFacing = null;   // last latched world heading, shared with the actor
   let _camAimHeld = null;  // world aim latched for the CURRENT held stick edge
@@ -1137,7 +1134,6 @@
   // camera starts aligned behind the re-oriented hero (visibility preserved).
   function resetCameraFacing(x, y, yaw) {
     _camAimSrc = null;
-    _camMoveKey = null;
     _camMouseKey = null;
     _camAimHeld = null;
     _camFacing = yaw;
@@ -1206,31 +1202,15 @@
       }
       _camAimSrc = src;
       _camFacing = camera.targetYaw; // normalized latched world heading
-      _camMoveKey = null;            // aim release re-edges movement vs new view
     } else if (_camAimSrc !== null) {
       _camAimSrc = null;
       _camAimHeld = null;
-      _camMoveKey = null;
     }
-    // --- Movement intent: 8-sector RAW screen direction edges. ---
-    if (aim == null) {
-      const raw = input.getMove(null); // screen axes, orientation-independent
-      if (raw.x !== 0 || raw.y !== 0) {
-        let k = Math.round(Math.atan2(raw.y, raw.x) / CAM_MOVE_SECTOR);
-        k = ((k % 8) + 8) % 8;
-        if (k !== _camMoveKey) {
-          _camMoveKey = k;
-          // One transform at the edge with the APPLIED yaw: the latched world
-          // heading is exactly where the camera-relative velocity points now.
-          const v = camera.screenToWorldDir(raw.x, raw.y);
-          const latch = Math.atan2(v.y, v.x);
-          camera.setFacingTarget(latch);
-          _camFacing = latch;
-        }
-      } else {
-        _camMoveKey = null; // release: the next press re-latches vs current view
-      }
-    }
+    // --- Movement intent: never rotates the rig. ---
+    // input.getMove / player.update translate the actor in the stable
+    // camera-relative frame at the APPLIED yaw every frame; _camFacing keeps
+    // the last deliberate heading so the actor and camera hold behind it.
+    // Only the aim sources above may change the heading.
     camera.updateFacing(dt, null); // shortest-arc damp toward deliberate targets
   }
 
