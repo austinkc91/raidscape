@@ -210,6 +210,31 @@
       hideCompare();
       openDetail(id);
     });
+    // Keyboard activation for the rendered focusable Bank cells (role=button tabindex=0).
+    // Mirrors the pointer click on the same cell; nested interactive targets (e.g. the
+    // Quick Equip pill) keep their own native button behavior and are never hijacked here.
+    el.stashGrid.addEventListener('keydown', function (e) {
+      if (e.code !== 'Enter' && e.code !== 'Space') return;
+      const cell = e.target.closest('[data-item]');
+      if (!cell || cell !== e.target) return;
+      if (cell.getAttribute('role') !== 'button' || cell.getAttribute('tabindex') !== '0') return;
+      e.preventDefault();
+      const id = cell.getAttribute('data-item');
+      if (state.picking) {
+        const info = compatInfo(state.picking, id);
+        if (info.compat) assignPick(id);
+        else {
+          RS.Audio.deny();
+          const def = RS.ITEMS[id];
+          if (info.locked && def && RS.Equipment && RS.Equipment.lockReasonText) {
+            showCampToast(def.name + ': ' + RS.Equipment.lockReasonText(def, RS.Skills.level), 'warn');
+          }
+        }
+        return;
+      }
+      hideCompare();
+      openDetail(id);
+    });
     // Hover/focus comparison tooltip (desktop pointers only).
     function canHover() {
       return !(window.matchMedia && window.matchMedia('(hover: none)').matches);
