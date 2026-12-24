@@ -694,8 +694,13 @@
           RS.Render.spawnSparks(enemy.x, enemy.y - 8, 14, '#6ee2ff');
         }
         if (dist < 145) {
-          p.chillT = Math.max(p.chillT || 0, 2.4);
-          if (RS.Render) RS.Render.spawnFloat('CHILLED!', p.x, p.y - 36, '#6ee2ff', 12);
+          // Native campfire safe shelter also blocks this frost pulse chill;
+          // the ring VFX and pulse timer still run as canonical behavior.
+          const sheltered = !!(world && world.campfireAt && world.campfireAt(p.x, p.y));
+          if (!sheltered) {
+            p.chillT = Math.max(p.chillT || 0, 2.4);
+            if (RS.Render) RS.Render.spawnFloat('CHILLED!', p.x, p.y - 36, '#6ee2ff', 12);
+          }
         }
       }
     }
@@ -808,6 +813,7 @@
   function onEnemyDeath(enemy, combat) {
     if (!enemy || !enemy.affixes || !enemy.affixes.length) return;
     const p = combat && combat.player;
+    const world = combat && combat.world;
 
     // Fire-Enchanted: fiery death nova that damages nearby player!
     if (hasAffix(enemy, 'fire')) {
@@ -821,7 +827,10 @@
       if (combat && combat.camera) combat.camera.addShake(0.45);
       if (p && p.alive) {
         const d = Math.hypot(p.x - enemy.x, p.y - enemy.y);
-        if (d < 130) {
+        // Native campfire safe shelter blocks the fire nova HP damage; the
+        // explosion VFX/sound still play as canonical affix behavior.
+        const sheltered = !!(world && world.campfireAt && world.campfireAt(p.x, p.y));
+        if (d < 130 && !sheltered) {
           const ang = Math.atan2(p.y - enemy.y, p.x - enemy.x);
           const dmg = Math.max(6, Math.round(10 * (enemy.dmgMul || 1)));
           const applied = p.takeDamage(dmg, ang);
