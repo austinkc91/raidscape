@@ -200,11 +200,29 @@
       Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(carAngle) * carDist)),
       60, 260, rng
     );
+    // Veilbound cargo choice: the raid seed's own parity selects exactly one
+    // of two truthful caravan cargo profiles. Selection consumes no placement
+    // RNG, so placement for a given seed is identical across profiles and
+    // seed424/seed425 show opposite real cargo.
+    const cargoLantern = (((seed || 1) >>> 0) % 2) === 0;
+    const cargo = cargoLantern
+      ? {
+          encName: 'Guarded Lantern Caravan',
+          short: 'Lantern Caravan',
+          chestName: 'Lantern Caravan Coffer',
+          items: [{ id: 'bandage', count: 4 }, { id: 'herb', count: 3 }],
+        }
+      : {
+          encName: 'Guarded Rune Caravan',
+          short: 'Rune Caravan',
+          chestName: 'Rune Caravan Coffer',
+          items: [{ id: 'ore', count: 1 }, { id: 'rune_fire', count: 3 }],
+        };
     const carEnc = {
       id: 'enc_caravan',
       kind: 'caravan',
-      name: 'Guarded Treasure Caravan',
-      short: 'Treasure Caravan',
+      name: cargo.encName,
+      short: cargo.short,
       x: carSpot.x, y: carSpot.y,
       tier: (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(carSpot.x, carSpot.y, world).tier : 2,
       guards: [],
@@ -222,7 +240,7 @@
       const chest = makeEncounterContainer(world, {
         id: 'caravan_coffer_' + ((seed || 1) >>> 0),
         type: 'locker',
-        name: 'Caravan Treasure Coffer',
+        name: cargo.chestName,
         icon: 'locker',
         x: carSpot.x, y: carSpot.y,
         tier: Math.max(3, carEnc.tier + 1),
@@ -232,7 +250,8 @@
         caravanChest: true,
         guaranteedItems: [
           { id: 'coins', count: 140 + Math.floor(rng() * 120) },
-          { id: 'ore', count: 2 },
+          { id: cargo.items[0].id, count: cargo.items[0].count },
+          { id: cargo.items[1].id, count: cargo.items[1].count },
         ],
       });
       lootSys.containers.push(chest);
@@ -374,8 +393,8 @@
         id: 'obj_caravan',
         kind: 'encounter',
         encounterId: carEnc.id,
-        title: 'Plunder the Guarded Caravan',
-        short: 'Treasure Caravan',
+        title: 'Plunder the ' + cargo.short,
+        short: cargo.short,
         targetX: carEnc.x, targetY: carEnc.y,
         progress: 0, goal: 1, done: false,
         tier: carEnc.tier,
@@ -594,7 +613,7 @@
               RS.Render.spawnShockwave(enc.x, enc.y, 80);
               RS.Render.spawnFloat('CARAVAN COFFER UNLOCKED', enc.x, enc.y - 50, '#ffd166', 16);
             }
-            if (RS.UI && RS.UI.showHint) RS.UI.showHint('Caravan guards defeated — loot the Caravan Treasure Coffer!', 4);
+            if (RS.UI && RS.UI.showHint) RS.UI.showHint('Caravan guards defeated — loot the ' + ((enc.chest && enc.chest.name) || 'coffer') + '!', 4);
           }
         } else if (enc.kind === 'shrine' && (enc.wave === 1 || enc.wave === 2)) {
           // Only genuine deaths of this raid's actual current wave roster
