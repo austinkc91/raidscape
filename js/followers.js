@@ -905,6 +905,32 @@
     const ab = active.def.ability;
     if (!ab) return false;
     const s = active.stats;
+
+    // Savage Lunge gate: require an actual clear line to the target and a
+    // legal swept dash path BEFORE any hit, movement, cooldown or cast flash.
+    // A blocked lunge fails without consuming the ability; the follower keeps
+    // its normal collision-aware chase instead.
+    if (ab.id === 'lunge') {
+      if (!target || !target.alive) return false;
+      const w = lastCtx && lastCtx.world;
+      if (w && w.isBlocked && w.segBlocked) {
+        const gd = Math.hypot(target.x - active.x, target.y - active.y);
+        const gstep = Math.min(Math.max(0, gd - active.r - (target.r || 14) - 4), 110);
+        const ga = Math.atan2(target.y - active.y, target.x - active.x);
+        const gnx = active.x + Math.cos(ga) * gstep;
+        const gny = active.y + Math.sin(ga) * gstep;
+        let clear = !w.isBlocked(active.x, active.y, active.r) &&
+          !w.isBlocked(target.x, target.y, target.r || 14) &&
+          !w.segBlocked(active.x, active.y, target.x, target.y) &&
+          !w.isBlocked(gnx, gny, active.r);
+        for (let i = 1; i < 4 && clear; i++) {
+          const t = i / 4;
+          if (w.isBlocked(active.x + (gnx - active.x) * t, active.y + (gny - active.y) * t, active.r)) clear = false;
+        }
+        if (!clear) return false;
+      }
+    }
+
     active.abilityFlashT = 0.55;
     active.attackAnimT = 0.35;
 
@@ -935,7 +961,8 @@
     active.angle = ang;
 
     if (ab.id === 'lunge') {
-      // Dash toward enemy and deal 1.8x
+      // Dash toward enemy and deal 1.8x (gated above: only reachable when the
+      // line to the target and the swept dash path are clear)
       const d = Math.hypot(target.x - active.x, target.y - active.y);
       const step = Math.min(Math.max(0, d - active.r - target.r - 4), 110);
       const nx = active.x + Math.cos(ang) * step;
