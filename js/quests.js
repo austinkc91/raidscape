@@ -558,7 +558,11 @@
         const sib = QUESTS[i];
         if (sib.id === q.id || sib.fork !== q.fork) continue;
         if (questStatus(sib.id) !== 'not_started') {
-          return { ok: false, msg: 'The Lantern Oath is already sworn to ' + sib.giverName + ' — ' + sib.title + ' cannot be taken as well.' };
+          // Truthful lock: the sworn keeper/vow (sib) is the chosen context,
+          // and the refused clause names the REQUESTED quest (q) — never the
+          // already-chosen one, which home.js surfaces verbatim as the hub
+          // notice. Still a pure no-op: refusal precedes any transaction.
+          return { ok: false, msg: 'The Lantern Oath is already sworn to ' + sib.giverName + ' (“' + sib.title + '”) — ' + q.title + ' cannot be taken as well.' };
         }
       }
     }
