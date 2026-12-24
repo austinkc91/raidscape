@@ -1036,7 +1036,7 @@
         if (!def || !isSalvageable(def) || s.count <= 0) continue;
         const bid = baseItemId(s.id);
         if (!groups[bid]) groups[bid] = [];
-        groups[bid].push({ id: s.id, count: s.count, def: def, eq: eqMap[s.id] || 0, temper: RS.Save.getTemper ? RS.Save.getTemper(s.id) : 0 });
+        groups[bid].push({ id: s.id, count: s.count, def: def, eq: eqMap[s.id] || 0, temper: RS.Save.getTemper ? RS.Save.getTemper(s.id) : 0, enchant: RS.Save.getEnchantLevel ? RS.Save.getEnchantLevel(s.id) : 0 });
       }
       for (const bid in groups) {
         const g = groups[bid];
@@ -1048,13 +1048,17 @@
         // Keep best copy (index 0): keep max(1, eq) copies, salvage any extras
         const best = g[0];
         const keepBest = Math.max(1, best.eq);
-        if (best.count > keepBest) {
+        // Paid enchanted gear (real native enchant levels, incl. socketed
+        // variants) is never an automatic bulk salvage candidate, same as
+        // tempered gear. Manual deliberate salvage stays available.
+        if (best.count > keepBest && best.enchant === 0) {
           entries.push({ id: best.id, count: best.count - keepBest, def: best.def });
         }
         // Other variants of same base item: keep any equipped copies, salvage spares
         for (let k = 1; k < g.length; k++) {
           const item = g[k];
           if (item.temper > 0) continue; // never auto-salvage tempered gear
+          if (item.enchant > 0) continue; // never auto-salvage paid enchanted gear
           const spare = Math.max(0, item.count - item.eq);
           if (spare > 0) entries.push({ id: item.id, count: spare, def: item.def });
         }
@@ -1075,6 +1079,9 @@
         const slot = RS.Equipment ? RS.Equipment.slotOf(def) : def.slot;
         if (!slot || eqTierBySlot[slot] === undefined) continue;
         if (RS.Save.getTemper && RS.Save.getTemper(s.id) > 0) continue;
+        // Paid enchanted gear (incl. paid socketed enchanted variants) is
+        // never an automatic lower-tier candidate; manual salvage still works.
+        if (RS.Save.getEnchantLevel && RS.Save.getEnchantLevel(s.id) > 0) continue;
         const spare = Math.max(0, s.count - (eqMap[s.id] || 0));
         if (spare <= 0) continue;
         const ti = tierInfo(def);
