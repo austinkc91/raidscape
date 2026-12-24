@@ -943,7 +943,8 @@
     };
     const res = clueRunTransaction(function () {
       RS.Save.setRegionalVaultFlag(reg.regionId, 'started', true, true);
-      RS.Save.setActiveClue(intended, true);
+      // Keep the expected steps private even if the setter edits its input.
+      RS.Save.setActiveClue(deepCopyTrail(intended), true);
       if (!clueTrailCommitted(intended)) return { ok: false, msg: 'Ledger trail failed — profile intact' };
       const after = RS.Save.getRegionalVault(reg.regionId);
       if (!after || !after.started) return { ok: false, msg: 'Ledger trail failed — profile intact' };
@@ -1016,6 +1017,7 @@
     if (typeof actual.step !== 'number' || actual.step < 0 || actual.step >= actual.totalSteps) return false;
     if (actual.tier !== expected.tier || actual.step !== expected.step ||
         actual.totalSteps !== expected.totalSteps || actual.startedAt !== expected.startedAt) return false;
+    if (actual.regionId !== expected.regionId || actual.journalLoreId !== expected.journalLoreId) return false;
     if (actual.steps.length !== expected.steps.length) return false;
     try {
       if (JSON.stringify(actual.steps) !== JSON.stringify(expected.steps)) return false;
