@@ -289,12 +289,15 @@
   // immutable), so the native one-time Discovery system picks it up for free
   // via its 'landmark:<id>' entry — no Discovery, save or profile edits.
   // Sites are seed-stable, clear and off-route, 180–1100 units from the
-  // region's signature landmark; the tiny prop reuses existing art with a
-  // tasteful shrine-channel glow.
+  // region's signature landmark. The stone prop reuses existing art but is
+  // scaled to avatar height (<=80u) and stands on a small pedestal offset
+  // (pedOff) from the walkable discovery marker, so the hero is never
+  // occluded at the marker and the solid stone has a real footprint collider
+  // (pedR) without blocking the marker or its approach.
   const VEIL_ECHOES = {
-    verdant: { id: 'verdant-veil-echo', name: 'The Root That Remembers', prop: 'props/wild-obelisk', scale: 0.82, tint: '#7fae86', glow: '#7ce8a4', clearR: 150 },
-    storm: { id: 'storm-veil-echo', name: 'Siren’s Lost Bell', prop: 'props/waystone-shrine', scale: 0.76, tint: '#8fb8c9', glow: '#7fd4ff', clearR: 150 },
-    frost: { id: 'frost-veil-echo', name: 'Frostbound Lantern', prop: 'props/town-lamppost', scale: 0.9, tint: '#bcd9e8', glow: '#bfe8ff', clearR: 150 }
+    verdant: { id: 'verdant-veil-echo', name: 'The Root That Remembers', prop: 'props/wild-obelisk', scale: 0.18, tint: '#7fae86', glow: '#7ce8a4', clearR: 150, footprint: 32, pedR: 18, pedOff: 80 },
+    storm: { id: 'storm-veil-echo', name: 'Siren’s Lost Bell', prop: 'props/waystone-shrine', scale: 0.3, tint: '#8fb8c9', glow: '#7fd4ff', clearR: 150, footprint: 27, pedR: 15, pedOff: 80 },
+    frost: { id: 'frost-veil-echo', name: 'Frostbound Lantern', prop: 'props/town-lamppost', scale: 0.55, tint: '#bcd9e8', glow: '#bfe8ff', clearR: 150, footprint: 19, pedR: 12, pedOff: 80 }
   };
   function veilEcho(regionId) {
     return VEIL_ECHOES[regionId] || null;
