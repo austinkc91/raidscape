@@ -30,13 +30,13 @@
   display: flex; flex-wrap: wrap; justify-content: center; gap: 3px;
 }
 #hud.hud-premium .hud-state-notices .stone-panel { margin: 0; }
-/* Dungeon floor/room pill must never share the Objectives/Contract pill band:
-   out of flow and centered just below the deepest expanded drawer (measured
-   bottoms ~174/177/181px at 667/844/1024), clear of timer, vitals, map and
-   hero. Full text stays visible; nothing hidden or abbreviated. */
+/* Use the gap between the widest drawer pair and the minimap. */
 #hud.hud-premium #hud-dungeon-badge {
-  position: fixed; left: 50%; top: calc(var(--safe-t) + 186px);
-  transform: translateX(-50%); margin: 0; z-index: 7;
+  position: fixed; top: calc(var(--safe-t) + 101px);
+  left: max(55%, calc(var(--safe-l) + var(--hud-side) + 2 * var(--hud-rail) + 11px));
+  right: calc(var(--safe-r) + var(--hud-side) + var(--hud-dial) + 16px);
+  width: fit-content; margin: 0; z-index: 7;
+  flex-wrap: wrap; justify-content: center; white-space: normal; text-align: center;
 }
 #hud.hud-premium .orbs {
   width: var(--hud-vitals); display: grid; gap: 2px; flex: none;
