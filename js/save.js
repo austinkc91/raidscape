@@ -9,6 +9,11 @@
   // a hidden regional vault. Whitelisted so unknown/inherited keys in old
   // saves can never enter the profile.
   const REGIONAL_VAULT_REGIONS = ['verdant'];
+  // 34adv: regions with authored persistent earned-story chains. Mirrors the
+  // regional clue whitelist today; kept separate so story stays its own store.
+  const STORY_REGIONS = ['verdant'];
+  const LEDGER = 'verdant_lantern_vault_journal';
+  const VAULT_UNLOCK = 'verdant_lantern_vault_unlocked';
   function freshOnboarding() {
     return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
   }
@@ -138,6 +143,7 @@
       diaries: { progress: {}, claimed: {} },
       market: { tick: 0, lastTickAt: 0, prices: {}, event: null, trades: 0 },
       clues: { active: null, completed: { easy: 0, medium: 0, hard: 0, elite: 0 }, totalCompleted: 0, regional: {} },
+      story: { checkpoints: {} },
       enchantments: {},
       blueprints: {},
       followers: { activeId: null, stance: 'follow', roster: {} },
@@ -576,15 +582,15 @@
     // else: keep starter defaults (valid against starter stash)
 
     // Lore journals already read (id -> true). Unknown junk is dropped and the
-    // map stays empty for older saves so first reads still award XP. Title-
-    // proving flags are the strict exception: they require a raw own-key true,
+    // map stays empty for older saves so first reads still award XP. Title and
+    // trail flags are the strict exception: they require a raw own-key true,
     // so junk values ("false", 1, {}, []) can never normalize into earned
     // lore. All other lore keys keep the classic truthy normalization.
     const lr = raw.lore && typeof raw.lore === 'object' && !Array.isArray(raw.lore) ? raw.lore : null;
     if (lr) {
       const keys = Object.keys(lr);
       for (let i = 0; i < keys.length; i++) {
-        const strict = Object.prototype.hasOwnProperty.call(STORY_TITLE_LORE_FLAGS, keys[i]);
+        const strict = keys[i] === LEDGER || Object.prototype.hasOwnProperty.call(STORY_TITLE_LORE_FLAGS, keys[i]);
         const val = strict ? lr[keys[i]] === true : !!lr[keys[i]];
         if (typeof keys[i] === 'string' && keys[i].length > 0 && keys[i].length < 64 && val) out.lore[keys[i]] = true;
       }
@@ -1001,6 +1007,14 @@
         }
         out.clues.regional = reg;
       }
+    }
+
+    // Rebuild the two milestones from native proof, including for saves
+    // predating story or saved with an empty checkpoint list. A journal
+    // read alone may have been blocked from starting by an active clue.
+    const vault = out.clues.regional.verdant;
+    if (out.lore[LEDGER] === true && vault && vault.started === true) {
+      out.story.checkpoints.verdant = vault.unlocked === true ? [LEDGER, VAULT_UNLOCK] : [LEDGER];
     }
 
     // Combat followers & pets (18-pets-followers, backwards-compatible).
@@ -2408,6 +2422,54 @@
     return r;
   }
 
+  // ---- 34adv persistent earned story checkpoints ---------------------------
+  // Narrative/discovery milestones genuinely earned by native flows (the
+  // journal-anchored trail start, the vault unlock) persist across MIA/KIA
+  // and reload: carried gear, cache and rewards are still lost without
+  // protection, but earned story never regresses. Writes happen only from
+  // the owning native transaction (skipSave; the tx commit is the single
+  // write); reads are consumed by the pure ContinentProgression views.
+  // Idempotent: a replay or orphan re-anchor can never duplicate a checkpoint.
+  function ensureStoryList(regionId) {
+    if (!data.story || typeof data.story !== 'object' || Array.isArray(data.story)) {
+      data.story = { checkpoints: {} };
+    }
+    let cps = data.story.checkpoints;
+    if (!cps || typeof cps !== 'object' || Array.isArray(cps)) {
+      cps = {};
+      data.story.checkpoints = cps;
+    }
+    let list = cps[regionId];
+    if (!Array.isArray(list)) {
+      list = [];
+      cps[regionId] = list;
+    }
+    return list;
+  }
+
+  function getStoryCheckpoints(regionId) {
+    if (STORY_REGIONS.indexOf(regionId) < 0) return [];
+    const checkpoints = data.story && data.story.checkpoints;
+    const list = checkpoints && Object.prototype.hasOwnProperty.call(checkpoints, regionId)
+      ? checkpoints[regionId] : null;
+    return Array.isArray(list) ? list.slice() : [];
+  }
+
+  function recordStoryCheckpoint(regionId, checkpointId, skipSave) {
+    if (STORY_REGIONS.indexOf(regionId) < 0) return null;
+    if (typeof checkpointId !== 'string' || !checkpointId) return null;
+    const list = ensureStoryList(regionId);
+    if (list.indexOf(checkpointId) === -1) list.push(checkpointId);
+    if (!skipSave) save();
+    return list.slice();
+  }
+
+  function isStoryCheckpointEarned(regionId, checkpointId) {
+    if (STORY_REGIONS.indexOf(regionId) < 0) return false;
+    if (typeof checkpointId !== 'string' || !checkpointId) return false;
+    return getStoryCheckpoints(regionId).indexOf(checkpointId) !== -1;
+  }
+
   RS.Save = {
     getWildernessPiles,
     addWildernessPile,
@@ -2453,6 +2515,9 @@
     recordClueCompleted,
     getRegionalVault,
     setRegionalVaultFlag,
+    getStoryCheckpoints,
+    recordStoryCheckpoint,
+    isStoryCheckpointEarned,
     getCombatStance,
     setCombatStance,
     getQuests,

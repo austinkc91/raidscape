@@ -868,6 +868,10 @@
       regionId: 'verdant',
       loreId: 'verdant_lantern_vault_journal',
       tier: 'easy',
+      // 34adv: the authored story checkpoint earned when this region's clue
+      // finale actually unlocks the vault. Durable via Save's story store so
+      // earned narrative survives MIA/KIA; never grants anything itself.
+      finaleCheckpoint: 'verdant_lantern_vault_unlocked',
     },
   };
 
@@ -948,6 +952,16 @@
       if (!clueTrailCommitted(intended)) return { ok: false, msg: 'Ledger trail failed — profile intact' };
       const after = RS.Save.getRegionalVault(reg.regionId);
       if (!after || !after.started) return { ok: false, msg: 'Ledger trail failed — profile intact' };
+      // 34adv durable earned story: legitimately anchoring the trail by the
+      // journal is also an authored narrative checkpoint. Same single commit;
+      // idempotent, so an orphan re-anchor never duplicates and a failed
+      // write aborts the whole attempt with zero persistence.
+      if (RS.Save.recordStoryCheckpoint && RS.Save.isStoryCheckpointEarned) {
+        RS.Save.recordStoryCheckpoint(reg.regionId, reg.loreId, true);
+        if (!RS.Save.isStoryCheckpointEarned(reg.regionId, reg.loreId)) {
+          return { ok: false, msg: 'Ledger trail failed — profile intact' };
+        }
+      }
       RS.Save.txDefer(function () {
         if (RS.Render && journalCon) RS.Render.spawnFloat('THE LEDGER NAMES A VAULT', journalCon.x, journalCon.y - 56, '#5fe0a0', 15);
         showToast('THE LANTERN-KEEPER\'S LEDGER', 'Two digs lie hidden in Verdant Hollow. Follow the marks and unseal what they name.', '#5fe0a0');
@@ -1539,6 +1553,18 @@
         const sealAfter = RS.Save.getRegionalVault(clue.regionId);
         if (!sealAfter || !sealAfter.unlocked) {
           return { ok: false, msg: 'Vault seal failed — trail intact' };
+        }
+        // 34adv durable earned story: actually unlocking the vault earns the
+        // authored finale checkpoint in the same single commit. Idempotent;
+        // a failed write aborts with zero persistence (the flag above rolls
+        // back with it).
+        const regFinale = regionalClueByLore(clue.journalLoreId);
+        if (regFinale && regFinale.finaleCheckpoint &&
+            RS.Save.recordStoryCheckpoint && RS.Save.isStoryCheckpointEarned) {
+          RS.Save.recordStoryCheckpoint(clue.regionId, regFinale.finaleCheckpoint, true);
+          if (!RS.Save.isStoryCheckpointEarned(clue.regionId, regFinale.finaleCheckpoint)) {
+            return { ok: false, msg: 'Vault seal failed — trail intact' };
+          }
         }
         const ls = ctx.lootSys;
         if (ls && Array.isArray(ls.containers)) {
@@ -2421,6 +2447,16 @@
         }
       }
       titleSelHtml += '</div></div>';
+      if (RS.ContinentProgression && RS.ContinentProgression.storyProgress) {
+        const trail = RS.ContinentProgression.storyProgress('verdant');
+        const hint = trail.complete ? 'Vault unsealed.' :
+          trail.nextCheckpointId === REGIONAL_CLUES.verdant.loreId ?
+            'Read the ledger in Verdant Hollow to start the trail.' :
+            'Follow the two dig marks in Verdant Hollow to unseal the vault.';
+        chronHtml += '<div class="chronicle-trail" style="margin:6px 0;font-size:12px;line-height:1.4;">' +
+          '<strong>The Lantern-Keeper’s Ledger · ' + trail.completedCheckpoints.length + '/' + trail.total +
+          '</strong><br>' + hint + '</div>';
+      }
       chronHtml += titleSelHtml;
       for (let s = 0; s < CHRONICLE_STORIES.length; s++) {
         const st = CHRONICLE_STORIES[s];
