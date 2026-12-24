@@ -254,6 +254,23 @@
       req: { herblore: 10 }, discovery: 'landmark:verdant-landmark',
       discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
       inputs: [{ id: 'herb', n: 2 }, { id: 'ranarr_herb', n: 1 }, { id: 'rune_frost', n: 1 }] },
+    // Discovery-gated Runecrafting transmutation: the Veil Rune Prism refines
+    // a surplus element batch (3 runes + 1 runic essence) into 2 of the
+    // opposite element. Deliberately net-negative in item value (116 in vs
+    // 60 out) — the value is element flexibility, not profit — and both
+    // directions stay locked behind Runecrafting 10 plus the same persisted
+    // Verdant Crown landmark discovery as the veil draught. Craft runs
+    // through the existing durable txCommit path: one write with XP, full
+    // rollback on no-op/short/throw/quota, stash-only debits (equipped runes
+    // are never touched).
+    { id: 'veil_prism_frost', cat: 'runecrafting', skill: 'runecrafting', out: 'rune_frost', count: 2, xp: 8, batch: true,
+      req: { runecrafting: 10 }, discovery: 'landmark:verdant-landmark',
+      discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
+      inputs: [{ id: 'rune_fire', n: 3 }, { id: 'ether', n: 1 }] },
+    { id: 'veil_prism_fire', cat: 'runecrafting', skill: 'runecrafting', out: 'rune_fire', count: 2, xp: 8, batch: true,
+      req: { runecrafting: 10 }, discovery: 'landmark:verdant-landmark',
+      discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
+      inputs: [{ id: 'rune_frost', n: 3 }, { id: 'ether', n: 1 }] },
     { id: 'cooked_shark', cat: 'provisions', skill: 'crafting', out: 'cooked_shark', count: 1, xp: 145, batch: true,
       req: { crafting: 25 },
       inputs: [{ id: 'raw_shark', n: 1 }, { id: 'willow_logs', n: 1 }] },
