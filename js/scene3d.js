@@ -15423,7 +15423,9 @@
     // Collect the unique model ids this world needs. Dungeon interiors only
     // load the dungeon models they place (walls, arches, pillars, braziers and
     // kind dressing) instead of every overworld prop/veg/structure model;
-    // overworld worlds skip the dungeons/* family entirely.
+    // overworld worlds demand-load only the dungeon-family models their
+    // authored scenic sites actually place (e.g. Aurora's crystal clusters),
+    // never the kit.
     const ids = [];
     const seen = {};
     function want(id) {
@@ -15443,9 +15445,19 @@
       // demand-loaded from the current world's actual prop list.
       const cohortProps = RS.ContinentLandmarks?.propModels || {};
       const activeCohortKeys = new Set((world?.props || []).filter(p => p && p.key && !p.fireOnly).map(p => p.key));
+      // Outdoor placed dungeon-family demand: only scenic-site placements
+      // (continentScenery) of registered, non-fireOnly keys demand-load their
+      // exact GLB once (want() dedupes repeats). Legacy mine dressing and
+      // unplaced ids keep the frozen overworld selection.
+      const placedDungeonKeys = new Set((world?.props || [])
+        .filter(p => p && p.key && !p.fireOnly && p.continentScenery && p.key.indexOf('dungeons/') === 0)
+        .map(p => p.key));
       for (const key in PROP_MODELS) {
-        if (key.indexOf('dungeons/') === 0) continue;
-        if (Object.prototype.hasOwnProperty.call(cohortProps, key) && !activeCohortKeys.has(key)) continue;
+        if (key.indexOf('dungeons/') === 0) {
+          if (!placedDungeonKeys.has(key)) continue;
+        } else if (Object.prototype.hasOwnProperty.call(cohortProps, key) && !activeCohortKeys.has(key)) {
+          continue;
+        }
         const spec = PROP_MODELS[key];
         if (spec && spec.model) want(spec.model);
       }
