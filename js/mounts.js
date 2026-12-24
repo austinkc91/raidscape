@@ -828,7 +828,7 @@
       if (hp <= 0) sub.textContent = 'INJURED';
       else if (state.lockout > 0) sub.textContent = Math.ceil(state.lockout) + 's';
       else if (state.mounted) sub.textContent = state.winded ? 'WINDED' : (Math.round((state.stamina / state.maxStamina) * 100) + '%');
-      else sub.textContent = 'M · ' + hp + 'HP';
+      else sub.textContent = 'N · ' + hp + 'HP';
     }
     if (fill) {
       let pct = 100;
@@ -1347,7 +1347,7 @@
     return '<div class="stables-box" id="stables-box">' +
       '<div class="stables-head">' +
         '<span>CAMP STABLES &amp; MOUNTS</span>' +
-        '<span>Tap Mount button in raid (M on desktop) · Knocked off on hit</span>' +
+        '<span>Tap Mount button in raid (N on desktop) · Knocked off on hit</span>' +
       '</div>' +
       '<div class="stables-grid">' + cards + '</div>' +
     '</div>';
