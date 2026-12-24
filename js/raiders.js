@@ -737,12 +737,22 @@
       r.attackAnimT = 0.42;
       r.attackAnimKind = 'melee';
       const dmg = Math.max(4, Math.round(r.tierDef.dmg * (0.85 + state.rng() * 0.35)));
-      m.hp -= dmg;
-      m.hitFlash = 1;
-      m.hpBarT = 3.0;
-      m.hitAnimT = 0.2;
-      c.spawnSplat(m, String(dmg), 'hit', false);
-      RS.Render.spawnSparks(m.x, m.y - 8, 5, r.tierDef.color);
+      // Native elite ward absorbs first (same canonical path as Enemy.hit),
+      // then only the unabsorbed remainder lands on real HP.
+      let applied = dmg;
+      if (RS.Affixes && RS.Affixes.absorbDamage) applied = RS.Affixes.absorbDamage(m, dmg, c, m.x, m.y);
+      if (applied > 0) {
+        m.hp -= applied;
+        m.hitFlash = 1;
+        m.hpBarT = 3.0;
+        m.hitAnimT = 0.2;
+        c.spawnSplat(m, String(applied), 'hit', false);
+        RS.Render.spawnSparks(m.x, m.y - 8, 5, r.tierDef.color);
+      } else {
+        // Fully soaked by the ward: blue 0 splat, no raw-damage hitsplat.
+        m.hitAnimT = 0.1;
+        c.spawnSplat(m, '0', 'miss', false);
+      }
       if (m.hp <= 0) {
         m.hp = 0;
         m.die(c, ang);
