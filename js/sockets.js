@@ -324,8 +324,7 @@
     return 'unid__' + trueId;
   }
 
-  function buildSocketedDef(id, parsed) {
-    const baseDef = ensureItemDef(parsed.baseId);
+  function buildSocketedDef(id, parsed, baseDef) {
     if (!baseDef) return null;
     const out = {};
     for (const k in baseDef) out[k] = baseDef[k];
@@ -396,7 +395,7 @@
     }
     const parsed = parseSocketId(id);
     if (parsed) {
-      const def = buildSocketedDef(id, parsed);
+      const def = buildSocketedDef(id, parsed, ensureItemDef(parsed.baseId));
       if (def && RS.ITEMS) RS.ITEMS[id] = def;
       return def;
     }
@@ -1226,6 +1225,60 @@
     return archText + ' ' + bandText;
   }
 
+  // Build a temporary variant and subtract its base stats. Only ensureItemDef
+  // should register variants in the catalog shared with the Item Wiki.
+  function socketBonusTotalHtml(def, socketIndex, gemKey) {
+    const parsed = parseSocketId(def && def.id);
+    if (!parsed || !validSocketIndex(socketIndex, parsed.count)) return '';
+    if (parsed.sockets[socketIndex]) return '';
+    if (!gemKey || !SOCKETABLES[gemKey]) return '';
+    const rootDef = RS.ITEMS && RS.ITEMS[parsed.baseId];
+    if (!rootDef) return '';
+    // parseSocketId returns a fresh array, independent of the owned item.
+    parsed.sockets[socketIndex] = gemKey;
+    const nextDef = buildSocketedDef(buildSocketId(parsed.baseId, parsed.sockets), parsed, rootDef);
+    const delta = function (stat) {
+      const a = typeof nextDef[stat] === 'number' ? nextDef[stat] : 0;
+      const b = typeof rootDef[stat] === 'number' ? rootDef[stat] : 0;
+      return Math.round((a - b) * 10000) / 10000;
+    };
+    const pctTxt = function (v) {
+      const p = v * 100;
+      return Math.abs(p - Math.round(p)) < 1e-6 ? String(Math.round(p)) : String(Math.round(p * 10) / 10);
+    };
+    const firstNonZero = function () {
+      for (let i = 0; i < arguments.length; i++) {
+        const v = delta(arguments[i]);
+        if (v) return v;
+      }
+      return 0;
+    };
+    const parts = [];
+    const addPct = function (v, label) { if (v) parts.push('+' + pctTxt(v) + '% ' + label); };
+    addPct(delta('fireDamage'), 'Fire damage');
+    addPct(delta('frostDamage'), 'Frost damage');
+    addPct(delta('stormDamage'), 'Storm damage');
+    addPct(delta('meleeDamageMul'), 'Melee damage');
+    addPct(delta('rangedDamageMul'), 'Ranged damage');
+    addPct(delta('magicDamageMul'), 'Magic damage');
+    addPct(delta('moveSpeedMul'), 'Move speed');
+    // Attack/cast and accuracy trios are parallel per-style stats the gem
+    // descriptions present as one bonus — show the bucket once, never thrice.
+    addPct(firstNonZero('meleeSpeedMul', 'magicSpeedMul', 'rangedSpeedMul'), 'Attack/Cast speed');
+    addPct(firstNonZero('meleeAccuracy', 'magicAccuracy', 'rangedAccuracy'), 'Accuracy');
+    addPct(delta('critChance'), 'Crit chance');
+    addPct(delta('critMult'), 'Crit damage');
+    addPct(delta('dr'), 'Damage resistance');
+    addPct(delta('manaCostReduction'), 'Mana cost reduction');
+    const hp = delta('bonusHp'); if (hp) parts.push('+' + hp + ' Hitpoints');
+    const mana = delta('manaBonus'); if (mana) parts.push('+' + mana + ' Mana');
+    const regen = delta('manaRegenBonus'); if (regen) parts.push('+' + (Math.round(regen * 10) / 10) + '/s Mana regen');
+    const loh = delta('lifeOnHit'); if (loh) parts.push('+' + loh + ' Life on hit');
+    const prayer = delta('prayerBonus'); if (prayer) parts.push('+' + prayer + ' Prayer');
+    if (!parts.length) return '';
+    return 'Socket Total: ' + parts.join(', ');
+  }
+
   function renderDetailExtra(def, detailEl) {
     if (!detailEl) return;
     let box = document.getElementById('rs-detail-sockets');
@@ -1334,9 +1387,11 @@
               const av = availGems[gIdx];
               const g = av.info;
               const bonusTxt = isWeapon ? g.weaponDesc : g.armorDesc;
+              const totalTxt = socketBonusTotalHtml(def, i, g.key);
               h += '<button type="button" class="rs-gem-choice" data-sock-act="do-socket" data-item="' + def.id + '" data-idx="' + i + '" data-gem="' + g.itemId + '">' +
                 '<span class="rs-gc-ico">' + RS.Items.icon(g.itemId) + '</span>' +
-                '<span class="rs-gc-info"><strong>' + g.name + ' <em>×' + av.count + '</em></strong><span>' + bonusTxt + '</span></span>' +
+                '<span class="rs-gc-info"><strong>' + g.name + ' <em>×' + av.count + '</em></strong><span>' + bonusTxt + '</span>' +
+                (totalTxt ? '<span class="rs-gc-total">' + totalTxt + '</span>' : '') + '</span>' +
                 '<span class="rs-gc-go">INSERT</span>' +
               '</button>';
             }
