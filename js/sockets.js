@@ -1192,6 +1192,11 @@
   // Public, strictly-scoped omen read: {archetype, socketBand} or null.
   function readOmen(unidentifiedId) {
     if (!isUnidentifiedId(unidentifiedId)) return null;
+    // Fail closed BEFORE any definition work: when a bank profile is loaded,
+    // an exact id the bank does not hold has nothing to read, and reading it
+    // must never materialize arbitrary unowned definitions into RS.ITEMS.
+    // stashCount is a pure raw-stash scan (no def lookup), so this is read-only.
+    if (RS.Save && RS.Save.data && Array.isArray(RS.Save.data.stash) && RS.Save.stashCount(unidentifiedId) <= 0) return null;
     const def = ensureItemDef(unidentifiedId);
     if (!def || !def.unidentified || !def.hiddenId) return null;
     if (isUnidentifiedId(def.hiddenId)) return null; // never omen a veil-of-a-veil
