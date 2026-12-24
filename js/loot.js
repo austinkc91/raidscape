@@ -1743,6 +1743,311 @@
   // Minimap diamond colours per harvest node kind.
   const NODE_MAP = { ore: '#ff8a3d', wood: '#e6c47c', herb: '#8fe3b4', fish: '#7fc8ff', scrap: '#9fd0ff' };
 
+  // Physical 48k trail forage / cache pockets. Opt-in only: a continent
+  // region that explicitly declares physicalBounds 48000x32000 (the native
+  // continent extent resolvePhysicalBounds accepts). Legacy 24k regions and
+  // any non-physical world keep byte-identical layouts: this runs strictly
+  // AFTER the authored ring/portal generation, appends only, and draws from
+  // a separate deterministic per-route RNG stream so the core generator
+  // sequence (and every existing prefix hash) is untouched. No profile,
+  // region or extent data is mutated; no rare/locked/moonlit/extra-roll
+  // variants are ever produced — pockets are ordinary tier-1 harvest nodes
+  // and crate/barrel/wreck caches placed along authored trail corridors,
+  // 120-800px off-road, >1000px from every named place, hero-reachable via
+  // a real isBlocked(…,15) line-of-walk to the nearest route.
+  const TRAIL_POCKET_W = 48000, TRAIL_POCKET_H = 32000;
+  const TRAIL_NODE_QUOTA = 18, TRAIL_CONTAINER_QUOTA = 6;
+
+  function buildTrailPockets(world, seed) {
+    const pb = world.region && world.region.physicalBounds;
+    if (!world.continentProfile || !pb) return;
+    if (pb.w !== TRAIL_POCKET_W || pb.h !== TRAIL_POCKET_H) return;
+    if (world.w !== TRAIL_POCKET_W || world.h !== TRAIL_POCKET_H) return;
+    const p = world.continentProfile;
+    const routes = p.paths || [];
+    if (!routes.length) return;
+    const W = world.w, H = world.h;
+    const existingN = world.nodes || [], existingC = world.containers || [];
+    const zoneList = world.zones || [], lairList = world.bossLairs || [];
+    const placed = []; // {x,y,r,li} new pockets this pass
+
+    // Deterministic per-route streams, derived after the core sequence.
+    const routeStream = (li) => U.mulberry32(((seed >>> 0) ^ Math.imul(li + 1, 0x9E3779B1) ^ 0x5f37a3d7) >>> 0);
+    // Shared pocket seed stream (containers/nodes draws) — separate from
+    // every generator rng above.
+    const prng = U.mulberry32(((seed >>> 0) ^ 0x2f6e5b13 ^ 0x74a1c0de) >>> 0);
+
+    const nearestRoute = (x, y) => {
+      let best = { d: Infinity, x: 0, y: 0, l: 0 };
+      for (let l = 0; l < routes.length; l++) {
+        const line = routes[l];
+        for (let i = 1; i < line.length; i++) {
+          const ax = line[i - 1][0], ay = line[i - 1][1], dx = line[i][0] - ax, dy = line[i][1] - ay;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+          const qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(x - qx, y - qy);
+          if (d < best.d) best = { d, x: qx, y: qy, l };
+        }
+      }
+      return best;
+    };
+
+    // Sample candidate offsets along each route: 150-710px perpendicular to
+    // the authored trail, both sides, with deterministic jitter.
+    const pools = routes.map((line, li) => {
+      const rng = routeStream(li);
+      const segs = [];
+      let total = 0;
+      for (let i = 1; i < line.length; i++) {
+        const dx = line[i][0] - line[i - 1][0], dy = line[i][1] - line[i - 1][1];
+        const len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        segs.push({ ax: line[i - 1][0], ay: line[i - 1][1], dx, dy, len, start: total });
+        total += len;
+      }
+      const out = [];
+      for (let s = 160; s < total && out.length < 44; s += 480 + rng() * 300) {
+        let seg = segs[0];
+        for (const q of segs) { if (q.start <= s) seg = q; else break; }
+        const t = (s - seg.start) / seg.len;
+        const bx = seg.ax + seg.dx * t, by = seg.ay + seg.dy * t;
+        const nx = -seg.dy / seg.len, ny = seg.dx / seg.len;
+        for (const side of [1, -1]) {
+          const off = (150 + rng() * 560) * side;
+          out.push({ x: bx + nx * off + (rng() - 0.5) * 120, y: by + ny * off + (rng() - 0.5) * 120, li });
+        }
+      }
+      return out;
+    });
+
+    const clearOf = (x, y, r, minNew) => {
+      for (const o of placed) if (Math.hypot(x - o.x, y - o.y) < minNew) return false;
+      for (const o of existingN) if (Math.hypot(x - o.x, y - o.y) < 110) return false;
+      for (const o of existingC) if (Math.hypot(x - o.x, y - o.y) < 110) return false;
+      return true;
+    };
+
+    const eligible = (cand, r) => {
+      const x = cand.x, y = cand.y;
+      if (!(x > 96 && x < W - 96 && y > 96 && y < H - 96)) return null;
+      for (const q of (p.places || [])) if (Math.hypot(q.x - x, q.y - y) <= 1040) return null;
+      const nr = nearestRoute(x, y);
+      if (!(nr.d >= 140 && nr.d <= 760)) return null;
+      for (const z of zoneList) if (Math.hypot(x - z.x, y - z.y) <= z.radius + 90) return null;
+      for (const z of lairList) if (Math.hypot(x - z.x, y - z.y) <= z.radius + 110) return null;
+      if (world.spawn && Math.hypot(x - world.spawn.x, y - world.spawn.y) < 420) return null;
+      if (world.nearLandmark && world.nearLandmark(x, y, 90)) return null;
+      if (world.isBlocked(x, y, r + 26)) return null;
+      if (!clearOf(x, y, r, 130)) return null;
+      return nr;
+    };
+
+    // Mirrors the hero walk check: clear 15px-radius line-of-walk from one
+    // of 12 ring positions around the pocket to the nearest route point.
+    const reachable = (x, y, r, px, py) => {
+      const ring = r + 32;
+      for (let k = 0; k < 12; k++) {
+        const a = k * Math.PI / 6;
+        const rx = x + ring * Math.cos(a), ry = y + ring * Math.sin(a);
+        const steps = Math.ceil(Math.hypot(rx - px, ry - py) / 25);
+        if (steps < 1 || world.isBlocked(rx, ry, 15) || world.isBlocked(px, py, 15)) continue;
+        let ok = true;
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          if (world.isBlocked(rx + (px - rx) * t, ry + (py - ry) * t, 15)) { ok = false; break; }
+        }
+        if (ok) return true;
+      }
+      return false;
+    };
+
+    // Regional harvest selection: use the continent profile's actual biome
+    // harvest when it is a valid stock node type (e.g. Storm ore), always
+    // alongside herb. Still exactly one prng draw per node, so the pocket
+    // stream shape and quotas are unchanged.
+    const trailNodeTypes = (() => {
+      const list = [];
+      const hv = p.biome && p.biome.harvest;
+      if (hv && NODE_TYPES[hv]) list.push(hv);
+      if (list.indexOf('herb') < 0) list.push('herb');
+      return list;
+    })();
+    // Clearance and reach are checked at the largest radius this selection
+    // can produce, so the actually placed node (e.g. ore r28, scrap r24)
+    // remains genuinely clear and hero-reachable, not just a hardcoded 22.
+    const trailNodeRadius = trailNodeTypes.reduce((m, t) => Math.max(m, NODE_TYPES[t].r || 22), 22);
+    const nodeTypeAt = () => trailNodeTypes[Math.floor(prng() * trailNodeTypes.length) % trailNodeTypes.length];
+    const containerTypeAt = () => ['crate', 'barrel', 'wreck'][Math.floor(prng() * 3) % 3];
+
+    const makeNode = (cand, nr) => {
+      const type = nodeTypeAt(), d = NODE_TYPES[type];
+      if (!d) return null;
+      const td = (d.tiers && d.tiers[0]) || null;
+      const dz = RS.DangerZones;
+      const zone = (dz && dz.at) ? dz.at(world.dangerZones || [], cand.x, cand.y) : null;
+      const biome = world.biomeAt ? world.biomeAt(cand.x, cand.y) : null;
+      const n = {
+        isNode: true, type: type, name: td ? td.name : d.name, verb: d.verb, prog: d.prog,
+        icon: d.icon, item: td ? td.item : d.item,
+        skill: d.skill || 'salvaging', toolKind: d.toolKind || null,
+        nodeTier: td ? td.tier : 1,
+        reqLevel: td ? td.reqLevel : 1,
+        reqToolTier: td ? td.reqToolTier : 0,
+        reqToolName: td ? td.reqToolName : '',
+        noise: td ? td.noise : (d.noise || 260),
+        x: cand.x, y: cand.y, w: d.w, h: d.h, r: d.r,
+        seed: (Math.floor(prng() * 1e9)) >>> 0,
+        state: 'ready',
+        harvestTime: td ? td.harvestTime : d.harvestTime,
+        xp: td ? td.xp : d.xp,
+        yieldMin: td ? td.yieldMin : d.yieldMin,
+        yieldMax: td ? td.yieldMax : d.yieldMax,
+        biomeId: biome ? biome.id : null,
+        zoneId: zone ? zone.id : null,
+        zoneName: zone ? zone.name : null,
+        yieldBonus: 0,
+        searchT: 0, popT: 0,
+      };
+      world.nodes.push(n);
+      if (d.solid) {
+        const col = { x: n.x, y: n.y, r: d.r };
+        if (world._addCollider) world._addCollider(col);
+        else world.colliders.push(col);
+      }
+      placed.push({ x: n.x, y: n.y, r: n.r, li: cand.li });
+      return n;
+    };
+
+    const makeContainer = (cand, nr) => {
+      const type = containerTypeAt(), d = CONTAINER_TYPES[type];
+      if (!d) return null;
+      const region = world.region || null;
+      const regionId = region ? region.id : 'isle';
+      const tierBonus = (region && region.tierBonus) || 0;
+      const dz = RS.DangerZones;
+      const zone = (dz && dz.at) ? dz.at(world.dangerZones || [], cand.x, cand.y) : null;
+      const c = {
+        type: type, name: d.name, icon: d.icon,
+        x: cand.x, y: cand.y, w: d.w, h: d.h, r: d.r, solid: d.solid,
+        seed: (Math.floor(prng() * 1e9)) >>> 0,
+        tier: U.clamp(1 + tierBonus, 1, 4),
+        bonus: null, regionId: regionId,
+        zoneId: zone ? zone.id : null,
+        zoneName: zone ? zone.name : null,
+        extraRolls: 0,
+        state: 'closed',
+        items: null,
+        locked: false,
+        vaultBonus: false,
+        starterCache: false,
+        lockedDenyT: 0,
+        searchTime: d.searchTime,
+        searchT: 0,
+        popT: 0,
+        breakable: !!d.breakable,
+        broken: false,
+        keyCache: false,
+        journal: false,
+        loreId: null,
+        loreNote: null,
+        source: 'trail',
+        read: false,
+      };
+      world.containers.push(c);
+      if (c.breakable) (world.breakables || (world.breakables = [])).push(c);
+      if (c.solid) {
+        const col = { x: c.x, y: c.y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2, container: c };
+        if (world._addCollider) world._addCollider(col);
+        else world.colliders.push(col);
+        c._collider = col;
+      }
+      placed.push({ x: c.x, y: c.y, r: c.r, li: cand.li });
+      return c;
+    };
+
+    // Filter pools once per kind (route-tagged), then place with far-area
+    // guarantees first and deterministic round-robin route rotation after.
+    const nodePool = [], contPool = [];
+    for (const pool of pools) {
+      for (const cand of pool) {
+        const nrN = eligible(cand, trailNodeRadius);
+        if (nrN) nodePool.push({ cand, nr: nrN });
+        const nrC = eligible(cand, 33);
+        if (nrC) contPool.push({ cand, nr: nrC });
+      }
+    }
+
+    let nLeft = TRAIL_NODE_QUOTA, cLeft = TRAIL_CONTAINER_QUOTA;
+    const tryTake = (e, kind) => {
+      if (kind === 'node') {
+        if (!nLeft) return false;
+        if (!reachable(e.cand.x, e.cand.y, trailNodeRadius, e.nr.x, e.nr.y)) return false;
+        if (!eligible(e.cand, trailNodeRadius)) return false;
+        if (makeNode(e.cand, e.nr)) { nLeft--; return true; }
+        return false;
+      }
+      if (!cLeft) return false;
+      if (!reachable(e.cand.x, e.cand.y, 33, e.nr.x, e.nr.y)) return false;
+      if (!eligible(e.cand, 33)) return false;
+      if (makeContainer(e.cand, e.nr)) { cLeft--; return true; }
+      return false;
+    };
+    const dropFrom = (pool, e) => { const i = pool.indexOf(e); if (i >= 0) pool.splice(i, 1); };
+    // Far-area guarantees first: two far-x nodes, two far-y nodes and one
+    // far container, preferring distinct route corridors.
+    const farNodes = (pred, want) => {
+      const used = new Set();
+      for (let i = 0; i < want; i++) {
+        let list = nodePool.filter(e => pred(e) && !used.has(e.cand.li));
+        if (!list.length) list = nodePool.filter(pred);
+        let got = false;
+        for (const e of list) { if (tryTake(e, 'node')) { used.add(e.cand.li); got = true; break; } dropFrom(nodePool, e); }
+        if (!got) break;
+      }
+    };
+    farNodes(e => e.cand.x >= 24000, 2);
+    farNodes(e => e.cand.y >= 16000, 2);
+    {
+      const used = new Set();
+      for (let i = 0; i < 1; i++) {
+        let list = contPool.filter(e => (e.cand.x >= 24000 || e.cand.y >= 16000) && !used.has(e.cand.li));
+        if (!list.length) list = contPool.filter(e => e.cand.x >= 24000 || e.cand.y >= 16000);
+        let got = false;
+        for (const e of list) { if (tryTake(e, 'container')) { used.add(e.cand.li); got = true; break; } dropFrom(contPool, e); }
+        if (!got) break;
+      }
+    }
+
+    // Deterministic round-robin route rotation fills the remaining quotas,
+    // far-biased candidates first on each corridor.
+    const farBias = (e, kind) => {
+      if (kind === 'node') return (e.cand.x >= 24000 ? 2 : 0) + (e.cand.y >= 16000 ? 1 : 0);
+      return (e.cand.x >= 24000 || e.cand.y >= 16000) ? 1 : 0;
+    };
+    const rot = ((seed >>> 0) % Math.max(1, routes.length));
+    let guard = 0;
+    while ((nLeft > 0 || cLeft > 0) && guard++ < 4000) {
+      let progressed = false;
+      for (let k = 0; k < routes.length && (nLeft > 0 || cLeft > 0); k++) {
+        const li = (rot + k) % routes.length;
+        const pickNode = nodePool
+          .filter(e => e.cand.li === li)
+          .sort((a, b) => (farBias(b, 'node') - farBias(a, 'node')) || (a.nr.d - b.nr.d))[0];
+        const pickCont = contPool
+          .filter(e => e.cand.li === li)
+          .sort((a, b) => (farBias(b, 'container') - farBias(a, 'container')) || (a.nr.d - b.nr.d))[0];
+        if (pickNode && nLeft > 0) {
+          if (tryTake(pickNode, 'node')) { dropFrom(nodePool, pickNode); progressed = true; continue; }
+          dropFrom(nodePool, pickNode);
+        }
+        if (pickCont && cLeft > 0) {
+          if (tryTake(pickCont, 'container')) { dropFrom(contPool, pickCont); progressed = true; continue; }
+          dropFrom(contPool, pickCont);
+        }
+      }
+      if (!progressed) break;
+    }
+  }
+
   function buildMapNodes(world, seed) {
     const rng = U.mulberry32((seed ^ 0x3a71c0de) >>> 0);
     const TILE = CFG.tile;
@@ -1891,6 +2196,10 @@
           if(spotOk(x,y,type,{gap:98,spawnPad:150}))add(type,x,y,centre===p.resource?2:1);
         }
       }
+      // Append-only physical trail pockets (no-op unless region.physicalBounds
+      // opts into the native 48k continent extent); runs after the authored
+      // ring generation so every existing prefix entry stays byte-identical.
+      buildTrailPockets(world, seed);
       return list;
     }
 
