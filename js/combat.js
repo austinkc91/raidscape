@@ -1332,6 +1332,14 @@
   Enemy.prototype._checkBossPhase = function (c) {
     const phases = this.def.phases;
     if (!phases || !phases.length || !this.alive) return;
+    // 31boss-fast-phase-ownership: while the enhanced boss kit is actually
+    // live it exclusively owns phase/add transitions (single canonical wave,
+    // tracked adds, collision-validated placement, maxLiveAdds cap). This
+    // legacy 50% threshold path — including its untracked, unvalidated
+    // summons — only runs as the fallback when no enhanced kit is active,
+    // so a large same-frame hit crossing several thresholds can never spawn
+    // duplicate adds or breach the cap.
+    if (RS.Bosses && RS.Bosses.ownsPhaseTransitions && RS.Bosses.ownsPhaseTransitions(this)) return;
     const ratio = this.maxHp > 0 ? (this.hp / this.maxHp) : 1;
     while (this.bossPhase - 1 < phases.length && ratio <= phases[this.bossPhase - 1].hpRatio) {
       const ph = phases[this.bossPhase - 1];
