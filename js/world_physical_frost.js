@@ -90,9 +90,17 @@
     doubleAnchored(profile.bossLairs);
     doubleAnchored(profile.landmarks);
     doubleAnchored(profile.dangerZones);
-    // Danger zones carry the same non-enumerable profile back-reference as
-    // compiled profiles, so downstream code keeps working on the clone.
+    // Danger zones carry the same non-enumerable back-references as compiled
+    // profiles: continentProfile on the array and continentZones on each
+    // zone, so native tier resolution keeps working on the clone's own zones.
+    // The JSON round trip drops these (non-enumerable on native) and would
+    // otherwise inherit any stale lazy _gradientTier cache value, so it is
+    // cleared per zone and the physical tier is recalculated fresh.
     Object.defineProperty(profile.dangerZones, 'continentProfile', { value: profile });
+    for (const z of profile.dangerZones) {
+      Object.defineProperty(z, 'continentZones', { value: profile.dangerZones });
+      delete z._gradientTier;
+    }
     if (profile.biome) {
       profile.biome.label = [profile.town.x, profile.town.y];
       profile.biome.poly = [[0, 0], [W, 0], [W, H], [0, H]];
