@@ -224,6 +224,27 @@
       mechanic: { kind: 'lines', name: 'ARCANE PRISM', windup: 1.2, count: 4, length: 300, halfWidth: 22, dmg: 28, color: '#ffd859', cd: 6.8 },
       tiers: ['safe', 'mid', 'hot'],
     },
+    {
+      id: 'sentinel', name: 'Starless Sentinel', baseKind: 'golem',
+      color: '#8fa8ff', auraColor: '#e6ecff',
+      whisper: 'A hollow hush swallows the wind… Starless Sentinel stands vigil over the dark.',
+      mechanic: { kind: 'lines', name: 'VOID LANCES', windup: 1.32, count: 3, length: 280, halfWidth: 22, dmg: 26, color: '#8fa8ff', cd: 7.4 },
+      tiers: ['mid', 'hot'],
+    },
+    {
+      id: 'widow', name: 'Lantern Widow', baseKind: 'spider',
+      color: '#ffb84d', auraColor: '#ffe08a',
+      whisper: 'Warm lantern-light flickers where no flame burns… Lantern Widow weaves her glow.',
+      mechanic: { kind: 'clusters', name: 'LANTERN EMBERS', windup: 1.28, count: 3, radius: 66, spread: 180, dmg: 23, color: '#ffb84d', cd: 6.9 },
+      tiers: ['safe', 'mid'],
+    },
+    {
+      id: 'revenant', name: 'Moonlit Revenant', baseKind: 'skeleton',
+      color: '#cfe6ff', auraColor: '#9db8ff',
+      whisper: 'Moonlight pools on bare bone… Moonlit Revenant rises with the star-tide.',
+      mechanic: { kind: 'cone', name: 'CRESCENT REAVE', windup: 1.27, range: 230, halfArc: 0.75, dmg: 25, color: '#cfe6ff', cd: 7.1 },
+      tiers: ['mid', 'hot'],
+    },
   ];
 
   // =========================================================================
