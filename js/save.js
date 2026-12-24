@@ -564,12 +564,17 @@
     // else: keep starter defaults (valid against starter stash)
 
     // Lore journals already read (id -> true). Unknown junk is dropped and the
-    // map stays empty for older saves so first reads still award XP.
+    // map stays empty for older saves so first reads still award XP. Title-
+    // proving flags are the strict exception: they require a raw own-key true,
+    // so junk values ("false", 1, {}, []) can never normalize into earned
+    // lore. All other lore keys keep the classic truthy normalization.
     const lr = raw.lore && typeof raw.lore === 'object' && !Array.isArray(raw.lore) ? raw.lore : null;
     if (lr) {
       const keys = Object.keys(lr);
       for (let i = 0; i < keys.length; i++) {
-        if (typeof keys[i] === 'string' && keys[i].length > 0 && keys[i].length < 64 && lr[keys[i]]) out.lore[keys[i]] = true;
+        const strict = Object.prototype.hasOwnProperty.call(STORY_TITLE_LORE_FLAGS, keys[i]);
+        const val = strict ? lr[keys[i]] === true : !!lr[keys[i]];
+        if (typeof keys[i] === 'string' && keys[i].length > 0 && keys[i].length < 64 && val) out.lore[keys[i]] = true;
       }
     }
 
@@ -1146,6 +1151,18 @@
     tidebound_chronicler: { label: 'Tidebound Chronicler', lore: ['poi_shipwreck_cove', 'poi_smugglers_tidepool'] },
   };
 
+  // Raw-true proof set: the exact lore flags that can prove a title, derived
+  // from the canonical map so selection and migration can never drift apart.
+  const STORY_TITLE_LORE_FLAGS = (function () {
+    const m = {};
+    for (const tid in STORY_TITLES) {
+      if (!Object.prototype.hasOwnProperty.call(STORY_TITLES, tid)) continue;
+      const notes = STORY_TITLES[tid].lore;
+      for (let j = 0; j < notes.length; j++) m[notes[j]] = true;
+    }
+    return m;
+  })();
+
   function isStoryTitleId(id) {
     return typeof id === 'string' && Object.prototype.hasOwnProperty.call(STORY_TITLES, id);
   }
@@ -1180,17 +1197,17 @@
     return isStoryTitleId(data.storyTitle) && storyTitleEarned(data.storyTitle) ? data.storyTitle : null;
   }
 
-  // Select or clear (null) the worn distinction. Cosmetic only, one durable
-  // write on a real change: invalid/unearned/no-op requests perform zero
-  // writes; a refused storage write rolls the in-memory value back exactly
-  // so a retry after storage recovery persists it once.
+  // Select or clear (explicit null only) the worn distinction. Cosmetic only,
+  // one durable write on a real change: undefined, unknown or unearned
+  // requests are refused with zero writes and zero mutation; a refused
+  // storage write rolls the in-memory value back exactly so a retry after
+  // storage recovery persists it once.
   function setStoryTitle(id) {
     const prev = isStoryTitleId(data.storyTitle) ? data.storyTitle : null;
-    let next = null;
-    if (id !== null && id !== undefined) {
-      if (!isStoryTitleId(id) || !storyTitleEarned(id)) return false;
-      next = id;
-    }
+    let next;
+    if (id === null) next = null; // explicit clear only
+    else if (isStoryTitleId(id) && storyTitleEarned(id)) next = id;
+    else return false; // invalid input: no changes, no writes
     if (next === prev) return true; // true no-op: zero writes
     data.storyTitle = next;
     if (!save()) { data.storyTitle = prev; return false; } // quota/rollback
