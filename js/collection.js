@@ -910,7 +910,19 @@
     const clues = RS.Save.getClues();
     if (clues && clues.active) return false; // never displace a legacy or in-progress trail
     const prior = RS.Save.getRegionalVault(reg.regionId);
-    if (!prior || prior.started || prior.looted) return false; // once, durable
+    // Once, durable — except a genuine orphan: started=true but never
+    // unlocked and never looted, with no active trail (an ordinary bank START
+    // once replaced it). Such a profile really earned the journal and the
+    // vault still waits sealed, so a reread re-anchors a fresh valid
+    // two-step trail. It never re-awards lore XP (readJournal owns that,
+    // once), never grants the bank casket and never bypasses the vault; an
+    // unlocked or looted chain never restarts.
+    const orphan = !!(prior && prior.started && !prior.unlocked && !prior.looted);
+    if (orphan) {
+      if (RS.Save.isLoreRead && !RS.Save.isLoreRead(reg.loreId)) return false;
+      if (!vaultCon || typeof vaultCon.x !== 'number') return false; // need the actual sealed vault
+    }
+    if (!prior || prior.looted || (prior.started && !orphan)) return false; // once, durable
     const anchor = (journalCon && typeof journalCon.x === 'number') ? journalCon : null;
     if (!anchor) return false;
     const s0 = findOpenSpotNear(world, anchor.x, anchor.y, 70, 760);
@@ -931,7 +943,8 @@
     };
     const res = clueRunTransaction(function () {
       RS.Save.setRegionalVaultFlag(reg.regionId, 'started', true, true);
-      RS.Save.setActiveClue(intended, true);
+      // Keep the expected steps private even if the setter edits its input.
+      RS.Save.setActiveClue(deepCopyTrail(intended), true);
       if (!clueTrailCommitted(intended)) return { ok: false, msg: 'Ledger trail failed — profile intact' };
       const after = RS.Save.getRegionalVault(reg.regionId);
       if (!after || !after.started) return { ok: false, msg: 'Ledger trail failed — profile intact' };
@@ -1004,6 +1017,7 @@
     if (typeof actual.step !== 'number' || actual.step < 0 || actual.step >= actual.totalSteps) return false;
     if (actual.tier !== expected.tier || actual.step !== expected.step ||
         actual.totalSteps !== expected.totalSteps || actual.startedAt !== expected.startedAt) return false;
+    if (actual.regionId !== expected.regionId || actual.journalLoreId !== expected.journalLoreId) return false;
     if (actual.steps.length !== expected.steps.length) return false;
     try {
       if (JSON.stringify(actual.steps) !== JSON.stringify(expected.steps)) return false;
@@ -1082,7 +1096,14 @@
     }
     // Bank path: one durable transaction — scroll debit, trail activation and
     // the success toast commit or roll back as a single unit. An existing
-    // active trail is replaced exactly as before, only now atomically.
+    // ordinary trail is replaced exactly as before, only now atomically. An
+    // unfinished earned REGIONAL (journal-anchored) trail is protected: a
+    // bank scroll can never displace it — refuse before any debit, transaction
+    // or feedback, leaving the complete save untouched.
+    const guardActive = RS.Save.getClues().active;
+    if (guardActive && typeof guardActive.regionId === 'string') {
+      return { ok: false, msg: 'Finish the regional trail first — Bank intact' };
+    }
     return clueRunTransaction(function () {
       const before = RS.Save.stashCount(meta.itemId);
       if (before <= 0) return { ok: false, msg: 'No ' + meta.name + ' Clue Scroll in Bank' };
@@ -2334,6 +2355,14 @@
         '</div>';
       }
 
+      // An unfinished earned regional trail owns the START: keep the stocked
+      // control visible but visibly disabled with a truthful reason, so a tap
+      // can never spend a scroll on replacing it.
+      let regionalTrailActive = false;
+      if (RS.Save && RS.Save.getClues) {
+        const guardTrail = RS.Save.getClues().active;
+        regionalTrailActive = !!(guardTrail && typeof guardTrail.regionId === 'string');
+      }
       const tiers = ['easy', 'medium', 'hard', 'elite'];
       let scrollBtns = '', casketBtns = '';
       for (let i = 0; i < tiers.length; i++) {
@@ -2345,7 +2374,7 @@
         scrollBtns += '<div class="clue-tier-row" style="--cc:' + m.color + '">' +
           '<div><strong>' + m.name + ' Clue</strong> <span>(' + doneN + ' completed)</span></div>' +
           '<div class="ctr-acts">' +
-            '<button type="button" class="mini-btn" data-clue-start="' + t + '"' + (sc > 0 ? '' : ' disabled') + '>START (' + sc + ')</button>' +
+            '<button type="button" class="mini-btn" data-clue-start="' + t + '"' + (sc > 0 && !regionalTrailActive ? '' : ' disabled') + (regionalTrailActive ? ' title="Finish the regional trail first"' : '') + '>START (' + sc + ')</button>' +
             '<button type="button" class="mini-btn clue-open-btn" data-casket-open="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>OPEN CASKET (' + cc + ')</button>' +
             '<button type="button" class="mini-btn clue-attune-btn" data-casket-attune="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>ATTUNE: SUPPLIES (' + cc + ')</button>' +
           '</div>' +
