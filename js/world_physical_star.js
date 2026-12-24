@@ -46,11 +46,29 @@
   // Meaningful expanded settlement composition; the native five Astral
   // Bastion props are kept verbatim ahead of these extras.
   const extraTownProps = [
-    { key: 'props/wizard-tower',      dx: 60,  dy: -330, scale: 0.9, radius: 80 },
-    { key: 'props/ruin-pillar-short', dx: -60, dy: 330,  scale: 0.8, radius: 34 },
-    { key: 'props/lookout-ruin',      dx: -430, dy: -60, scale: 0.8, radius: 60 },
-    { key: 'props/brazier',           dx: 430, dy: 60,   scale: 0.9, radius: 24 }
+    { key: 'props/wizard-tower',      dx: 60,  dy: -330,  scale: 0.9, radius: 80 },
+    { key: 'props/ruin-pillar-short', dx: -60, dy: 330,   scale: 0.8, radius: 34 },
+    // Lookout nudged south off the Skybridge axis road while keeping its
+    // exact model, scale and solid radius.
+    { key: 'props/lookout-ruin',      dx: -430, dy: -160, scale: 0.8, radius: 60 },
+    { key: 'props/brazier',           dx: 430, dy: 60,    scale: 0.9, radius: 24 },
+    // Off-road gate lantern for the Return Gate approach: the same existing
+    // brazier model the runtime auto-places for zone gates (.55 scale/r18),
+    // sited beside the gate road instead of on it. Its r18 collider covers
+    // the runtime's misplaced west gate brazier point (25158,16025), so the
+    // native free() check in buildProps skips that on-road duplicate through
+    // normal collision — no runtime change and no gate move.
+    { key: 'props/brazier',           dx: 1158, dy: 60,   scale: 0.55, radius: 18 }
   ];
+
+  // Narrow road-clearance relocations for two inherited native civic props:
+  // identical key/model/scale/solid radius, only shifted off the physical
+  // road centerlines through the town's Return Gate approach. Applied to the
+  // detached staged copy only; the immutable native 24k snapshot is untouched.
+  const roadClearRelocations = {
+    'props/town-chapel':      { dx: 265,  dy: 180 },
+    'props/town-stall-goods': { dx: -225, dy: 155 }
+  };
 
   // Detached deep copy of every enumerable value. Non-enumerable metadata
   // links (native dangerZones.continentProfile / zone.continentZones, set by
@@ -95,6 +113,10 @@
       .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
       .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])));
     const visual = detach(native.visual);
+    for (const q of visual.townProps || []) {
+      const shift = roadClearRelocations[q.key];
+      if (shift) { q.dx = shift.dx; q.dy = shift.dy; }
+    }
     visual.townProps = (visual.townProps || []).concat(extraTownProps.map(detach));
     const biome = detach(native.biome);
     biome.poly = [[0,0],[W,0],[W,H],[0,H]];
