@@ -283,7 +283,9 @@
     return placed;
   }
   // ---- Veil Echo Stones -------------------------------------------------
-  // One authored hidden landmark per pilot region. At world generation the
+  // One authored hidden landmark per expansion region: the three original
+  // pilots (verdant/storm/frost) plus ten lost echoes of the kingdoms. At
+  // world generation the
   // runtime appends the chosen stone to a *cloned* world.landmarks array (the
   // profile's array is shared by every world of the region and stays
   // immutable), so the native one-time Discovery system picks it up for free
@@ -297,7 +299,17 @@
   const VEIL_ECHOES = {
     verdant: { id: 'verdant-veil-echo', name: 'The Root That Remembers', prop: 'props/wild-obelisk', scale: 0.18, tint: '#7fae86', glow: '#7ce8a4', clearR: 150, footprint: 32, pedR: 18, pedOff: 80 },
     storm: { id: 'storm-veil-echo', name: 'Siren’s Lost Bell', prop: 'props/waystone-shrine', scale: 0.3, tint: '#8fb8c9', glow: '#7fd4ff', clearR: 150, footprint: 27, pedR: 15, pedOff: 80 },
-    frost: { id: 'frost-veil-echo', name: 'Frostbound Lantern', prop: 'props/town-lamppost', scale: 0.55, tint: '#bcd9e8', glow: '#bfe8ff', clearR: 150, footprint: 19, pedR: 12, pedOff: 80 }
+    frost: { id: 'frost-veil-echo', name: 'Frostbound Lantern', prop: 'props/town-lamppost', scale: 0.55, tint: '#bcd9e8', glow: '#bfe8ff', clearR: 150, footprint: 19, pedR: 12, pedOff: 80 },
+    emerald: { id: 'emerald-veil-echo', name: 'The Unfading Seed', prop: 'props/haven-fountain', scale: 0.22, tint: '#86c98f', glow: '#8ef0a0', clearR: 150, footprint: 26, pedR: 16, pedOff: 80 },
+    sable: { id: 'sable-veil-echo', name: 'Drowned Crown Fragment', prop: 'props/wild-bone-altar', scale: 0.3, tint: '#6f7f8a', glow: '#a9c3d6', clearR: 150, footprint: 27, pedR: 15, pedOff: 80 },
+    sun: { id: 'sun-veil-echo', name: 'The Noon Mirror', prop: 'props/brazier', scale: 0.45, tint: '#e8c47f', glow: '#ffd98a', clearR: 150, footprint: 22, pedR: 13, pedOff: 80 },
+    ash: { id: 'ash-veil-echo', name: 'Cinder Memory', prop: 'props/campfire-stone-ring', scale: 0.5, tint: '#8a6f66', glow: '#ff9a6a', clearR: 150, footprint: 30, pedR: 17, pedOff: 80 },
+    star: { id: 'star-veil-echo', name: 'Starfall Fragment', prop: 'props/lookout-ruin', scale: 0.4, tint: '#9aa7d6', glow: '#b9c6ff', clearR: 150, footprint: 28, pedR: 16, pedOff: 80 },
+    aurora: { id: 'aurora-veil-echo', name: 'The Light Beneath', prop: 'props/harbor-lighthouse', scale: 0.35, tint: '#9fe8d8', glow: '#a4fff0', clearR: 150, footprint: 30, pedR: 17, pedOff: 80 },
+    dread: { id: 'dread-veil-echo', name: 'The Last Vow', prop: 'props/gravestone-osrs', scale: 0.55, tint: '#7d7f8a', glow: '#b8a9e8', clearR: 150, footprint: 19, pedR: 12, pedOff: 80 },
+    tide: { id: 'tide-veil-echo', name: 'The Pearl in the Fog', prop: 'props/fishing-dock', scale: 0.4, tint: '#7fa8b8', glow: '#8fd8e8', clearR: 150, footprint: 30, pedR: 17, pedOff: 80 },
+    obs: { id: 'obs-veil-echo', name: 'The Iron Heart', prop: 'props/mine-entrance', scale: 0.4, tint: '#5f5a55', glow: '#ffb36a', clearR: 150, footprint: 32, pedR: 18, pedOff: 80 },
+    abyss: { id: 'abyss-veil-echo', name: 'The Broken Star', prop: 'props/crypt-entrance', scale: 0.45, tint: '#4a4560', glow: '#9a7fff', clearR: 150, footprint: 28, pedR: 16, pedOff: 80 }
   };
   function veilEcho(regionId) {
     return VEIL_ECHOES[regionId] || null;
