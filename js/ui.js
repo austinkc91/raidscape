@@ -326,12 +326,46 @@
       });
     }
     if (el.interactBtn) {
+      // P185: activate on a completed click/release, never on pointerdown.
+      // Opening the loot modal on pointerdown exposed rows under the finger
+      // before release, so the trusted release click fell through onto a row
+      // (involuntary transfer). Cancel/drag-out never activates.
       const doInteract = function (e) {
         if (e) { e.preventDefault(); e.stopPropagation(); }
         if (RS.UI.onInteract) RS.UI.onInteract();
       };
-      el.interactBtn.addEventListener('pointerdown', doInteract, { passive: false });
-      el.interactBtn.addEventListener('click', function (e) { e.preventDefault(); });
+      let pendingTapId = null;
+      let tapReleased = false;
+      const tapIdOf = function (e) {
+        return (e && e.pointerId !== undefined) ? e.pointerId : 0;
+      };
+      el.interactBtn.addEventListener('pointerdown', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        pendingTapId = tapIdOf(e);
+        tapReleased = false;
+      }, { passive: false });
+      el.interactBtn.addEventListener('pointercancel', function (e) {
+        if (pendingTapId !== null && tapIdOf(e) === pendingTapId) {
+          pendingTapId = null;
+          tapReleased = false;
+        }
+      });
+      el.interactBtn.addEventListener('pointerup', function (e) {
+        if (pendingTapId !== null && tapIdOf(e) === pendingTapId) tapReleased = true;
+      });
+      el.interactBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        // Keyboard activation (Enter/Space) arrives as a detail-0 click with
+        // no pointer sequence; pointer taps always carry detail/pointerId.
+        const keyboardActivation = e && e.detail === 0 &&
+          (e.pointerType === '' || e.pointerId === -1 || e.pointerId === undefined);
+        if (keyboardActivation) { doInteract(e); return; }
+        if (pendingTapId !== null && tapReleased) {
+          pendingTapId = null;
+          tapReleased = false;
+          doInteract(e);
+        }
+      });
     }
     if (el.healBtn) {
       const doHeal = function (e) {
