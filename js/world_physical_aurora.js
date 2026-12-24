@@ -52,15 +52,78 @@
     { name: 'Starwatch Central Reach',         x: 24000, y: 16000 }
   ];
 
-  // Meaningful expanded settlement composition; native five kept verbatim:
-  // crystal ruin pillars, lantern and smithy join guardhouse/hut/chapel/
-  // goods stall/well.
+  // Starwatch central expedition hub plan. The original nine model identities
+  // are kept, but every building is re-planted off the civic corridors (the
+  // octagonal ring, the north-south and east-west plaza axes, the two
+  // diagonal lanes, the three legacy approach trails and the service
+  // approach pads) and outside the central plaza, so each street, the plaza
+  // and the quest/provision/relay pads stay genuinely walkable. Additional
+  // props add cloth/produce/goods stalls, lantern streets, benches,
+  // wayfinding, roadside stables, the wizard tower and the archive hall.
+  // Collision radii derive from the canonical visible footprint
+  // (RS.TOWN.footprints) with a small bounded margin, never below the body.
+  const civicRadius = q => {
+    if (q.key === 'props/ruin-pillar-tall') return 40;
+    if (q.key === 'props/ruin-pillar-short') return 38;
+    const f = RS.TOWN && RS.TOWN.footprints[q.key];
+    const base = f ? (f.r ?? Math.hypot(f.hw, f.hd)) : 40;
+    return Math.ceil(base * q.scale / 1.2) + 2;
+  };
+  const TOWN_PLACEMENT = {
+    'props/town-guardhouse':    { dx: -1150, dy: -450,  scale: 0.8,  rot: 0 },
+    'props/village-hut-slate':  { dx: 700,   dy: 950,   scale: 0.85, rot: Math.PI / 2 },
+    'props/town-chapel':        { dx: 1200,  dy: -400,  scale: 0.8,  rot: Math.PI },
+    'props/town-stall-goods':   { dx: -430,  dy: 430,   scale: 0.7,  rot: Math.PI / 2 },
+    'props/town-well':          { dx: 230,   dy: 230,   scale: 0.75, rot: 0 }
+  };
   const extraTownProps = [
-    { key: 'props/town-smithy',      dx: 430,  dy: 30,   scale: 0.85, radius: 88 },
-    { key: 'props/town-lamppost',    dx: -60,  dy: 330,  scale: 0.9,  radius: 24 },
-    { key: 'props/ruin-pillar-tall', dx: 150,  dy: -350, scale: 0.8,  radius: 40 },
-    { key: 'props/ruin-pillar-short',dx: -400, dy: 40,   scale: 0.75, radius: 38 }
+    { key: 'props/town-smithy',        dx: -950,  dy: 750,   scale: 0.85, rot: 0 },
+    { key: 'props/ruin-pillar-tall',   dx: 500,   dy: -250,  scale: 0.8,  rot: Math.PI / 2 },
+    { key: 'props/ruin-pillar-short',  dx: -230,  dy: -430,  scale: 0.75, rot: 0 },
+    { key: 'props/town-stall-cloth',   dx: 430,   dy: 430,   scale: 0.7,  rot: Math.PI },
+    { key: 'props/town-stall-produce', dx: -640,  dy: -260,  scale: 0.7,  rot: 3 * Math.PI / 2 },
+    { key: 'props/town-lamppost',      dx: 350,   dy: -250,  scale: 0.9,  rot: Math.PI / 2 },
+    { key: 'props/town-lamppost',      dx: -480,  dy: 120,   scale: 0.9,  rot: 0 },
+    { key: 'props/town-lamppost',      dx: 120,   dy: -480,  scale: 0.9,  rot: 3 * Math.PI / 2 },
+    { key: 'props/town-bench',         dx: 250,   dy: 320,   scale: 0.8,  rot: 3 * Math.PI / 2 },
+    { key: 'props/town-bench',         dx: -292,  dy: -130,  scale: 0.8,  rot: Math.PI / 2 },
+    { key: 'props/signpost',           dx: -380,  dy: -60,   scale: 1,    rot: 0 },
+    { key: 'props/roadside-stables',   dx: 1150,  dy: 450,   scale: 0.85, rot: 0 },
+    { key: 'props/wizard-tower',       dx: -1300, dy: 350,   scale: 1,    rot: Math.PI / 2 },
+    { key: 'props/library-hall',       dx: -480,  dy: -1120, scale: 0.9,  rot: 0 },
+    // Return-gate approach lantern just past the ring's east corner. Its
+    // collision envelope also keeps the runtime's town-exit zone-brazier
+    // dressing from being planted on the immutable Starwatch east trail.
+    { key: 'props/town-lamppost',      dx: 1158,  dy: 45,    scale: 1,    rot: 0 }
   ];
+
+  // Authored civic streets of the Starwatch expedition hub: an octagonal
+  // market loop around the plaza plus the north-south, east-west and two
+  // diagonal plaza access roads. Appended after every native and district
+  // route so the original eighteen route geometries keep their exact
+  // indices and coordinates.
+  const civicRoadsFor = town => {
+    const cx = town.x, cy = town.y;
+    const ring = [[0, -850], [600, -600], [900, 0], [600, 600], [0, 850],
+      [-600, 600], [-900, 0], [-600, -600], [0, -850]].map(([a, b]) => [cx + a, cy + b]);
+    return [ring,
+      [[cx, cy - 850], [cx, cy], [cx, cy + 850]],
+      [[cx - 900, cy], [cx, cy], [cx + 900, cy]],
+      [[cx - 600, cy - 600], [cx, cy], [cx + 600, cy - 600]]];
+  };
+
+  // Region-scoped service placement anchors for the hub (no functional shop
+  // behaviour; the runtime only reads these as stable walk-up pads): the
+  // Archivist on the southwest diagonal lane, the Provisioner on the
+  // east-west axis and the Scout on the northeast diagonal lane.
+  const hubServices = town => {
+    const cx = town.x, cy = town.y;
+    return [
+      { id: 'aurora:quest',     role: 'quest',     name: 'Starwatch Archivist',  regionId: 'aurora', x: cx - 300, y: cy - 250, approach: { x: cx - 300, y: cy - 285 } },
+      { id: 'aurora:provision', role: 'provision', name: 'Starwatch Provisioner', regionId: 'aurora', x: cx + 450, y: cy + 110, approach: { x: cx + 450, y: cy + 35 } },
+      { id: 'aurora:relay',     role: 'relay',     name: 'Starwatch Scout',      regionId: 'aurora', x: cx + 300, y: cy - 350, approach: { x: cx + 300, y: cy - 315 } }
+    ];
+  };
 
   // Detached deep copy of every enumerable value. Non-enumerable metadata
   // links (native dangerZones.continentProfile / zone.continentZones, set by
@@ -103,9 +166,12 @@
     const landmarks = native.landmarks.map(anchorXY);
     const paths = native.paths
       .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
-      .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])));
+      .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])))
+      .concat(civicRoadsFor(town));
     const visual = detach(native.visual);
-    visual.townProps = (visual.townProps || []).concat(extraTownProps.map(detach));
+    visual.townProps = (visual.townProps || []).concat(extraTownProps)
+      .map(q => Object.assign(detach(q), TOWN_PLACEMENT[q.key] || {}, { radius: civicRadius(q) }));
+    visual.townClearance = 1400;
 
     // Full-extent crystal biome: doubled polygon, label on the staged town.
     const biome = detach(native.biome);
@@ -123,7 +189,8 @@
       terrain: detach(native.terrain),
       visual,
       objectives: detach(native.objectives),
-      status: detach(native.status)
+      status: detach(native.status),
+      hubServices: hubServices(town)
     };
 
     // Mirror the native runtime danger metadata (world_continent_runtime.js):
