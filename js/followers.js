@@ -1156,21 +1156,50 @@
         projectiles.splice(i, 1);
         continue;
       }
+      // Swept nearest contact: resolve against the physical contact
+      // parameter along the actual step segment, never array order. The
+      // bolt stays in flight (no instant damage) until the swept contact.
+      const ox = b.x, oy = b.y;
       b.x = nx; b.y = ny;
       let remove = false;
       if (combat && combat.enemies) {
+        const dxs = nx - ox, dys = ny - oy;
+        const l2 = dxs * dxs + dys * dys;
+        let best = null, bestT = Infinity;
+        const pierceHits = [];
         for (let j = 0; j < combat.enemies.length; j++) {
           const en = combat.enemies[j];
           if (!en || !en.alive) continue;
           if (b.hitIds.indexOf(en) >= 0) continue;
           const rr = (en.r || 14) + b.r;
-          const dx = en.x - b.x, dy = en.y - b.y;
-          if (dx * dx + dy * dy <= rr * rr) {
-            const ang = Math.atan2(b.vy, b.vx);
-            dealFollowerDamage(en, b.dmg, ang, combat, active ? active.def.style : 'magic');
-            b.hitIds.push(en);
-            if (!b.pierce) { remove = true; break; }
+          const fx = ox - en.x, fy = oy - en.y;
+          const qc = fx * fx + fy * fy - rr * rr;
+          let t;
+          if (qc <= 0) {
+            t = 0; // already overlapping at the step start
+          } else if (l2 <= 0) {
+            continue;
+          } else {
+            const qb = 2 * (fx * dxs + fy * dys);
+            const disc = qb * qb - 4 * l2 * qc;
+            if (disc < 0) continue;
+            t = (-qb - Math.sqrt(disc)) / (2 * l2);
+            if (t < 0 || t > 1) continue;
           }
+          if (b.pierce) pierceHits.push({ en: en, t: t });
+          else if (t < bestT) { bestT = t; best = en; }
+        }
+        const ang = Math.atan2(b.vy, b.vx);
+        if (b.pierce) {
+          pierceHits.sort((p, q) => p.t - q.t);
+          for (let h = 0; h < pierceHits.length; h++) {
+            dealFollowerDamage(pierceHits[h].en, b.dmg, ang, combat, active ? active.def.style : 'magic');
+            b.hitIds.push(pierceHits[h].en);
+          }
+        } else if (best) {
+          dealFollowerDamage(best, b.dmg, ang, combat, active ? active.def.style : 'magic');
+          b.hitIds.push(best);
+          remove = true;
         }
       }
       if (remove) projectiles.splice(i, 1);
