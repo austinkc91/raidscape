@@ -1791,6 +1791,60 @@
         type: 'secret_return', name: 'Root Door', portalKind: 'secret_return',
         glow: '#b78cff', x: 1200, y: 1120, r: 40,
       }));
+      // 34adv #18: optional branch offering. Both lanes are pre-authored
+      // corridors over the native floor, collider-probed clear of walls and
+      // props: the safe lane holds the central corridor straight to the Root
+      // Door (clear of every trap), while the risk lane flanks east through
+      // the gallery fire trap to a sealed cache guarded by the gallery camp.
+      const safe = {
+        id: 'verdant_vault_root_lane', name: 'Root Lane',
+        path: [{ x: 1200, y: 1455 }, { x: 1200, y: 1300 }, { x: 1200, y: 1120 }],
+      };
+      const risk = {
+        id: 'verdant_vault_bramble_flank', name: 'Bramble Flank',
+        path: [{ x: 1200, y: 1455 }, { x: 1490, y: 1385 }, { x: 1250, y: 1175 },
+          { x: 1210, y: 1105 }, { x: 1420, y: 1010 }, { x: 1600, y: 920 }],
+        treasureId: 'verdant_vault_treasure',
+        guardianCampId: def.id + '_gallery',
+        shortcutId: 'verdant_vault_spring',
+      };
+      world.branchRoutes = { safe: safe, risk: risk };
+      // Sealed branch cache: an ordinary native locker — same roll budget,
+      // search time and key path as every other locked locker (locked = the
+      // native vault tier bonus only). Contents roll once from the real
+      // catalog; it opens only when its exact guardian camp falls.
+      const ld = CONTAINER_TYPES.locker;
+      const cache = {
+        type: 'locker', name: 'Rootbound Branch Cache', icon: ld.icon,
+        x: 1660, y: 950, w: ld.w, h: ld.h, r: ld.r, solid: ld.solid,
+        seed: (Math.floor(rng() * 1e9)) >>> 0,
+        tier: U.clamp(2 + tierBonus, 1, 4), bonus: null, regionId: regionId,
+        zoneId: def.id, zoneName: def.name,
+        extraRolls: extraRolls, state: 'closed',
+        items: null, locked: true, vaultBonus: true, lockedDenyT: 0,
+        searchTime: ld.searchTime, searchT: 0, popT: 0,
+        breakable: false, broken: false, keyCache: false, journal: false,
+        loreId: null, loreNote: null, source: null, read: false,
+        branchTreasure: true, branchTreasureId: risk.treasureId,
+        guardianCampId: risk.guardianCampId,
+      };
+      cache.items = rollContainer(cache);
+      ensureGlint(cache);
+      list.push(cache);
+      if (cache.solid) {
+        const col = { x: cache.x, y: cache.y, w: cache.w, h: cache.h, br: Math.hypot(cache.w, cache.h) / 2, container: cache };
+        if (world._addCollider) world._addCollider(col);
+        else world.colliders.push(col);
+        cache._collider = col;
+      }
+      // Optional shortcut home: a Rootbound Spring at the risk lane's end
+      // returns the raider straight to the parent floor beside the Root Door.
+      // The vault's own Root Door exit stays exactly as authored.
+      list.push(makePortal({
+        type: 'branch_spring', name: 'Rootbound Spring', portalKind: 'branch_shortcut',
+        glow: '#8fe4b0', x: 1690, y: 890, r: 34,
+        branchShortcutId: risk.shortcutId,
+      }));
     }
     return list;
   }
@@ -4030,6 +4084,9 @@
         }
       } else if (c.portalKind === 'secret_return') {
         if (this.onExitSecretDungeon) this.onExitSecretDungeon(c);
+      } else if (c.portalKind === 'branch_shortcut') {
+        // 34adv #18: the risk lane's shortcut spring rides the vault return.
+        if (this.onBranchShortcut) this.onBranchShortcut(c);
       } else if (this.onEnterDungeon) {
         this.onEnterDungeon(c);
       }
@@ -4738,6 +4795,22 @@
     if (camp && !camp.isBoss && !camp.keyClaimed && camp.aliveCount() === 0) {
       camp.keyClaimed = true;
       this.spawnKeyCacheNear(camp.x, camp.y, camp.radius, camp.name + ' Key Stash');
+    }
+    // 34adv #18: the secret vault's branch cache stays sealed until its exact
+    // guardian camp (the risk lane's gallery roster) is fully wiped. No key,
+    // no brute force — only the guardian's fall opens it.
+    const br = this.world && this.world.branchRoutes;
+    if (br && br.risk && camp && camp.id === br.risk.guardianCampId) {
+      const cs = this.containers;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        if (c.branchTreasure && c.branchTreasureId === br.risk.treasureId && c.locked) {
+          c.locked = false;
+          RS.Render.spawnSparks(c.x, c.y - 4, 18, '#ffd166');
+          RS.Render.spawnGlint(c.x, c.y - 16, '#ffd166');
+          RS.Render.spawnFloat('BRANCH CACHE UNSEALED', c.x, c.y - 40, '#ffd166', 13);
+        }
+      }
     }
   };
 
