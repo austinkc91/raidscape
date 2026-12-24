@@ -1735,7 +1735,7 @@
   // never chosen) but spare weapons remain in the stash, equip the best one so
   // Redeploy / debug deploy can start another raid without a trip through the
   // loadout picker. Never touches a valid equipped weapon.
-  function autoEquip() {
+  function previewAutoEquip() {
     const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
     if (!lo.gear.weapon) {
       const used = {};
@@ -1746,7 +1746,11 @@
       const best = bestWeaponId(data.stash, runtimeLevel, used);
       if (best) lo.gear.weapon = best;
     }
-    return setLoadout(fillLoadoutDefaults(data.stash, lo, runtimeLevel));
+    return fillLoadoutDefaults(data.stash, lo, runtimeLevel);
+  }
+
+  function autoEquip() {
+    return setLoadout(previewAutoEquip());
   }
 
   // Validate the loadout, take it out of the stash and return everything the
@@ -2513,6 +2517,7 @@
     usableConsumable,
     hasAnyWeapon,
     claimEmergencyIssue,
+    previewAutoEquip,
     autoEquip,
     prepareDeploy,
     get data() { return data; },

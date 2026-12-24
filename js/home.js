@@ -283,7 +283,7 @@
         return;
       }
       if (e.target.closest('#base-auto-equip')) {
-        if (!RS.Save.autoEquip || !RS.Save.autoEquip()) return saveFailed();
+        if (!commitSelection(RS.Save.previewAutoEquip(), RS.Save.autoEquip)) return saveFailed();
         RS.Audio.equip();
         renderAll();
         return;
@@ -536,7 +536,24 @@
   function saveFailed(button) {
     if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
     if (button) flashBtn(button, 'SAVE FAILED');
-    showCampToast('Could not save changes. Check device storage and try again.', 'warn');
+    showCampToast('Could not save changes. Try again.', 'warn');
+  }
+
+  // Capture the intended result before a delegate can alter its argument.
+  // The entire draft must match, including aliases, inventory and Journal.
+  function commitSelection(expected, apply) {
+    const save = RS.Save;
+    try {
+      expected.weapon = expected.gear.weapon;
+      expected.armor = expected.gear.body;
+      const profile = JSON.stringify(Object.assign({}, save.data, { loadout: expected }));
+      return save.editLoadout(function () {
+        const ok = apply ? apply() : save.setLoadout(expected);
+        return !!ok && JSON.stringify(save.data) === profile;
+      });
+    } catch (e) {
+      return false;
+    }
   }
 
   function depositExtras(button) {
@@ -554,15 +571,10 @@
       }
       n += expected.meds.filter(Boolean).length;
       expected.meds = [null, null];
-      expected.armor = null;
       expected.ammoCount = 0;
-      if (n > 0) {
-        const profile = JSON.stringify(Object.assign({}, save.data, { loadout: expected }));
-        const committed = save.editLoadout(function () {
-          return save.depositLoadoutExtras() === n && JSON.stringify(save.data) === profile;
-        });
-        if (!committed) return saveFailed(button);
-      }
+      if (n > 0 && !commitSelection(expected, function () {
+        return save.depositLoadoutExtras() === n;
+      })) return saveFailed(button);
     } catch (e) {
       return saveFailed(button);
     }
@@ -583,7 +595,7 @@
         cur.ammoCount = Math.min(RS.Save.stashCount(id), def.maxStack || 99);
       }
     }
-    if (!RS.Save.setLoadout(cur)) return saveFailed();
+    if (!commitSelection(cur)) return saveFailed();
     state.picking = null;
     state.selected = null;
     RS.Audio.equip();
@@ -601,7 +613,7 @@
       if (!EQ.meetsReq(def, RS.Skills.level)) { RS.Audio.deny(); return; }
       cur.gear[slot] = id;
       if (slot === 'ammo') cur.ammoCount = Math.min(RS.Save.stashCount(id), def.maxStack || 99);
-      if (!RS.Save.setLoadout(cur)) return saveFailed();
+      if (!commitSelection(cur)) return saveFailed();
       RS.Audio.equip();
       renderAll();
       return;
@@ -610,7 +622,7 @@
       if (!cur.meds[0]) cur.meds[0] = id;
       else if (!cur.meds[1]) cur.meds[1] = id;
       else { RS.Audio.deny(); return; }
-      if (!RS.Save.setLoadout(cur)) return saveFailed();
+      if (!commitSelection(cur)) return saveFailed();
       RS.Audio.equip();
       renderAll();
     }
@@ -624,7 +636,7 @@
       cur.gear[slot] = null;
       if (slot === 'ammo') cur.ammoCount = 0;
     } else return;
-    if (!RS.Save.setLoadout(cur)) return saveFailed();
+    if (!commitSelection(cur)) return saveFailed();
     RS.Audio.click();
     renderAll();
   }
@@ -1485,7 +1497,7 @@
       if (cur.meds[1] === id) cur.meds[1] = null;
       else if (cur.meds[0] === id) cur.meds[0] = null;
     } else return;
-    if (!RS.Save.setLoadout(cur)) return saveFailed();
+    if (!commitSelection(cur)) return saveFailed();
     RS.Audio.equip();
     const keepSelected = id;
     renderAll();
