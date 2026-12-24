@@ -213,6 +213,7 @@
         if (!row) return;
         const g = window.__game;
         if (g && g.raid) {
+          g.raid.lastLightRoute = null;
           g.raid.pinnedObjectiveId = row.getAttribute('data-obj-id');
           if (RS.Audio) RS.Audio.click();
         }
@@ -2860,11 +2861,14 @@
       const packVal = lootSys.inv.carriedValue();
       const readyExtract = packFrac >= 0.65 || packVal >= 450 || (raid.completedObjectivesCount && raid.completedObjectivesCount() > 0) || raid.timeLeft <= 90;
       if (readyExtract) {
+        const pinnedGate = raid.lastLightGate?.();
         let bestZ = null, bestD = Infinity;
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
           if (z.open === false) continue;
-          if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
+          if (pinnedGate) {
+            if (z !== pinnedGate) continue;
+          } else if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
           const d = Math.hypot(z.x - player.x, z.y - player.y);
           if (d < bestD) { bestD = d; bestZ = z; }
         }
@@ -3170,6 +3174,68 @@
   }
 
   // ------------------------------------------------------------ per-frame HUD
+  // Stable buttons keep a touch on the same control as the timer ticks.
+  function updateLastLight(raid, player, world, lootSys) {
+    if (!el.timerPanel) return;
+    const offer = raid.getLastLightDecision?.(world, player, lootSys);
+    if (!offer) {
+      if (el.lastLight) {
+        el.lastLight.hidden = true;
+        el.lastLight.offer = null;
+        el.lastLight.raid = null;
+      }
+      return;
+    }
+    if (!el.lastLight) {
+      const panel = el.lastLight = document.createElement('div');
+      panel.style.cssText = 'text-align:center;font:bold 12px/1.2 sans-serif;color:#ffe1a0;pointer-events:auto';
+      panel.innerHTML = '<div></div><div style="display:flex;gap:4px;margin:3px 0">' +
+        '<button type="button" data-route="push"></button><button type="button" data-route="extract"></button></div>' +
+        '<div style="color:#f2ede0">Straight line · tasks & detours extra</div>';
+      for (const button of panel.querySelectorAll('button')) {
+        button.style.cssText = 'flex:1;min-width:0;min-height:44px;touch-action:manipulation;border:1px solid currentColor;border-radius:5px;background:#172225;color:#ffda8c;font:inherit;padding:2px;white-space:pre-line;overflow-wrap:anywhere';
+        let pressed;
+        button.addEventListener('pointerdown', function () { pressed = panel.offer; });
+        button.addEventListener('pointercancel', function () { pressed = null; });
+        button.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const displayed = e.detail && pressed || panel.offer;
+          pressed = null;
+          const game = window.__game;
+          if (panel.offer && game?.screen === 'raid' && game.raid === panel.raid) {
+            game.raid.chooseLastLight(button.dataset.route, game.world, game.player, game.lootSys, displayed);
+          }
+        });
+      }
+      el.timerPanel.appendChild(panel);
+    }
+    const panel = el.lastLight;
+    panel.hidden = false;
+    panel.offer = offer;
+    panel.raid = raid;
+    const gate = offer.extract, push = offer.push;
+    const heading = 'LAST LIGHT · incl. ' + offer.channelSeconds + 's channel';
+    if (panel.firstChild.textContent !== heading) panel.firstChild.textContent = heading;
+    const buttons = panel.children[1].children;
+    function render(button, text, enabled, selected, color) {
+      if (button.textContent === text && button.disabled === !enabled &&
+          button.getAttribute('aria-pressed') === String(!!selected)) return;
+      button.textContent = text;
+      button.disabled = !enabled;
+      button.setAttribute('aria-pressed', String(!!selected));
+      button.style.color = enabled ? color : '#ffafa1';
+      button.style.background = selected ? '#415344' : '#172225';
+    }
+    const pinned = push && raid.lastLightRoute?.objectiveId === push.objectiveId;
+    render(buttons[0], push ? (pinned ? '✓ ' : '') + 'Push & exit ~' + Math.ceil(push.estimateSeconds) +
+      's\n' + push.title : 'Push unavailable', !!push, pinned, '#ffda8c');
+    const selected = !!raid.lastLightGate();
+    render(buttons[1], gate.fitsEstimate ? (selected ? '✓ ' : '') + 'Extract ~' +
+      Math.ceil(gate.estimateSeconds) + 's\n' + gate.name : (offer.timeLeft <= offer.channelSeconds ?
+      'Too late for channel' : 'Likely too far'), gate.fitsEstimate, selected, '#a3ffcb');
+    return offer;
+  }
+
   function updateHud(raid, player, world, cam, viewW, viewH, time, combat, lootSys, service) {
     // Keep the Wilderness badge / Dungeon Floor pill in sync with the live world
     // (entering or leaving an instanced dungeon swaps the world mid-raid).
@@ -3374,6 +3440,7 @@
     }
 
     // --- Timer ---
+    const lastLight = updateLastLight(raid, player, world, lootSys);
     const tl = Math.max(0, raid.timeLeft);
     const ts = U.fmtTime(tl);
     if (ts !== cache.time) {
@@ -3420,11 +3487,14 @@
       // excluded; when no open portal exists fall back to the closest sealed one
       // and show its unlock countdown instead of a distance.
       const hudRegId = (world && world.region && world.region.id) || 'isle';
+      const pinnedGate = lastLight && raid.zones.find(z => z.id === lastLight.extract.zoneId);
       let nearest = null, nearestD = Infinity;
       let sealed = null, sealedD = Infinity;
       for (let i = 0; i < raid.zones.length; i++) {
         const z = raid.zones[i];
-        if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, hudRegId)) continue;
+        if (pinnedGate) {
+          if (z !== pinnedGate) continue;
+        } else if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, hudRegId)) continue;
         const d = Math.hypot(z.x - player.x, z.y - player.y);
         if (z.open !== false) {
           if (d < nearestD) { nearestD = d; nearest = z; }
@@ -3434,7 +3504,9 @@
         zoneText = az.code + ' ' + az.name;
         zoneDist = az.inside ? 'IN ZONE' : Math.max(0, Math.round((az._dist - az.radius) * CFG.metersPerPx)) + ' m';
       } else if (nearest) {
-        zoneText = nearest.code + ' ' + nearest.name;
+        const angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+        const arrow = '→↘↓↙←↖↑↗'[(Math.round(angle / (Math.PI / 4)) + 8) % 8];
+        zoneText = (lastLight ? arrow : nearest.code) + ' ' + nearest.name;
         zoneDist = Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m';
       } else if (sealed) {
         const remain = Math.max(0, (sealed.openAt || 0) - (raid.elapsed || 0));
@@ -3491,7 +3563,7 @@
         cache.promptShown = true;
         dismissHint();
       }
-      const zoneLabel = az.name.toUpperCase();
+      const zoneLabel = az.name.toUpperCase() + (CFG.extractTime - az.progress > tl ? ' · TOO LITTLE TIME' : '');
       if (cache.promptZone !== zoneLabel) {
         cache.promptZone = zoneLabel;
         if (el.epZone) el.epZone.textContent = zoneLabel;
@@ -3541,7 +3613,7 @@
       const packFrac = inv.slotsUsed() / Math.max(1, inv.slots);
       const packVal = inv.carriedValue();
       const doneObjs = raid.completedObjectivesCount ? raid.completedObjectivesCount() : 0;
-      const showPtr = !world.isDungeon && !extractingNow && (packFrac >= 0.65 || packVal >= 450 || doneObjs > 0 || raid.timeLeft <= 90);
+      const showPtr = !lastLight && !world.isDungeon && !extractingNow && (packFrac >= 0.65 || packVal >= 450 || doneObjs > 0 || raid.timeLeft <= 90);
       let nearGate = null, nearGateD = Infinity;
       if (showPtr) {
         const ptrRegId = (world && world.region && world.region.id) || 'isle';
