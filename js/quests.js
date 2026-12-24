@@ -952,6 +952,11 @@
       const qSt = rawQuest(q.id);
       if (!qSt || qSt.status !== 'in_progress') continue;
       if (!qSt.steps) qSt.steps = {};
+      // Per-quest change flag: only a quest whose own step changed on this
+      // death may announce newly-ready. The aggregate `dirty` still drives the
+      // single save, but must never re-announce an unrelated already-ready
+      // story that merely happens to be iterated after a matching quest.
+      let questChanged = false;
       for (let j = 0; j < q.steps.length; j++) {
         const s = q.steps[j];
         if ((s.kind === 'kill_kind' || s.kind === 'kill_named') && s.enemyKind === kind && stepUnlocked(q, qSt, s)) {
@@ -959,13 +964,14 @@
           if (prev < s.goal) {
             qSt.steps[s.id] = prev + 1;
             dirty = true;
+            questChanged = true;
             if (prev + 1 >= s.goal) {
               notifyRaid('Quest step done: ' + q.title + ' — ' + s.label);
             }
           }
         }
       }
-      if (dirty && allStepsDone(q, qSt)) {
+      if (questChanged && allStepsDone(q, qSt)) {
         notifyRaid('Quest ready to turn in: ' + q.title + ' (Return to ' + q.giverName + ')');
       }
     }
