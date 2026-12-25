@@ -46,12 +46,25 @@
    if(world.continentProfile){
      // New realm approach paths end at the exact edge anchor; search inward
      // along that path rather than landing blindly off-road in dense trees.
+     // Stormfang's route-2 Verdant gate's authored road stays walkable past
+     // the legacy 2500u search (first safe point ~2800u); there, extend to
+     // 3000u but only accept a landing whose direct segment to the actual
+     // gate is body22 clear when sampled every <=5u. All other routes keep
+     // the exact legacy range and checks.
+     const returnRoad=id(world)==='storm'&&link.routeId==='route-2'&&gate.destination==='verdant';
+     const roadClear=q=>{
+       const n=Math.ceil(Math.hypot(gate.x-q.x,gate.y-q.y)/5);
+       for(let i=0;i<=n;i++)if(world.isBlocked(q.x+(gate.x-q.x)*i/n,q.y+(gate.y-q.y)*i/n,22))return false;
+       return true;
+     };
      const roads=world.paths.filter(line=>Math.hypot(line.at(-1)[0]-link.x,line.at(-1)[1]-link.y)<1);
      for(const road of roads){
        const a=road.at(-1),b=road.at(-2),dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
-       for(let d=160;d<=Math.min(length,2500);d+=80){
+       for(let d=160;d<=Math.min(length,returnRoad?3000:2500);d+=80){
          const q={x:a[0]+dx*d/length,y:a[1]+dy*d/length};
-         if(safe(q))return q;
+         if(!safe(q))continue;
+         if(returnRoad&&(Math.hypot(q.x-gate.x,q.y-gate.y)>3000||!roadClear(q)))continue;
+         return q;
        }
      }
    }
