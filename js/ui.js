@@ -2238,7 +2238,8 @@
       const objs = (summary && summary.objectives) || [];
       const discs = (summary && summary.discoveries) || [];
       const storyNotes = (summary && summary.storyNotes) || [];
-      if (objs.length || discs.length || storyNotes.length) {
+      const realmPlans = (summary && summary.newRealmPlans) || [];
+      if (objs.length || discs.length || storyNotes.length || realmPlans.length) {
         let eh = '';
         if (objs.length) {
           let doneN = 0;
@@ -2291,6 +2292,21 @@
               '<span class="re-name">' + escHtml(qTitle) + ' · ' + escHtml(sLabel) + '</span>' +
               '<span class="re-status">+' + n.delta + ' · ' + (banked ? 'BANKED' : 'KEPT · NOT BANKED') + '</span>' +
               '</div>';
+          }
+          eh += '</div></div>';
+        }
+        // 35extraction — compact native next-realm plan actions. Honest copy:
+        // newly legal and unexplored, never a claim of a first-ever visit.
+        if (realmPlans.length) {
+          eh += '<div class="re-group"><div class="re-head"><span>NEXT REALM</span><span>' + realmPlans.length + ' newly available</span></div><div class="re-list">';
+          for (let i = 0; i < realmPlans.length; i++) {
+            const p = realmPlans[i];
+            if (!p || !p.id) continue;
+            eh += '<button type="button" class="re-row re-plan" data-realm-plan="' + escHtml(p.id) + '" style="background:none;border:0;padding:2px 0;font:inherit;color:inherit;width:100%;text-align:left;cursor:pointer">' +
+              '<span class="re-check">➤</span>' +
+              '<span class="re-name">PLAN ' + escHtml(p.name || p.id) + '</span>' +
+              '<span class="re-status">Newly available · unexplored</span>' +
+              '</button>';
           }
           eh += '</div></div>';
         }
