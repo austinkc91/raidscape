@@ -165,8 +165,33 @@
         points: [[24000, 16000], ...SNOWWATCH_SHORTCUT.map(pt => pt.slice())]
       }
     ];
+    // P175 — Frostveil Frozen Labyrinth glacial mouth. One detached profile
+    // site composes the named approach as three arranged ice-cliff flanks
+    // (north high ice face, staggered lower southwest counterface, stronger
+    // southeast mouth cheek). Rows reuse the existing props/cliff-outcrop
+    // key, which the frost dress swap already renders as the actual
+    // props/cliff-outcrop-ice / nature/cliff_outcrop_ice.glb mesh; blocker
+    // radii 142/110/142 are ceil(mesh radial envelope 199.5261549 * scale)
+    // + 6u, not arbitrary colliders. Anchor tracks the physical frost-dungeon
+    // place exactly so the shipped scenic hook accepts it, and the rows are
+    // rebuilt fresh on every factory call so repeated builds stay detached
+    // from the registered profile and the immutable native source.
+    const labyrinth = profile.places.find(q => q.id === 'frost-dungeon');
+    const scenicSites = (profile.visual && profile.visual.scenicSites || []).slice();
+    if (labyrinth) {
+      scenicSites.push({
+        id: 'frost-dungeon',
+        anchor: [labyrinth.x, labyrinth.y],
+        props: [
+          ['props/cliff-outcrop', 25575, 5161, 0.68, 142, 218, 0.12],
+          ['props/cliff-outcrop', 25450, 5830, 0.52, 110, 186, -0.22],
+          ['props/cliff-outcrop', 25750, 5746, 0.68, 142, 218, 0.38]
+        ]
+      });
+    }
     profile.visual = Object.assign({}, profile.visual, {
-      townProps: (profile.visual && profile.visual.townProps || []).concat(copy(EXTRA_TOWN_PROPS))
+      townProps: (profile.visual && profile.visual.townProps || []).concat(copy(EXTRA_TOWN_PROPS)),
+      scenicSites
     });
     // Replant the town well off the radial roads and the 200×200 central
     // plaza: the native (0,-100) offset put its r30 collider at (24000,15900),
