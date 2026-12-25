@@ -1240,6 +1240,7 @@
     this._reconBranch = null;
     this._reconCursor = 0;
     this._reconLast = null;
+    this._reconSawJunction = false;
     this.count = 0;
     this.done = false;
     if (detail) this.detail = detail;
@@ -1297,15 +1298,16 @@
     // every authored multiplier stacked; anything beyond that is a teleport
     // and burns the whole witness.
     const baseSpeed = (RS.CFG && RS.CFG.player && RS.CFG.player.speed) || 252;
-    const moving = dt > 0 && Number.isFinite(dt);
-    if (moving && this._reconLast) {
+    // A stationary frame can witness the fork, but cannot skip a stretch of road.
+    const maxStep = dt > 0 && Number.isFinite(dt) ? baseSpeed * 4 * dt + 12 : 0;
+    if (this._reconLast) {
       const disp = Math.hypot(player.x - this._reconLast.x, player.y - this._reconLast.y);
-      if (disp > baseSpeed * 4 * dt + 12) {
+      if (disp > maxStep) {
         this._reconReset('Too fast to be real feet \u2014 walk from the fork');
         return;
       }
     }
-    if (moving) this._reconLast = { x: player.x, y: player.y };
+    this._reconLast = { x: player.x, y: player.y };
     const distJunction = Math.hypot(player.x - junction[0], player.y - junction[1]);
     // Standing on the real fork (any frame, even a stationary one) is what
     // licenses a later branch commitment; a run that never touches the fork
