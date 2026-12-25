@@ -1014,7 +1014,11 @@
     const p = c.player;
     const tx = this.windupX, ty = this.windupY;
     this.cancelWindup();
-    this.attackCd = atk.cooldown;
+    // 31heavy-slam-cooldown-authority: the existing positive phase (cdMul)
+    // and affix (Fast cdMul) cooldown multipliers apply once to the heavy
+    // normal slam recovery here; authored windup/lock/impact/damage, ordinary
+    // cooldown and secondary cadence are otherwise unchanged.
+    this.attackCd = atk.cooldown * (this._phaseCdMul || 1) * (this.affixCdMul || 1);
     this.burstLeft = 0;
     this.attackAnimT = 0.444;
     this.attackAnimKind = 'slam';
