@@ -922,6 +922,7 @@
       state.roomId = 'sanctum';
     }
     player.vx = 0; player.vy = 0;
+    if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
     resetInputKeepKeys();
     raid._px = player.x;
     raid._py = player.y;
