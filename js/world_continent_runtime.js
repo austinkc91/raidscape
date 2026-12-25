@@ -238,12 +238,58 @@
       }
     }
   }
+  // P175 Sablefen Mire — Venomreed Bog: one native wet-pursuit ellipse near
+  // the Venomreed Beds resource and sable-camp-0. Fixed legacy shape, no RNG,
+  // no other object moves. Fail closed on identity, native collision, approach
+  // geometry, authority or tier checks; never duplicate a registration.
+  const VENOMREED_BOG_ID = 'sable-venomreed-bog';
+  function addVenomreedBog(world, p) {
+    if (!p || p.id !== 'sable' || !Array.isArray(world.mudPools)) return;
+    if (world.mudPools.some(z => z && z.id === VENOMREED_BOG_ID)) return;
+    const at = { x: 13690, y: 12380 };
+    const pool = { id: VENOMREED_BOG_ID, x: at.x, y: at.y, rx: 104, ry: 78, rot: 0, cs: 1, sn: 0 };
+    const clear = (x, y) => !world.isBlocked(x, y, 22) && !world.campfireAt(x, y, 22);
+    if (!clear(at.x, at.y)) return;
+    for (let j = 0; j < 16; j++) for (const rr of [0.4, 0.8, 1, 1.22]) {
+      if (!clear(at.x + Math.cos(j * Math.PI / 8) * pool.rx * rr, at.y + Math.sin(j * Math.PI / 8) * pool.ry * rr)) return;
+    }
+    const seg = (ax, ay, bx, by) => {
+      const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 12);
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        if (!clear(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+      }
+      return true;
+    };
+    const south = { x: 13690, y: 12535 }, east = { x: 13845, y: 12380 }, north = { x: 13690, y: 12225 };
+    if (!seg(south.x, south.y, north.x, north.y)) return;
+    if (!seg(south.x, south.y, east.x, east.y)) return;
+    if (!seg(east.x, east.y, north.x, north.y)) return;
+    if (localDistanceToPath(world.paths, at.x, at.y) <= 250) return;
+    for (const z of world.nodes.concat(world.containers)) {
+      if (!Number.isFinite(z.x) || !Number.isFinite(z.y)) continue;
+      if (Math.hypot(z.x - at.x, z.y - at.y) <= 165 + (z.r || Math.max(z.w || 0, z.h || 0) / 2)) return;
+    }
+    for (const z of (RS.ContinentTravelGraph?.travelLinks('sable') || [])) {
+      if (Math.hypot(z.x - at.x, z.y - at.y) <= 320) return;
+    }
+    for (const z of world.zones || []) {
+      if (Math.hypot(z.x - at.x, z.y - at.y) <= 320 + (z.radius || z.r || 0)) return;
+    }
+    const camp = (p.camps || []).find(c => c && c.id === 'sable-camp-0');
+    if (!camp || Math.hypot(camp.x - at.x, camp.y - at.y) >= 500) return;
+    const resource = (p.places || []).find(q => q && q.id === 'sable-resource');
+    if (!resource || Math.hypot(resource.x - at.x, resource.y - at.y) <= 300) return;
+    if (!RS.DangerZones?.tierNameAt || RS.DangerZones.tierNameAt(at.x, at.y, world.dangerZones) !== 'hot') return;
+    world.mudPools.push(pool);
+  }
   function dressScenery(world){
     const p=profileOf(world);if(!p||!RS.ContinentLandmarks?.dress)return [];
     const free=(x,y,r=24)=>x>100&&y>100&&x<world.w-100&&y<world.h-100&&!world.isBlocked(x,y,r);
     const result=RS.ContinentLandmarks.dress(world,p,{free,localDistanceToPath});
     placeVeilEchoes(world);
     addStormSaltLanternRestFire(world);
+    addVenomreedBog(world, p);
     world.sortedProps=world.props.slice().sort((a,b)=>a.sortY-b.sortY);
     return result;
   }
