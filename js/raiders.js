@@ -550,6 +550,10 @@
     // AI brain state
     e.attitude = archetypeId === 'aggressive_hunter' ? 'hostile' : 'neutral'; // hostile | neutral | fleeing
     e.provoked = false;
+    // Stormfang wary truce: ephemeral player-assist recognition (never saved).
+    e.stormTruceT = 0;       // seconds of remaining truce (max 18), expires natively
+    e.stormAidWatch = null;  // live observation of the engaged target's player-side marker
+    e.stormTruceUsed = false; // one-shot guard: once per rival per raid, survives region cache
     e.aiState = archetypeId === 'boss_camper' ? 'camp_boss' : 'roam'; // roam | loot | fight_monster | fight_player | flee | extract | investigate | camp_boss
     e.goalX = spot.x;
     e.goalY = spot.y;
@@ -583,6 +587,11 @@
     e.hit = function (dmg, ang, c, hitX, hitY) {
       if (!this.alive) return false;
       this.provoked = true;
+      // Native provocation instantly ends any earned wary truce (below logic untouched).
+      if (this.stormTruceT > 0 || this.stormAidWatch) {
+        this.stormTruceT = 0;
+        this.stormAidWatch = null;
+      }
       // Flip neutral -> hostile (or flee if outmatched / low HP)
       if (this.attitude === 'neutral') {
         const pPow = estimatePlayerPower(c.player);
@@ -1032,6 +1041,10 @@
 
   // ---- Core Rival Raider per-frame AI update
   function updateRivalRaider(r, dt, c) {
+    // A watch lasts one update. Only continued monster combat can renew it,
+    // even if roaming would immediately select the very same monster.
+    const watch = r.stormAidWatch;
+    r.stormAidWatch = null;
     if (!r.alive) {
       r.deadT += dt;
       if (r.deadT > 16) r.removed = true;
@@ -1052,6 +1065,7 @@
     r.goalTimer = Math.max(0, r.goalTimer - dt);
     r.noiseT = Math.max(0, r.noiseT - dt);
     r.monsterHitCd = Math.max(0, r.monsterHitCd - dt);
+    r.stormTruceT = Math.max(0, (r.stormTruceT || 0) - dt);
 
     // Apply knockback
     if (Math.hypot(r.knockVx, r.knockVy) > 4) {
@@ -1083,20 +1097,39 @@
     // 1. Mid-fight healing check
     tryRaiderHeal(r, c);
 
+    // Resolve native flight after healing and before crediting assistance.
+    const pPow = canSeePlayer && estimatePlayerPower(p);
+    const rPow = canSeePlayer && estimateRaiderPower(r);
+    const shouldFlee = canSeePlayer && (r.hp < r.maxHp * r.archetype.fleeHpFrac ||
+      (!r.provoked && pPow > rPow * r.archetype.fleeRatio));
+
+    const tm = r.targetMonster;
+    const canWatch = state.active && state.world === world && world.region && world.region.id === 'storm' &&
+      !world.isDungeon && !r.removed && r.archetype.id === 'cautious_looter' &&
+      r.aiState === 'fight_monster' && tm && tm.alive && !tm.removed &&
+      r.attitude === 'neutral' && !r.provoked && !shouldFlee && !r.stormTruceUsed;
+    // Only the first player-side hit since observation can earn a truce.
+    if (canWatch && watch && watch.target === tm && tm._playerSideDamage && canSeePlayer &&
+        Math.hypot(tm.x - r.x, tm.y - r.y) <= 680 && r.stormTruceT <= 0 &&
+        tm.lastHitDamage >= Math.max(5, Math.ceil(tm.maxHp * 0.2))) {
+      r.stormTruceT = 18;
+      r.stormTruceUsed = true;
+      say(r, 'Thanks for the help. Truce, for now.', '#9fe8ff');
+    }
+
     // 2. Dynamic attitude evaluation when seeing the player
     if (canSeePlayer) {
-      const pPow = estimatePlayerPower(p);
-      const rPow = estimateRaiderPower(r);
-      const lowHp = r.hp < r.maxHp * r.archetype.fleeHpFrac;
-
-      if (lowHp || (!r.provoked && pPow > rPow * r.archetype.fleeRatio)) {
+      if (shouldFlee) {
         if (r.attitude !== 'fleeing') {
           r.attitude = 'fleeing';
           r.aiState = 'flee';
           say(r, pick(BARKS.flee), '#6ef2d6');
         }
       } else if (r.provoked || r.attitude === 'hostile' || pPow <= rPow * r.archetype.aggroRatio) {
-        if (r.attitude !== 'hostile' && (r.provoked || r.archetype.id === 'aggressive_hunter' || pDist < 360)) {
+        // An earned wary truce only suppresses opportunistic hostility; provoked
+        // aggression and the low-HP flee branch above remain fully native.
+        const stormTruceHolds = r.stormTruceT > 0 && !r.provoked;
+        if (!stormTruceHolds && r.attitude !== 'hostile' && (r.provoked || r.archetype.id === 'aggressive_hunter' || pDist < 360)) {
           r.attitude = 'hostile';
           r.aiState = 'fight_player';
           r.alertAnimT = 0.45;
@@ -1257,6 +1290,9 @@
             r.hp = 0;
             r.die(c, angM + Math.PI);
           }
+        }
+        if (canWatch && r.alive && m.alive && !m.removed && !m._playerSideDamage) {
+          r.stormAidWatch = watch && watch.target === m ? watch : { target: m };
         }
         return;
       }
@@ -1438,6 +1474,7 @@
       r.noiseX = x;
       r.noiseY = y;
       r.noiseT = 9.0;
+      r.stormAidWatch = null;
       r.aiState = 'investigate';
       if (r.barkT <= 0) say(r, pick(BARKS.noise), '#ffd599');
     }
@@ -1795,7 +1832,15 @@
 
   let regionCache=new WeakMap();
   function regionSwap(ctx) {
-    if(state.world)regionCache.set(state.world,Object.assign({},state));
+    if(state.world){
+      // Leaving a region ends any live wary truce/observation so returning never
+      // carries stale safety; the one-shot stormTruceUsed guard rides along.
+      for (let i=0;i<state.raiders.length;i++){
+        const rc=state.raiders[i];
+        if(rc){rc.stormTruceT=0;rc.stormAidWatch=null;}
+      }
+      regionCache.set(state.world,Object.assign({},state));
+    }
     const totals={slainCount:state.slainCount,extractedCount:state.extractedCount};
     const saved=regionCache.get(ctx.world);
     if(saved){Object.assign(state,saved,{player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid});ensureExpeditionObjectives();}
