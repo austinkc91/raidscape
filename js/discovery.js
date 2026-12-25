@@ -379,6 +379,7 @@
   // sketch — and every step must sit on real generated world.paths edges.
 
   const CHARTMAKER_CHART_ID = 'storm_siren_tide_chart';
+  const CHARTMAKER_APPROACH_ID = 'route-35';
   const CHARTMAKER_TRAIL_ID = 'storm-galehold-tempest-ridge-trail';
 
   function chartPtEq(a, b) {
@@ -392,35 +393,18 @@
     return true;
   }
 
-  // Undirected adjacency set of every authored road edge, both orientations.
-  function chartEdgeSet(paths) {
-    const edges = new Set();
-    for (let i = 0; i < paths.length; i++) {
-      const r = paths[i];
-      if (!Array.isArray(r)) continue;
-      for (let j = 0; j + 1 < r.length; j++) {
-        const a = r[j], b = r[j + 1];
-        if (!Array.isArray(a) || !Array.isArray(b)) continue;
-        if (!Number.isFinite(a[0]) || !Number.isFinite(a[1])) continue;
-        if (!Number.isFinite(b[0]) || !Number.isFinite(b[1])) continue;
-        edges.add(a[0] + '|' + a[1] + '>' + b[0] + '|' + b[1]);
-        edges.add(b[0] + '|' + b[1] + '>' + a[0] + '|' + a[1]);
-      }
-    }
-    return edges;
+  // World generation preserves authored path slots and appends travel roads.
+  // Use a private copy from the layout factory so edits to live profile data
+  // and generated paths cannot corroborate one another.
+  let chartLayout = null;
+  function chartRoad(world, index) {
+    if (index < 0) return null;
+    const authored = chartLayout.paths[index];
+    if (!authored || !chartPtsEq(world.continentProfile.paths[index], authored)) return null;
+    return chartPtsEq(world.paths[index], authored) ? world.paths[index] : null;
   }
 
-  // Every consecutive pair of the chain must be a real road edge (either
-  // direction); duplicate hops and gaps fail closed.
-  function chartChainVerified(edges, pts) {
-    if (!Array.isArray(pts) || pts.length < 2) return false;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const a = pts[i], b = pts[i + 1];
-      if (chartPtEq(a, b)) return false; // duplicate hop
-      if (!edges.has(a[0] + '|' + a[1] + '>' + b[0] + '|' + b[1])) return false;
-    }
-    return true;
-  }
+  function chartCopyPoint(pt) { return [pt[0], pt[1]]; }
 
   function chartPlaceDiscovered(key) {
     return !!(RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(key));
@@ -429,7 +413,11 @@
   function chartmakerEligible(world) {
     if (!world || world.isDungeon) return false;
     if (!world.region || world.region.id !== 'storm') return false;
-    if (!world.continentProfile) return false; // native profile only
+    const profile = world.continentProfile;
+    const runtime = RS.ContinentRuntime;
+    if (profile?.id !== 'storm' || !runtime?.physicalActive?.('storm') ||
+        profile !== runtime.getProfile('storm') || profile !== world.region.continentProfile ||
+        world.region !== RS.Regions.get('storm') || !Array.isArray(profile.paths)) return false;
     if (!RS.Save || typeof RS.Save.isStoryCheckpointEarned !== 'function') return false;
     return !!RS.Save.isStoryCheckpointEarned('storm', CHARTMAKER_CHART_ID);
   }
@@ -443,8 +431,12 @@
   function chartmakerRoute(world, choice) {
     if (choice !== 'scout' && choice !== 'push') return null;
     if (!chartmakerEligible(world)) return null;
-    const paths = world.paths;
-    if (!Array.isArray(paths) || !paths.length) return null;
+    if (!Array.isArray(world.paths) || !world.paths.length) return null;
+    if (!chartLayout) chartLayout = RS.PhysicalRegionLayouts?.storm?.()?.profile;
+    if (!chartLayout) return null;
+    const profile = world.continentProfile;
+    const approach = chartLayout.authoredRouteIds.indexOf(CHARTMAKER_APPROACH_ID);
+    if (approach < 0 || profile.authoredRouteIds?.[approach] !== CHARTMAKER_APPROACH_ID) return null;
     const start = findPlace(world, 'landmark:storm-landmark');
     const grotto = findPlace(world, 'cave:storm-cave');
     const tomb = findPlace(world, 'cave:storm-dungeon');
@@ -456,57 +448,50 @@
     if (!Number.isFinite(grottoPt[0]) || !Number.isFinite(grottoPt[1])) return null;
     if (!Number.isFinite(tombPt[0]) || !Number.isFinite(tombPt[1])) return null;
 
-    const scout = paths.find(function (r) {
-      return Array.isArray(r) && r.length >= 2 &&
-        chartPtEq(r[0], startPt) && chartPtEq(r[r.length - 1], grottoPt);
-    });
-    if (!scout) return null;
-    const edges = chartEdgeSet(paths);
-    if (!chartChainVerified(edges, scout)) return null;
+    const scout = chartRoad(world, approach);
+    if (!scout || !chartPtEq(scout[0], startPt) || !chartPtEq(scout[scout.length - 1], grottoPt)) return null;
     const grottoKnown = chartPlaceDiscovered(grotto.key);
 
     if (choice === 'scout') {
       return {
         choice: 'scout', fromKey: start.key, toKey: grotto.key,
-        points: scout.slice(),
+        points: scout.map(chartCopyPoint),
         discovered: grottoKnown,
         recommended: !grottoKnown,
       };
     }
 
     // push — the ridge trail itself must be an actually generated path.
-    const scenic = Array.isArray(world.continentProfile.localScenicRoutes)
-      ? world.continentProfile.localScenicRoutes.find(function (r) {
-          return r && r.id === CHARTMAKER_TRAIL_ID;
-        })
-      : null;
-    if (!scenic || !Array.isArray(scenic.points) || scenic.points.length < 2) return null;
-    if (!paths.some(function (r) { return Array.isArray(r) && chartPtsEq(r, scenic.points); })) return null;
-    const scenicStart = scenic.points[0];
-    const scenicEnd = scenic.points[scenic.points.length - 1];
-    const spurFrom = paths.find(function (r) {
-      return Array.isArray(r) && r.length >= 1 &&
-        chartPtEq(r[0], grottoPt) && r.some(function (q) { return chartPtEq(q, scenicStart); });
-    });
-    const spurTo = paths.find(function (r) {
-      return Array.isArray(r) && r.length >= 1 &&
-        chartPtEq(r[0], tombPt) && r.some(function (q) { return chartPtEq(q, scenicEnd); });
-    });
+    const isRidge = r => r && r.id === CHARTMAKER_TRAIL_ID;
+    const authored = chartLayout.localScenicRoutes.find(isRidge);
+    if (!authored || !Array.isArray(profile.localScenicRoutes)) return null;
+    const scenic = profile.localScenicRoutes.find(isRidge);
+    if (!chartPtsEq(scenic?.points, authored.points)) return null;
+    const ridge = chartRoad(world, chartLayout.paths.findIndex(r => chartPtsEq(r, authored.points)));
+    if (!ridge) return null;
+    const scenicStart = ridge[0];
+    const scenicEnd = ridge[ridge.length - 1];
+    function spur(place, junction) {
+      const index = chartLayout.paths.findIndex(r =>
+        chartPtEq(r[0], place) && r.some(q => chartPtEq(q, junction)));
+      return chartRoad(world, index);
+    }
+    const spurFrom = spur(grottoPt, scenicStart);
+    const spurTo = spur(tombPt, scenicEnd);
     if (!spurFrom || !spurTo) return null;
     const iFrom = spurFrom.findIndex(function (q) { return chartPtEq(q, scenicStart); });
     const iTo = spurTo.findIndex(function (q) { return chartPtEq(q, scenicEnd); });
     if (iFrom < 0 || iTo < 0) return null;
     const points = scout.slice()
       .concat(spurFrom.slice(1, iFrom + 1))
-      .concat(scenic.points.slice(1))
+      .concat(ridge.slice(1))
       .concat(spurTo.slice(0, iTo).reverse());
     if (points.length < 3) return null;
     if (!chartPtEq(points[0], startPt) || !chartPtEq(points[points.length - 1], tombPt)) return null;
-    if (!chartChainVerified(edges, points)) return null;
     const tombKnown = chartPlaceDiscovered(tomb.key);
     return {
       choice: 'push', fromKey: start.key, toKey: tomb.key,
-      points: points,
+      points: points.map(chartCopyPoint),
       discovered: tombKnown,
       recommended: grottoKnown && !tombKnown,
     };
@@ -1366,7 +1351,6 @@
   let atlasViewport = null;
   let lastError = null;
   let chartChoice = 'off';      // 'off' | 'scout' | 'push' — Chartmaker's chart ink
-  let chartWorldId = null;      // region id the current chart selection belongs to
 
   function legendRectCss() {
     if (!legendEl || !stage) return null;
@@ -2558,22 +2542,22 @@
     return u;
   }
 
-  function resetChartmaker(world) {
-    chartChoice = 'off';
-    chartWorldId = (world && world.region && world.region.id) || null;
+  function chartMapActive(world) {
+    const game = window.__game;
+    return mapOpen && mapMode === 'raid' && game?.screen === 'raid' && !game.insideDungeon &&
+      currentRaid?.state === 'active' && !currentRaid.outcome && game.raid === currentRaid &&
+      world === currentWorld && world === game.world;
   }
 
   // Current chart trace for the open map, or null. Recomputed live so the
   // honest discovered/recommended state always matches the saved place flags.
   function chartActiveTrace(world) {
-    if (!mapOpen || chartChoice === 'off' || !world) return null;
-    if (chartWorldId && chartWorldId !== ((world.region && world.region.id) || null)) return null;
+    if (chartChoice === 'off' || !chartMapActive(world)) return null;
     return chartmakerRoute(world, chartChoice);
   }
 
   function chartmakerPanelHtml(world) {
-    if (!world || world.isDungeon || !mapOpen) return '';
-    if (!chartmakerEligible(world)) return '';
+    if (!chartMapActive(world) || !chartmakerEligible(world)) return '';
     const scout = chartmakerRoute(world, 'scout');
     const push = chartmakerRoute(world, 'push');
     if (!scout && !push) return ''; // no real generated roads — show nothing
@@ -2765,6 +2749,7 @@
     const chartBtns = listEl.querySelectorAll('[data-chart-choice]');
     for (let i = 0; i < chartBtns.length; i++) {
       chartBtns[i].addEventListener('click', function () {
+        if (!chartMapActive(world)) return;
         const c = this.getAttribute('data-chart-choice');
         chartChoice = (c === 'off' || chartChoice === c) ? 'off' : c;
         if (chartChoice !== 'off' && !chartmakerRoute(currentWorld, chartChoice)) chartChoice = 'off';
@@ -2808,7 +2793,7 @@
     mapOnPick = selectMode && opts && opts.onPick ? opts.onPick : null;
     mapHitTargets = [];
     selectedKey = null;
-    resetChartmaker(world);
+    chartChoice = 'off';
     if (modal) modal.classList.toggle('map-select-mode', selectMode);
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
@@ -2836,7 +2821,7 @@
     mapOnPick = null;
     mapHitTargets = [];
     selectedKey = null;
-    resetChartmaker(null);
+    chartChoice = 'off';
     if (RS.Audio && RS.Audio.uiClose) RS.Audio.uiClose();
     const game = window.__game;
     if (game && game.input && game.input.reset) game.input.reset();
