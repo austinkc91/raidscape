@@ -344,5 +344,20 @@
   --hud-rail: min(calc(var(--hud-vitals) + 52px), calc(204px - var(--hud-side)));
 }
 #hud.hud-premium.ui-short .hud-buffs { top: calc(var(--safe-t) + 92px); }
+/* Phone sightline (ui-short): compact the centre timer panel so it clears the
+   raid view (<=54px high, bottom <=64px) while keeping the countdown >=18px,
+   zone/tier 9px, bag value and stance row legible. */
+#hud.hud-premium.ui-short .timer-panel { padding: 1px 8px; gap: 0; }
+#hud.hud-premium.ui-short .timer-head { min-height: 17px; }
+#hud.hud-premium.ui-short .timer-time { font-size: 19px; line-height: .9; min-width: 52px; }
+#hud.hud-premium.ui-short .timer-zone { padding-top: 0; }
+#hud.hud-premium.ui-short .tz-text, #hud.hud-premium.ui-short .tz-dist { line-height: 1; }
+#hud.hud-premium.ui-short .hud-bag-row { min-height: 0; }
+#hud.hud-premium.ui-short .hud-stance { height: 20px; min-height: 20px; }
+/* Reachable vitals: prayer/sprint are real buttons, so give them a 20px tap
+   row and keep them above the floating pack chrome that can sit over the
+   left vitals column before the touch layout places it. */
+#hud.hud-premium.ui-touch #orb-prayer,
+#hud.hud-premium.ui-touch #btn-sprint { min-height: 20px; z-index: 12; }
 /* Desktop notices must clear the timer's XP and bag row. */
 #hud.hud-premium:not(.ui-touch) .hint { top: calc(var(--safe-t) + 112px); }
