@@ -2329,7 +2329,7 @@
     storm:[TILE.mud,TILE.moss,'#5a584e','#6e7a50','#b4a181',0x90a9bc,.92],
     frost:[TILE.plaster,TILE.dirt,'#dcebf1','#a5becd','#9cb1bf',0xb7d6e9,1.04],
     aurora:[TILE.moss,TILE.dirt,'#75a396','#83919d','#9fb0b9',0x83b8ce,.91],
-    star:[TILE.slate,TILE.stone,'#3f4056','#777b94','#8f879e',0x8582ab,.86],
+    star:[TILE.dirt,TILE.mud,'#3f4056','#777b94','#8f879e',0x8582ab,.86],
     ash:[TILE.stone,TILE.slate,'#594744','#81716a','#a08573',0xae8576,.89],
     emerald:[TILE.foliage,TILE.moss,'#2b5035','#587b43','#788959',0x6c9977,.78],
     sable:[TILE.mud,TILE.moss,'#414735','#687044','#948765',0x839476,.73],
@@ -2407,6 +2407,23 @@
     const n=noise(x,y,520,911);
     return w*.65*(.72+.28*smoothstep(clamp((n-.2)/.6,0,1)));
   }
+  // Starfall mineral crags: localized fine-grained pale violet/silver mineral
+  // dust gathering around the named Shattered Constellation Shrine and the
+  // Meteorite Basin (Starfall Orefield) approaches. Smooth distance falloff
+  // plus smooth noise keeps the dust coherent with no categorical seams;
+  // Skybridge Camp and the rest of the wilderness stay untouched soil.
+  const STAR_MINERAL_DUST_SITES=[[8230,15156],[27828,24218]];
+  function starMineralDustWeight(x, y) {
+    let w=0;
+    for(const [cx,cy] of STAR_MINERAL_DUST_SITES){
+      const dx=x-cx,dy=y-cy;
+      const fall=1-smoothstep(clamp((Math.sqrt(dx*dx+dy*dy)-240)/1160,0,1));
+      if(fall>0)w=Math.max(w,fall);
+    }
+    if(w<=0)return 0;
+    const n=noise(x,y,520,911);
+    return w*.78*(.62+.38*smoothstep(clamp((n-.18)/.64,0,1)));
+  }
   function terrainNode(x, y, world) {
     if(world && world.continentProfile) {
       const style=regionalSurface(world.continentProfile.id);
@@ -2440,6 +2457,22 @@
           coast>.65 ? (coast-.65)/.21 : 1-Math.abs(coast-.5)/.15;
         _tn.tile2=coast<.35 ? TILE.dirt : coast>.65 ? TILE.sand : style[1];
         _tn.altW=.78*smoothstep(clamp(strength,0,1))*(1-road);
+        return _tn;
+      }
+      if(world.continentProfile.id==='star'){
+        // Common dusty charcoal-indigo mineral soil with coherent darker mud
+        // patches; the pale flagstone ribbon keeps its own stone material and
+        // the localized mineral dust fades smoothly into the surrounding soil.
+        if(road>.22){_tn.tile2=trail[1];_tn.altW=Math.max(.4,road);return _tn;}
+        const dw=starMineralDustWeight(x,y);
+        const mw=.18+.55*patch;
+        if(dw>0){
+          // Mud yields smoothly to the pale dust; weights stay continuous
+          // across the contour so there is no categorical hard seam.
+          const g=smoothstep(clamp(dw/.12,0,1));
+          _tn.tile2=g>.5?TILE.sand:TILE.mud;
+          _tn.altW=g>.5?dw:Math.max(dw,mw*(1-g));
+        }else{_tn.tile2=TILE.mud;_tn.altW=mw;}
         return _tn;
       }
       _tn.tile2=road>.22?trail[1]:style[1];
