@@ -291,16 +291,31 @@
     }
   }
 
-  function lootExplosion(maxRank, itemCount, isBoss) {
-    // Big fountain pop + bass thump
+  // Truthful rarity cascade: `representedRanks` (optional) is the list of
+  // rarity ranks actually represented by the real visible stack list. One
+  // existing SFX per distinct represented rank, ascending so the highest
+  // actual reward rings last, capped at the five real rarity tiers. Repeated
+  // stacks/counts never spam cues and no rank is ever invented by scatter
+  // RNG. Without a represented list (legacy RS.Audio.lootExplosion callers)
+  // only the known maxRank cue plays — still nothing fabricated.
+  function lootExplosion(maxRank, itemCount, isBoss, representedRanks) {
+    // Big fountain pop + bass thump (unchanged short impact/pop)
     tone(isBoss ? 115 : 160, 42, isBoss ? 0.34 : 0.22, 'sine', isBoss ? 0.2 : 0.13);
     noise(isBoss ? 0.28 : 0.18, isBoss ? 0.12 : 0.08, 1800, 1.0, 0, 420);
     tone(360, 740, 0.12, 'triangle', 0.07, 0.02);
-    // Staggered coin/item scatter clinks
-    const n = Math.min(8, Math.max(3, itemCount || 4));
-    for (let i = 0; i < n; i++) {
-      const r = i === n - 1 ? maxRank : Math.min(maxRank, Math.floor(Math.random() * (maxRank + 1)));
-      lootDrop(r, 0.07 + i * 0.075);
+    // Distinct represented ranks only, ascending, highest last.
+    const source = (Array.isArray(representedRanks) && representedRanks.length)
+      ? representedRanks : [maxRank];
+    const seen = {};
+    const ordered = [];
+    for (let i = 0; i < source.length; i++) {
+      const r = rarityRankOf(source[i]);
+      if (!seen[r]) { seen[r] = true; ordered.push(r); }
+    }
+    ordered.sort(function (a, b) { return a - b; });
+    const cues = ordered.slice(0, 5);
+    for (let i = 0; i < cues.length; i++) {
+      lootDrop(cues[i], 0.07 + i * 0.075);
     }
   }
 
@@ -577,8 +592,16 @@
     const maxRank = rarityInfo(sorted[0].id).rank;
     const showCount = Math.min(isBoss ? 14 : 10, sorted.length);
 
-    // Synthesized loot fountain audio cascade
-    lootExplosion(maxRank, showCount, isBoss);
+    // Synthesized loot fountain audio cascade: truthful schedule driven by
+    // the actual represented ranks in the real visible stack list (one cue
+    // per distinct rarity, ascending, highest actual reward last).
+    const represented = [];
+    for (let i = 0; i < showCount; i++) {
+      const r = rarityInfo(sorted[i].id).rank;
+      if (represented.indexOf(r) === -1) represented.push(r);
+      if (represented.length >= 5) break;
+    }
+    lootExplosion(maxRank, showCount, isBoss, represented);
 
     // Shockwave rings + sparks
     const primaryCol = rarityInfo(sorted[0].id).color;
