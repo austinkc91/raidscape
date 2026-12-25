@@ -1419,6 +1419,7 @@
   function seaSquallWindbreak() {
     const w = state.world, p = state.player;
     if (!w || !p || typeof w.segBlocked !== 'function') return false;
+    if (typeof w.isBlocked !== 'function' || w.isBlocked(p.x, p.y, p.r || RS.CFG.player.radius)) return false;
     const x2 = Math.min(p.x + 180, w.w - 1);
     const yA = U.clamp(p.y - 25, 1, w.h - 1);
     const yB = U.clamp(p.y + 25, 1, w.h - 1);
@@ -1576,12 +1577,9 @@
       }
     }
 
-    // Sea squall exposure tracks the live weather slot every frame: a return
-    // from a dungeon or another region re-enters the same raw slot, and the
-    // very first frame must already reflect it instead of leaking stale cover.
-    const squallPrev = state.coastalExposure;
-    computeCoastalExposure();
-    if (squallPrev !== state.coastalExposure) computeEnvironment();
+    // The environment already sampled this frame's player body and cover.
+    // Only entering or leaving a squall changes that result after a weather roll.
+    if (seaSquallActive() !== !!state.coastalExposure) computeEnvironment();
 
     // 3. Banner timer
     if (state.banner && RS.UI && RS.UI.isExtractChanneling && RS.UI.isExtractChanneling()) {
