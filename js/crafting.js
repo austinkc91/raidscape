@@ -158,6 +158,18 @@
     { id: 'tele_gate', cat: 'runecrafting', skill: 'runecrafting', out: 'tele_gate', count: 1, xp: 120, batch: true,
       req: { runecrafting: 15 },
       inputs: [{ id: 'ether', n: 3 }, { id: 'rune_void', n: 1 }, { id: 'soul_gem', n: 1 }] },
+    // One-way Black Sun escape conversion: after truly discovering the native
+    // Black Sun Monolith in the Ashfall Dominion, two broader escape tools are
+    // committed into one focused gate-proximity tab (same output as the
+    // ordinary Gate Teleport Tab, net-negative 362gp -> 340gp value). Not
+    // automatic extraction: the tab still channels WorldLife's nearest open
+    // gate. masteryExempt keeps the exact lossy cost with no random saving.
+    { id: 'ashfall_gate_conversion', cat: 'runecrafting', skill: 'runecrafting', out: 'tele_gate', count: 1, xp: 40,
+      req: { runecrafting: 15 }, masteryExempt: true,
+      discovery: 'landmark:ash-landmark',
+      discoverHint: 'Discover the Black Sun Monolith landmark in the Ashfall Dominion to unlock',
+      lackHint: 'Haven Teleport Tabs, Waystone Runes and Runic Essence can all be crafted at existing Runecrafting workbenches',
+      inputs: [{ id: 'tele_haven', n: 1 }, { id: 'tele_shrine', n: 1 }, { id: 'ether', n: 2 }] },
     { id: 'rune_fire', cat: 'runecrafting', skill: 'runecrafting', out: 'rune_fire', count: 2, xp: 30, batch: true,
       req: { runecrafting: 1 },
       inputs: [{ id: 'ether', n: 1 }, { id: 'scrap_metal', n: 1 }] },
