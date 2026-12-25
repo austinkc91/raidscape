@@ -102,16 +102,20 @@
     });
   }
 
-  // ---- Roadmap #10: functional Verdant hub characters & services -------
+  // ---- Roadmap #10/#10: functional hub characters & services -----------
   // Physical Greenwarden service points authored on the pilot continent
-  // profile (world_continent_profiles.js `hubServices`). Every interaction
+  // profile (world_continent_profiles.js `hubServices`) plus the Starwatch
+  // Scout relay authored on the physical Aurora profile
+  // (world_physical_aurora.js `hubServices`). Every interaction
   // here is real state, not flavor text: the Lorekeeper offers and accepts a
   // genuinely registered optional quest through RS.Quests; the Quartermaster
   // barter runs on the native Camp supplies catalog priced in coins CARRIED
   // IN THE RAID PACK (never the bank/save — no silent debit, exact rollback
-  // on any failed or partial supply credit); the Trail Guide points at a real
-  // currently-open extraction zone from the live raid. No dependency on the
-  // #29 travel graph — the Guide reads raid.zones directly.
+  // on any failed or partial supply credit); the Trail Guide and the Starwatch
+  // Scout point at a real currently-open extraction zone from the live raid.
+  // No dependency on the #29 travel graph — the guides read raid.zones
+  // directly. Aurora's Archivist and Provisioner pads are authored markers
+  // only and stay inert until their services actually exist.
   const HUB_SERVICE_REACH = 240; // px — standing at an authored approach point
   const LOREKEEPER_QUEST_ID = 'lorekeeper_verdant_tally';
 
@@ -127,6 +131,26 @@
     return def;
   }
 
+  // Roles with a real implementation per region. Aurora's Starwatch Archivist
+  // (quest) and Starwatch Provisioner (provision) pads are authored walk-up
+  // markers with no functional quest or shop yet, so only the Scout relay is
+  // live there; those pads must stay inert — never a foreign quest giver or
+  // shop. Verdant keeps all three genuine Greenwarden services.
+  const HUB_SERVICE_ROLES = Object.freeze({
+    verdant: Object.freeze(['quest', 'provision', 'relay']),
+    aurora: Object.freeze(['relay'])
+  });
+
+  function implementedHubService(regionId, svc) {
+    const roles = HUB_SERVICE_ROLES[regionId];
+    return !!(svc && svc.regionId === regionId && Array.isArray(roles) && roles.indexOf(svc.role) >= 0);
+  }
+
+  // Same genuine live-context predicates for every region: this exact game
+  // object on the raid screen, not in a dungeon, the live world/player/raid/
+  // pack identities, a living healthy player, an active outcome-free raid and
+  // the profile actually bound to the live region. Region-agnostic, but the
+  // profile id must still agree with the live region id.
   function hubServicesFor(args) {
     const game = window.__game;
     const { world, player, raid, lootSys } = args || {};
@@ -134,23 +158,25 @@
         game.insideDungeon || game.state.insideDungeon || !world || world.isDungeon ||
         world !== game.world || player !== game.player || raid !== game.raid ||
         !player?.alive || !(player.hp > 0) || raid?.state !== 'active' || raid.outcome ||
-        world.region?.id !== 'verdant' || raid.region !== world.region ||
+        raid.region !== world.region ||
         (lootSys && lootSys !== game.lootSys)) return null;
     const profile = world.continentProfile;
-    if (profile?.id !== 'verdant' || profile !== raid.region.continentProfile) return null;
-    return profile && Array.isArray(profile.hubServices) ? profile.hubServices : null;
+    if (!profile || profile.id !== world.region?.id || profile !== raid.region.continentProfile) return null;
+    return Array.isArray(profile.hubServices) ? profile.hubServices : null;
   }
 
   function nearbyHubService(args) {
     const services = hubServicesFor(args);
-    return services?.find(svc => svc.regionId === 'verdant' && serviceInReach(args.player, svc)) || null;
+    const regionId = args && args.world && args.world.region && args.world.region.id;
+    return services?.find(svc => implementedHubService(regionId, svc) && serviceInReach(args.player, svc)) || null;
   }
 
   function hubServiceAt(args, serviceId) {
     const services = hubServicesFor(args);
     if (!services) return null;
+    const regionId = args && args.world && args.world.region && args.world.region.id;
     for (let i = 0; i < services.length; i++) {
-      if (services[i]?.regionId === 'verdant' && services[i].id === serviceId) return services[i];
+      if (implementedHubService(regionId, services[i]) && services[i].id === serviceId) return services[i];
     }
     return null;
   }
