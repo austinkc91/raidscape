@@ -832,6 +832,53 @@
     if (rt.hudEl) rt.hudEl.classList.add('hidden');
   }
 
+  // Read-only next legal crossing cue for a remote grave. Uses the actual
+  // route planner and the exact generated source gate in the current world;
+  // never moves the player, never mutates Save or travel. Fails closed to ''
+  // (honest final-region-only fallback) whenever the route is locked,
+  // unavailable or the gate is missing, malformed, foreign or off-anchor.
+  function nextCrossingCue(grave) {
+    const world = rt.world, player = rt.player;
+    if (!grave || !grave.regionId || !world || world.isDungeon ||
+        !player || !player.alive ||
+        !Number.isFinite(player.x) || !Number.isFinite(player.y)) return '';
+    const PG = RS.ContinentTravelGraph, D = RS.ContinentData;
+    if (!PG || !PG.routePlan || !PG.travelLinks || !D || !D.getRegion) return '';
+    const worldId = world.region && world.region.id;
+    if (!worldId) return '';
+    const plan = PG.routePlan(worldId, grave.regionId);
+    if (!plan || !plan.ok || !plan.steps || !plan.steps.length) return '';
+    const step = plan.steps[0];
+    if (!step || step.source !== worldId || typeof step.routeId !== 'string') return '';
+    // The exact generated source gate in this world (not an atlas coordinate,
+    // not a remote corpse projection). A closed portal state is the normal
+    // usable gateway; real progression refusal is caught below.
+    const gate = (world.containers || []).find(function (c) {
+      return c && c.continentTravel && c.routeId === step.routeId &&
+        c.destination === step.destination && c.regionId === worldId;
+    });
+    if (!gate || gate.r !== 72 || !Number.isFinite(gate.x) || !Number.isFinite(gate.y)) return '';
+    // Mirror the native validate() gate authority without its proximity leg:
+    // authored paired edge, anchor tolerance, terrain and real progression.
+    const link = PG.travelLinks(worldId).find(function (l) {
+      return l && l.routeId === step.routeId && l.destination === step.destination;
+    });
+    if (!link || !Number.isFinite(link.x) || !Number.isFinite(link.y) ||
+        Math.hypot(gate.x - link.x, gate.y - link.y) > 960 ||
+        typeof world.isBlocked !== 'function' || world.isBlocked(gate.x, gate.y, 22)) return '';
+    const check = PG.travelCheck(worldId, step.destination, step.routeId);
+    if (!check || !check.ok) return '';
+    const dest = D.getRegion(step.destination === 'isle' ? 'haven' : step.destination);
+    if (!dest || typeof dest.name !== 'string' || !dest.name) return '';
+    const graveShort = String(grave.regionName || grave.regionId).split(' ')[0];
+    if (!graveShort) return '';
+    const kind = step.kind === 'ferry' ? 'Ferry' : 'Trail';
+    const dx = gate.x - player.x, dy = gate.y - player.y;
+    const distM = Math.max(1, Math.round(Math.hypot(dx, dy) / 14));
+    return graveShort + ' / ' + kind + ' ' + dest.name.split(' ')[0] +
+      ' · ' + distM + 'm ' + bearingLabel(dx, dy);
+  }
+
   function updateHud(grave) {
     const el = ensureHudEl();
     if (!el) return;
@@ -849,7 +896,7 @@
       const distM = Math.max(1, Math.round(Math.hypot(dx, dy) / 14));
       locTxt = distM + 'm ' + bearingLabel(dx, dy);
     } else {
-      locTxt = grave.regionName || grave.regionId;
+      locTxt = nextCrossingCue(grave) || (grave.regionName || grave.regionId);
     }
     const cnt = grave.items ? grave.items.length : 0;
     el.classList.remove('hidden');
