@@ -1631,7 +1631,8 @@
 
     const expRegion = expeditionRegionLabel(r);
     const kicker = (expRegion ? 'EXPEDITION · ' + escHub(expRegion) + ' · ' : '') +
-      Items.catLabel(def).toUpperCase() + ' · ' + rc.name.toUpperCase() + (r.base ? ' · MK II UPGRADE' : '');
+      Items.catLabel(def).toUpperCase() + ' · ' + rc.name.toUpperCase() +
+      (r.reforge ? ' · SPARE GEAR REFORGE' : (r.base ? ' · MK II UPGRADE' : ''));
     // Landscape assigns the footer to the top right. Give the comparison
     // and action consecutive full-width rows, matching normal block flow.
     const mk2Cmp = mk2EffectiveCompareHtml(r, c, def);
@@ -1645,7 +1646,9 @@
         '<div class="rc-title">' +
           '<div class="rc-kicker">' + kicker + '</div>' +
           '<div class="rc-name">' + def.name + (r.count > 1 ? ' <span class="rc-qty">×' + r.count + '</span>' : '') + '</div>' +
-          '<div class="rc-desc">' + (r.base && RS.ITEMS[r.base] ? 'Rebuilds your ' + RS.ITEMS[r.base].name + ' into a Mk II variant. ' : '') + (def.desc || '') + '</div>' +
+          '<div class="rc-desc">' + (r.reforge && RS.ITEMS[r.base]
+            ? 'Reforge a spare, unmodified ' + RS.ITEMS[r.base].name + ' into a ' + def.name + '. Equipped or affixed copies are never consumed. '
+            : (r.base && RS.ITEMS[r.base] ? 'Rebuilds your ' + RS.ITEMS[r.base].name + ' into a Mk II variant. ' : '')) + (def.desc || '') + '</div>' +
         '</div>' +
         '<div class="rc-val">' + Items.fmtValue(def.value * r.count) + '</div>' +
       '</div>';
