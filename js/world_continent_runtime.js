@@ -426,25 +426,49 @@
 
   const trSame = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 2 && b.length === 2 && a[0] === b[0] && a[1] === b[1];
   const trPoint = v => Array.isArray(v) && v.length === 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]);
-  const trPath = v => Array.isArray(v) && v.length >= 2 && v.every(trPoint);
+  const trPath = v => Array.isArray(v) && v.length >= 2 && Array.from(v).every(trPoint);
 
-  function validateTransitDescriptor(d, profile) {
+  function transitAnchor(items, id) {
+    if (!Array.isArray(items) || typeof id !== 'string' || !id) return null;
+    const matches = items.filter(item => item && item.id === id);
+    return matches.length === 1 ? [matches[0].x, matches[0].y] : null;
+  }
+
+  // The approach and sheltered leg may cross road boundaries or run in
+  // reverse. Every consecutive pair must already be a real road segment.
+  function transitFollowsRoads(paths, points) {
+    if (!Array.isArray(paths)) return false;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      if (!paths.some(road => Array.isArray(road) && road.some((p, j) =>
+        trSame(p, a) && (trSame(road[j - 1], b) || trSame(road[j + 1], b))))) return false;
+    }
+    return true;
+  }
+
+  function validateTransitDescriptor(d, world) {
+    const profile = world.continentProfile;
     if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !d.id) return null;
     if (!trPoint(d.junction) || !trPath(d.nominalPoints) || !trPath(d.shelteredPoints)) return null;
-    const zones = Array.isArray(profile.zones) ? profile.zones : [];
-    if (!zones.some(z => z && z.id === d.destinationPlaceId)) return null;
-    const marks = Array.isArray(profile.landmarks) ? profile.landmarks : [];
-    if (!marks.some(l => l && l.id === d.fromLandmarkId)) return null;
     const lb = profile.localBounds;
     if (!Array.isArray(lb) || lb.length !== 2) return null;
     const inside = q => q[0] >= 0 && q[1] >= 0 && q[0] <= lb[0] && q[1] <= lb[1];
     if (![d.junction].concat(d.nominalPoints, d.shelteredPoints).every(inside)) return null;
-    // Transit-only join: the fork leaves from a vertex of the existing
-    // authored road network and shares its exit with the sheltered road.
-    const paths = Array.isArray(profile.paths) ? profile.paths : [];
-    if (localDistanceToPath(paths, d.junction[0], d.junction[1]) >= 0.01) return null;
-    if (!trSame(d.shelteredPoints[0], d.junction)) return null;
-    if (!trSame(d.shelteredPoints[d.shelteredPoints.length - 1], d.nominalPoints[d.nominalPoints.length - 1])) return null;
+    const sheltered = d.shelteredPoints, nominal = d.nominalPoints;
+    if (!trSame(nominal[0], d.junction) || !trSame(sheltered[0], d.junction)) return null;
+    const end = nominal[nominal.length - 1];
+    if (!trSame(end, sheltered[sheltered.length - 1])) return null;
+    const start = transitAnchor(profile.landmarks, d.fromLandmarkId);
+    if (!trSame(start, transitAnchor(profile.places, d.fromLandmarkId))) return null;
+    if (!trSame(end, transitAnchor(profile.places, d.destinationPlaceId))) return null;
+    if (!trPoint(start) || !trSame(start, transitAnchor(world.landmarks, d.fromLandmarkId))) return null;
+    const approach = [start, ...sheltered];
+    // Backtracking would inflate the sheltered time comparison.
+    if (new Set(approach.map(p => p.join(','))).size !== approach.length) return null;
+    for (const source of [profile, world]) {
+      if (!trSame(end, transitAnchor(source.zones, d.destinationPlaceId))) return null;
+      if (!transitFollowsRoads(source.paths, approach)) return null;
+    }
     return d;
   }
 
@@ -591,7 +615,7 @@
     const profile = world.continentProfile;
     const list = profile.transitRoutes;
     if (!Array.isArray(list) || list.length !== 1) return null;
-    const d = validateTransitDescriptor(list[0], profile);
+    const d = validateTransitDescriptor(list[0], world);
     if (!d) return null;
     const nominal = d.nominalPoints.map(q => [q[0], q[1]]);
     const sheltered = d.shelteredPoints.map(q => [q[0], q[1]]);
