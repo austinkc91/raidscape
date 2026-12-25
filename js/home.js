@@ -1550,6 +1550,60 @@
     }
   }
 
+  // Mk II effective comparison (read-only presentation only): for an exact
+  // ready Mk II recipe whose base copy is worn in the real slot with a native
+  // spare available, show what the crafted output will actually do versus the
+  // worn effective base, using the real EQ.compare authority. Crafting consumes
+  // only the spare copy; the equipped base stays and its paid investment does
+  // not transfer (existing investment on the output ID is honored). Never
+  // mutates Save or storage.
+  function mk2EffectiveCompareHtml(r, c, def) {
+    const C = RS.Crafting, EQ = RS.Equipment, S = RS.Save;
+    if (!r || !r.base || !c || !c.ok || !def) return '';
+    if (!C || !EQ || !S || !RS.Skills) return '';
+    if (typeof EQ.slotOf !== 'function' || typeof EQ.compare !== 'function') return '';
+    if (typeof S.spareCount !== 'function' || typeof S.validateLoadout !== 'function') return '';
+    const slot = EQ.slotOf(def);
+    if (!slot) return '';
+    if ((S.spareCount(r.base) || 0) < 1) return '';
+    const cur = S.validateLoadout(false);
+    if (!cur || !cur.gear || cur.gear[slot] !== r.base) return '';
+    const cmp = EQ.compare(def, slot, cur.gear, RS.Skills.level, { ammoCount: cur.ammoCount });
+    if (!cmp || !cmp.rows) return '';
+    const keep = { damage: 1, fireRate: 1, manaCost: 1, manaPool: 1, reach: 1 };
+    const rows = [];
+    for (let i = 0; i < cmp.rows.length; i++) {
+      if (keep[cmp.rows[i].key]) rows.push(cmp.rows[i]);
+    }
+    if (!rows.length) return '';
+    const baseName = (RS.ITEMS[r.base] && RS.ITEMS[r.base].name) || r.base;
+    let h = '<section class="rc-mk2" data-mk2-compare="' + r.id + '">';
+    h += '<div class="rc-mk2-h" style="margin-top:6px;font:700 8px/1.3 var(--mono);letter-spacing:.05em;color:#c9b48a;text-transform:uppercase">Effective output vs worn ' + baseName + '</div>';
+    h += '<div class="ds-compare-rows">';
+    for (let i = 0; i < rows.length; i++) {
+      const x = rows[i];
+      h += '<div class="ds-cmp ' + x.tone + '" data-mk2-stat="' + x.key + '">' +
+        '<span class="ds-cmp-lbl">' + x.label + '</span>' +
+        '<span class="ds-cmp-ba">' + x.before + ' → ' + x.after + '</span>' +
+        '<strong class="ds-cmp-d">' + x.deltaStr + '</strong>' +
+      '</div>';
+    }
+    h += '</div>';
+    let t = 0, e = 0;
+    if (typeof S.getTemper === 'function') t = S.getTemper(r.out) || 0;
+    if (typeof S.getEnchantLevel === 'function') e = S.getEnchantLevel(r.out) || 0;
+    let outCtx = '';
+    if (t > 0 || e > 0) {
+      const parts = [];
+      if (t > 0) parts.push('Temper +' + t);
+      if (e > 0) parts.push('Enchant +' + e);
+      outCtx = ' Output already invested: ' + parts.join(' · ') + ' — honored on the new output.';
+    }
+    h += '<div class="rc-mk2-note" style="margin-top:4px;font:600 8.5px/1.35 var(--sans);color:#9fb0c2">Uses a spare copy — the equipped base stays worn and its investment does not transfer.' + outCtx + '</div>';
+    h += '</section>';
+    return h;
+  }
+
   function recipeCardHtml(r) {
     const C = RS.Crafting;
     const def = C.outDef(r);
@@ -1583,6 +1637,11 @@
       }
       h += '</div>';
     }
+
+    // Mk II: exact ready recipe only — effective equipped-base comparison
+    // before Craft (read-only; raw output chips above stay as raw output).
+    const mk2Cmp = mk2EffectiveCompareHtml(r, c, def);
+    if (mk2Cmp) h += mk2Cmp;
 
     // Required skill levels
     if (c.reqs.length) {
