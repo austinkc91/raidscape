@@ -870,8 +870,29 @@
   }
 
   // ------------------------------------------------------- Combat AI & Abilities
+  // One consistent native faction/authority predicate for ALL automatic
+  // follower targeting and effect application. A genuine native rival is
+  // only a legitimate automatic target when it is already genuinely
+  // hostile or genuinely explicitly player-provoked (including fleeing
+  // rivals, whose provocation is native and persistent). Neutral
+  // unprovoked, fleeing unprovoked and active wary-truce rivals are the
+  // player's rival combat decision to respect: they must never be
+  // auto-chosen, attacked, intercepted-by-AoE, alerted, slowed,
+  // knocked back, siphoned or credited by paid companions. Native
+  // rival.hit() provokes and ends peace on ANY damage, so this check
+  // must run before every en.hit() and every side effect below it.
+  // Merely selecting a rival's target/name is not a player attack and
+  // never satisfies this predicate. Ordinary monsters always pass.
+  function rivalAutoTargetAllowed(en) {
+    if (!en || !en.isRivalRaider) return true;
+    if (en.provoked === true) return true;
+    if (en.attitude === 'hostile') return true;
+    return false;
+  }
+
   function dealFollowerDamage(en, rawDmg, ang, combat, skillLabel) {
     if (!en || !en.alive || !combat) return false;
+    if (!rivalAutoTargetAllowed(en)) return false;
     const dmg = Math.max(1, Math.round(rawDmg));
     const killed = en.hit(dmg, ang, combat, en.x, en.y);
     const dealt = (en.lastHitDamage != null) ? Math.max(0, en.lastHitDamage) : dmg;
@@ -909,7 +930,7 @@
       const pref = (active.assistTarget && active.assistTarget.alive && active.assistT > 0)
         ? active.assistTarget
         : (combat.target && combat.target.alive ? combat.target : null);
-      if (pref) {
+      if (pref && rivalAutoTargetAllowed(pref)) {
         const dp = Math.hypot(pref.x - anchorX, pref.y - anchorY);
         if (dp <= aggroR + 60) return pref;
       }
@@ -920,6 +941,7 @@
     for (let i = 0; i < combat.enemies.length; i++) {
       const en = combat.enemies[i];
       if (!en || !en.alive) continue;
+      if (!rivalAutoTargetAllowed(en)) continue;
       const dAnchor = Math.hypot(en.x - anchorX, en.y - anchorY);
       if (dAnchor > aggroR) continue;
       const dSelf = Math.hypot(en.x - active.x, en.y - active.y);
@@ -1065,6 +1087,10 @@
       }
     }
 
+    // Targeted casts refuse an unprovoked non-hostile rival before any
+    // cast flash, dash, projectile, knockback or cooldown is spent.
+    if (target && !rivalAutoTargetAllowed(target)) return false;
+
     active.abilityFlashT = 0.55;
     active.attackAnimT = 0.35;
 
@@ -1141,6 +1167,7 @@
       for (let i = 0; i < combat.enemies.length; i++) {
         const en = combat.enemies[i];
         if (!en || !en.alive) continue;
+        if (!rivalAutoTargetAllowed(en)) continue;
         const d = Math.hypot(en.x - cx, en.y - cy);
         if (d <= rad + en.r) {
           const ea = Math.atan2(en.y - cy, en.x - cx);
@@ -1251,6 +1278,9 @@
         for (let j = 0; j < combat.enemies.length; j++) {
           const en = combat.enemies[j];
           if (!en || !en.alive) continue;
+          // An ineligible rival must not consume an aimed projectile:
+          // the bolt keeps flying toward its intended ordinary target.
+          if (!rivalAutoTargetAllowed(en)) continue;
           if (b.hitIds.indexOf(en) >= 0) continue;
           const rr = (en.r || 14) + b.r;
           const fx = ox - en.x, fy = oy - en.y;
