@@ -18,6 +18,16 @@
   // lives on the player, so swapping gear never refunds or resets it.
   const EMBER_TEMPER_CD = 12;
 
+  // Lich Phylactery rebound (#24): when the exact boss-unique neck is worn
+  // and its Magic requirement genuinely earned, one real HP-reaching hit that
+  // fully consumes an active Crystal Ward surges native mana regeneration
+  // +25% for PHYLACTERY_REGEN_WINDOW s, then the power sleeps for
+  // PHYLACTERY_CD s of player clock. The window and cooldown live on the
+  // player, so gear swaps never refresh, double-cue or reset them.
+  const PHYLACTERY_REGEN_WINDOW = 3;
+  const PHYLACTERY_REGEN_MUL = 1.25;
+  const PHYLACTERY_CD = 12;
+
   function Player(x, y, opts) {
     this.x = x;
     this.y = y;
@@ -99,6 +109,12 @@
     // Ember Amulet temper (#24): bounded 12s player-clock recovery, kept on
     // the hero so unequip/re-equip cannot reset the charge.
     this._emberTemperCd = 0;
+    // Lich Phylactery rebound (#24): transient 3s mana-regen surge window and
+    // its own independent 12s player-clock cooldown. Pure hero state: nothing
+    // is debited or credited, no Save data changes, and _buildGear never
+    // touches either field so swaps cannot reset them.
+    this._phylacteryRegenT = 0;
+    this._phylacteryCd = 0;
 
     // --- stamina / sprint (Agility skill) ---
     this.maxStamina = agi.maxStamina;
@@ -355,6 +371,18 @@
     return true;
   };
 
+  // Lich Phylactery rebound (#24): eligibility is the exact boss-unique neck
+  // identity (paid socketed variants keep .base) actually worn at the neck
+  // slot with its Magic 22 requirement genuinely earned, so no ordinary neck
+  // and no unearned copy can borrow the rebound.
+  Player.prototype._hasPhylacteryGear = function () {
+    const neck = this.gearDefs && this.gearDefs.neck;
+    if (!neck) return false;
+    if ((neck.base || neck.id) !== 'lich_phylactery') return false;
+    if (RS.Equipment && RS.Equipment.meetsReq && !RS.Equipment.meetsReq(neck)) return false;
+    return true;
+  };
+
   // Roots only answer a deliberately planted hero: 0.75s of continuous
   // stillness, off cooldown and able to pay the stamina cost. Anything else
   // (moving, brief pauses, empty stamina) keeps true normal knockback.
@@ -423,6 +451,7 @@
     // Crystal ward: a shield buff soaks damage before it reaches hitpoints.
     let hpDamage = final;
     let rootedGuard = false;
+    let wardFullyConsumed = false;
     if (this.buff && this.buff.kind === 'shield' && this.buff.shield > 0) {
       const absorbed = Math.min(this.buff.shield, final);
       this.buff.shield -= absorbed;
@@ -439,6 +468,7 @@
       }
       if (this.buff.shield <= 0) {
         this.buff = null;
+        wardFullyConsumed = true;
         RS.Render.spawnFloat('WARD BROKEN', this.x, this.y - 46, '#c9b48a', 13);
       }
     }
@@ -506,6 +536,19 @@
       this.knockVx += Math.cos(fromAngle) * kb;
       this.knockVy += Math.sin(fromAngle) * kb;
     }
+    // Lich Phylactery rebound (#24): a live hero with a genuine mana deficit
+    // whose active Crystal Ward was just fully consumed by a real HP-reaching
+    // hit surges native mana regeneration +25% for 3s and shows one bounded
+    // cue. Full mana, a killed hero, ordinary gear, unmet requirements,
+    // partial absorption, expired or replaced wards never trigger it, and no
+    // damage, HP, ward, prayer or reward value changes here - only this pure
+    // transient window plus the independent 12s cooldown clock.
+    if (wardFullyConsumed && hpDamage > 0 && this.alive &&
+        this.mana < this.manaMax && this._phylacteryCd <= 0 && this._hasPhylacteryGear()) {
+      this._phylacteryRegenT = PHYLACTERY_REGEN_WINDOW;
+      this._phylacteryCd = PHYLACTERY_CD;
+      RS.Render.spawnFloat('PHYLACTERY REBOUND', this.x, this.y - 58, '#b48fe6', 13);
+    }
     return true;
   };
 
@@ -529,6 +572,8 @@
     if (this.braceCd > 0) this.braceCd = Math.max(0, this.braceCd - dt);
     if (this.rootedCd > 0) this.rootedCd = Math.max(0, this.rootedCd - dt);
     if (this._emberTemperCd > 0) this._emberTemperCd = Math.max(0, this._emberTemperCd - dt);
+    if (this._phylacteryRegenT > 0) this._phylacteryRegenT = Math.max(0, this._phylacteryRegenT - dt);
+    if (this._phylacteryCd > 0) this._phylacteryCd = Math.max(0, this._phylacteryCd - dt);
     this.hitDirT = Math.max(0, this.hitDirT - dt);
     this.updateWeaponTimers(dt);
     if (!this.alive) {
@@ -625,7 +670,9 @@
     // The Crystal Shrine's attunement buff doubles it while active; earned diary
     // regen perks amplify the whole rate multiplicatively (native 10, boosted
     // 11.5, attuned boosted 23).
-    const regenRate = ((this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1) + ((this.gearStats && this.gearStats.manaRegenBonus) || 0)) * (this.hasBuff('mana') ? 2 : 1) * _diaryRegenMul;
+    // The Lich Phylactery rebound (#24) multiplies the whole existing native
+    // rate as its own independent factor; the mana cap below is unchanged.
+    const regenRate = ((this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1) + ((this.gearStats && this.gearStats.manaRegenBonus) || 0)) * (this.hasBuff('mana') ? 2 : 1) * _diaryRegenMul * (this._phylacteryRegenT > 0 ? PHYLACTERY_REGEN_MUL : 1);
     if (regenRate > 0 && this.mana < this.manaMax) {
       this.mana = Math.min(this.manaMax, this.mana + regenRate * dt);
     }
