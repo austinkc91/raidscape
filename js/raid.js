@@ -689,14 +689,24 @@
 
     // Obj 2: World encounter objective (Treasure Caravan or Cursed Shrine)
     const pickShrine = rng() < 0.5;
+    // Ashfall one-reward-slot fork: generateExpedition already created BOTH
+    // native encounters for every seed, so the single seeded encounter
+    // objective may accept either exact one as the player's choice. No second
+    // objective, no new reward slot, no reroll: the default encounter keeps
+    // its exact id, waypoint, rewards and the untouched seed RNG stream, and
+    // the pinned waypoint stays on the default so its distance stays truthful.
+    const forkRid = regionId || (world && world.region && world.region.id) || 'isle';
+    const ashFork = forkRid === 'ash' ||
+      ((world && world.continentProfile && world.continentProfile.id) || '') === 'ash';
     if (pickShrine) {
       target.objectives.push({
         id: 'obj_shrine',
         rewardSlot: 'encounter',
         kind: 'encounter',
         encounterId: shrEnc.id,
-        title: 'Purify the ' + shrTheme.name,
-        short: shrTheme.name,
+        title: ashFork ? shrEnc.name + ' or ' + carEnc.name + ' — either qualifies'
+                       : 'Purify the ' + shrTheme.name,
+        short: ashFork ? 'Caravan or Shrine · ' + shrEnc.short + ' pin' : shrTheme.name,
         targetX: shrEnc.x, targetY: shrEnc.y,
         progress: 0, goal: 1, done: false,
         tier: shrEnc.tier,
@@ -710,8 +720,9 @@
         rewardSlot: 'encounter',
         kind: 'encounter',
         encounterId: carEnc.id,
-        title: 'Plunder the ' + cargo.short,
-        short: cargo.short,
+        title: ashFork ? carEnc.name + ' or ' + shrEnc.name + ' — either qualifies'
+                       : 'Plunder the ' + cargo.short,
+        short: ashFork ? 'Caravan or Shrine · ' + carEnc.short + ' pin' : cargo.short,
         targetX: carEnc.x, targetY: carEnc.y,
         progress: 0, goal: 1, done: false,
         tier: carEnc.tier,
@@ -719,6 +730,11 @@
         rewardXp: { skill: 'scavenging', xp: 100 + carEnc.tier * 20 },
         rewardMat: { id: 'ore', count: 3 },
       });
+    }
+    if (ashFork) {
+      // Explicit Ashfall alternate marker: the exact two native encounter ids
+      // this seed already generated. Consumed only by _onEncounterComplete.
+      target.objectives[target.objectives.length - 1].encounterIds = [carEnc.id, shrEnc.id];
     }
 
     // Obj 3: Discover an undiscovered named place OR hunt the Roaming Elite Bounty
@@ -1154,10 +1170,37 @@
   Raid.prototype._onEncounterComplete = function (enc, player) {
     for (let i = 0; i < this.objectives.length; i++) {
       const obj = this.objectives[i];
-      if (!obj.done && obj.kind === 'encounter' && obj.encounterId === enc.id) {
+      if (obj.done || obj.kind !== 'encounter') continue;
+      if (obj.encounterId === enc.id) {
+        this._completeObjective(obj, player);
+        continue;
+      }
+      // Ashfall one-reward-slot fork: the single encounter objective carries
+      // an explicit `encounterIds` list of BOTH native encounters. Only a
+      // genuine, already-completed encounter object from THIS raid (active
+      // state, exact identity in this.encounters, real kind/id, enc.done)
+      // may claim the slot through that marker. The default encounterId path
+      // above is unchanged; fakes, live-incomplete foes, terminal raids and
+      // duplicate callbacks never re-credit, and the existing objectiveRewards
+      // slot (including a prior regional winner) is the only payout path.
+      if (this._ashForkAcceptsAlternate(enc, obj)) {
         this._completeObjective(obj, player);
       }
     }
+  };
+
+  // Strict gate for the Ashfall alternate: never a foreign/fabricated
+  // same-id object, never a live incomplete encounter, never a terminal raid,
+  // never anything outside the explicit two-native-id Ashfall marker.
+  Raid.prototype._ashForkAcceptsAlternate = function (enc, obj) {
+    if (!enc || !obj || this.state !== 'active') return false;
+    if (!Array.isArray(obj.encounterIds) || obj.encounterIds.length !== 2) return false;
+    if (obj.encounterIds.indexOf(enc.id) < 0) return false;
+    if (enc.id !== 'enc_caravan' && enc.id !== 'enc_shrine') return false;
+    if (enc.kind !== 'caravan' && enc.kind !== 'shrine') return false;
+    if (this.encounters.indexOf(enc) < 0) return false;
+    if (enc.done !== true) return false;
+    return true;
   };
 
   // indoor is true while the raider is inside a dungeon interior: the
