@@ -1212,13 +1212,40 @@
         }
         safeSpots.push({ x: pos.x, y: pos.y, r: sr, label: pat.wardName || 'SAFE' });
       }
-      state.telegraphs.push({
+      // --- FROST QUENCH (canonical 'obs-boss' lair only): a genuine optional
+      // once-per-actual-boss-lifetime alternative to the ordinary free Shelter
+      // Ward. ONLY the obsidian_behemoth overworld lair cast of OBSIDIAN
+      // ERUPTION with two real safe wards offers it, and only while this boss
+      // object has not yet spent its one-shot and the real native Frost Nova
+      // ability is actually unlocked. The snapshot binds the EXACT cast-time
+      // world/combat/player identities and the owner's current mark reference;
+      // a prior (cast-time) mark never qualifies. No new pattern/geometry,
+      // stats, cooldown, reprieve, loot or damage — the generic kit, wards and
+      // every other boss/dungeon fall-through stay untouched.
+      const quenchReady = !!(ctx.raid && ctx.raid.state === 'active' &&
+        e.lair && e.lair.id === 'obs-boss' &&
+        (e.kind === 'obsidian_behemoth' || e.type === 'obsidian_behemoth') &&
+        pat.name === 'OBSIDIAN ERUPTION' &&
+        world && !world.isDungeon && world.region && world.region.id === 'obs' &&
+        !e._frostQuenchSpent &&
+        RS.Skills && RS.Skills.abilityUnlocked && RS.Skills.abilityUnlocked('frost_nova'));
+      const tele = {
         kind: 'cataclysm', owner: e, x: e.x, y: e.y,
         range: pat.range || 500, safeSpots: safeSpots,
         t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
-      });
+      };
+      if (quenchReady) {
+        tele.frostQuench = {
+          owner: e, player: p, combat: ctx.combat, world: world,
+          mark: e._frostConduit || null,
+        };
+        e._activeCastLabel = '⚡ ERUPTION — WARD / FROST QUENCH';
+      }
+      state.telegraphs.push(tele);
       if (RS.UI && RS.UI.showHint) {
-        RS.UI.showHint(pat.name + ' — Stand inside the green ' + (pat.wardName || 'SAFE WARD') + '!', dur);
+        RS.UI.showHint(quenchReady
+          ? pat.name + ' — WARD / FROST QUENCH: stand in the green ' + (pat.wardName || 'SAFE WARD') + ', or once per fight pay a close Frost Nova when ready!'
+          : pat.name + ' — Stand inside the green ' + (pat.wardName || 'SAFE WARD') + '!', dur);
       }
     }
   }
@@ -1448,6 +1475,51 @@
         } else {
           tg.x = tg.owner.x;
           tg.y = tg.owner.y;
+        }
+      }
+      // FROST QUENCH review (obs-boss OBSIDIAN ERUPTION only): during the
+      // ACTUAL live warning, if the player is genuinely threatened (inside the
+      // native eruption range, outside every real safe ward and shelter, and
+      // within the native close Frost radius 172+owner.r) and the owner holds
+      // a FRESH surviving native Frost Conduit mark that is different from the
+      // exact cast-time snapshot, in the exact same world/combat/player,
+      // retire ONLY this cataclysm and commit the once-per-lifetime flag.
+      // The mark itself, the native ability payment/cooldown, the normal
+      // eruption resolve (free Ward +3s / original damage) and every other
+      // telegraph are untouched. Expired, stale, foreign, prior or unproven
+      // marks — and dead/removed owners, dead players, retreats, world or raid
+      // changes — leave the original behavior fully intact.
+      if (tg.frostQuench && state.active && ctx.raid && ctx.raid.state === 'active' &&
+          tg.t >= 0 && tg.t < tg.dur) {
+        const q = tg.frostQuench;
+        const owner = tg.owner;
+        const pl = ctx.player;
+        const cb = ctx.combat;
+        const wd = ctx.world;
+        if (owner && owner === q.owner && owner.alive && !owner.removed &&
+            !owner._frostQuenchSpent &&
+            pl && pl === q.player && pl.alive && isFinite(pl.x) && isFinite(pl.y) &&
+            cb && cb === q.combat && wd && wd === q.world && cb.world === wd &&
+            !wd.isDungeon && isFinite(cb.time) && isFinite(tg.x) && isFinite(tg.y) &&
+            Math.hypot(pl.x - tg.x, pl.y - tg.y) <= tg.range &&
+            !(wd.campfireAt && wd.campfireAt(pl.x, pl.y, pl.r))) {
+          let outsideWards = true;
+          for (let s = 0; s < tg.safeSpots.length; s++) {
+            const sp = tg.safeSpots[s];
+            if (Math.hypot(pl.x - sp.x, pl.y - sp.y) <= sp.r + 12) { outsideWards = false; break; }
+          }
+          const m = owner._frostConduit;
+          if (outsideWards && m && m !== q.mark && m.world === wd &&
+              isFinite(m.until) && m.until > cb.time &&
+              Math.hypot(pl.x - owner.x, pl.y - owner.y) <= 172 + (owner.r || 0)) {
+            state.telegraphs.splice(i, 1);
+            owner._frostQuenchSpent = true;
+            owner._activeCastT = 0;
+            owner._activeCastLabel = '';
+            if (RS.UI && RS.UI.showHint) RS.UI.showHint('FROST QUENCHED — the OBSIDIAN ERUPTION is spent! (once per fight)', 3.0);
+            if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('QUENCHED', pl.x, pl.y - 48, '#9ae8ff', 16);
+            continue;
+          }
         }
       }
       tg.t += dt;
