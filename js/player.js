@@ -48,6 +48,7 @@
     this.ammoCount = (typeof opts.ammoCount === 'number' && opts.ammoCount > 0) ? Math.floor(opts.ammoCount) : 0;
     // Full worn gear map (slot -> def), aggregated through RS.Equipment.
     this.gearDefs = {};
+    this.weaponRevision = 0;
     this.gearAgg = null;
     this.gearStats = {};
     this.armorDef = opts.armor || null;
@@ -159,6 +160,7 @@
       if (this.armorDef) source.body = this.armorDef;
     }
     const n = (typeof ammoCount === 'number') ? ammoCount : (source.ammo ? 1 : 0);
+    const oldWeapon = this.gearDefs.weapon;
     this._gearSource = source;
     this.gearDefs = {};
     if (RS.Equipment) {
@@ -177,6 +179,10 @@
     this.shieldDef = this.gearDefs.shield || null;
     this.armorHp = this.gearStats.bonusHp || 0;
     this.armorMana = this.gearStats.manaBonus || 0;
+    // An in-flight shot must notice even a swap away and back between ticks.
+    // Rebuilding stats or changing another slot leaves the weapon unchanged.
+    const worn = this.gearDefs.weapon;
+    if ((oldWeapon && oldWeapon.id) !== (worn && worn.id)) this.weaponRevision++;
     if (this.gearDefs.weapon) this.weaponDef = this.gearDefs.weapon;
     if (this.weapon && this.weapon.def !== this.weaponDef) this.weapon.def = this.weaponDef;
     // Losing warrior gear cancels the brace even if re-equipped before the next hit.
