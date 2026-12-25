@@ -1604,6 +1604,19 @@
     return h;
   }
 
+  // Regional expedition identity (#671): a targeted alternative recipe is
+  // natively marked by a landmark discovery gate PLUS a truthful regional
+  // source hint. Derive the compact "EXPEDITION · <region>" header purely
+  // from those native fields (never recipe IDs), so ordinary recipes can
+  // never inherit it and no magic IDs are invented. The region name comes
+  // from the native discoverHint ("Discover the … landmark in the <Region>
+  // to unlock"); if that shape is ever absent we degrade to no header.
+  function expeditionRegionLabel(r) {
+    if (!r || !r.discovery || !r.discoverHint || !r.lackHint) return '';
+    const m = /\blandmark in the (.+?) to unlock\b/i.exec(r.discoverHint);
+    return m ? m[1] : '';
+  }
+
   function recipeCardHtml(r) {
     const C = RS.Crafting;
     const def = C.outDef(r);
@@ -1616,7 +1629,9 @@
     if (!c.ok && skillLocked) cls += ' skill-locked';
     if (isCrafted) cls += ' crafted';
 
-    const kicker = Items.catLabel(def).toUpperCase() + ' · ' + rc.name.toUpperCase() + (r.base ? ' · MK II UPGRADE' : '');
+    const expRegion = expeditionRegionLabel(r);
+    const kicker = (expRegion ? 'EXPEDITION · ' + escHub(expRegion) + ' · ' : '') +
+      Items.catLabel(def).toUpperCase() + ' · ' + rc.name.toUpperCase() + (r.base ? ' · MK II UPGRADE' : '');
     // Landscape assigns the footer to the top right. Give the comparison
     // and action consecutive full-width rows, matching normal block flow.
     const mk2Cmp = mk2EffectiveCompareHtml(r, c, def);
@@ -1692,6 +1707,11 @@
     '</div>';
     if (!c.ok) {
       h += '<div class="rc-reason">' + RS.Icons.svg('lock') + '<span>' + c.reason + '</span></div>';
+    } else if (expRegion && r.lackHint) {
+      // Ready regional route: keep the truthful native source hint visible
+      // at the point of decision. When locked/short the same hint is
+      // already carried by c.reason above, so never duplicate it here.
+      h += '<div class="rc-reason" style="color:#9ed8a5"><span>SOURCE · ' + escHub(r.lackHint) + '</span></div>';
     }
     if (isCrafted) {
       h += '<div class="rc-done">' + RS.Icons.svg('check') + '<span>Crafted ' + def.name + ' ×' + state.crafted.count + '</span></div>';
