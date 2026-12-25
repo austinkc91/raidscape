@@ -374,9 +374,6 @@
     };
     lootSys.onLoot = function () {
       if (RS.Onboarding) RS.Onboarding.markStep('loot');
-      // 34storm — forward the native loot receipt so the WorldLife pact can
-      // authenticate a genuine bound-cache uptake (kind/container/credit).
-      if (RS.WorldLife && RS.WorldLife.onLootEvent) RS.WorldLife.onLootEvent.apply(null, arguments);
     };
     lootSys.onEnterDungeon = function (con) { if(con && con.continentTravel)travelRegion(con); else if(con?.continentCampaign){if(state.screen!=='raid'||state.insideDungeon)return;const r=RS.ContinentCampaigns.begin(raid,world,player,con);RS.UI.showHint(r.reason,5);if(r.ok)RS.ContinentCampaigns.syncHud(raid,world);} else enterDungeon(con); };
     lootSys.onExitDungeon = function (con) { exitDungeon(con); };

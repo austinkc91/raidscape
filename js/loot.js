@@ -4255,6 +4255,8 @@
       RS.Render.spawnFloat('UNLOCKED', c.x, c.y - c.h * 0.9, '#ffe08a', 13);
     }
     this.search = { c: c, t: 0, time: c.searchTime * RS.Skills.scavengeSpeedMul(), kind: 'container' };
+    const entry = pactCaches.get(c);
+    if (entry && localPactCache(this, c, entry)) entry.search = this.search;
     c.searchT = 0;
     RS.Audio.searchStart();
   };
@@ -4468,6 +4470,18 @@
     // wall. Area batches precheck the same native LOS test, so this only
     // refuses stale/out-of-sight completions; same-side search is unchanged.
     if (this._dropLosBlocked(c)) return;
+    const entry = pactCaches.get(c);
+    if (entry) {
+      const search = this.search;
+      // Match the native search drift allowance. Take still requires normal reach.
+      entry.searched = !!search && search === entry.search && search.c === c &&
+        search.t >= search.time && localPactCache(this, c, entry, 28);
+      entry.search = null;
+      if (!entry.searched) {
+        if (search?.c === c) this.cancelSearch();
+        return;
+      }
+    }
     this.search = null;
     if (!c.items) c.items = rollContainer(c);
     c.state = c.items.length ? 'opened' : 'empty';
@@ -5120,27 +5134,56 @@
     return 1;
   }
 
-  function finishContainerTake(loot, container, credited) {
+  function finishContainerTake(loot) {
     RS.Audio.pickup();
-    if (loot.onLoot) loot.onLoot('take', container, credited);
+    if (loot.onLoot) loot.onLoot('take');
   }
 
-  // 34storm — actual net pack credit across every physical container the
-  // inventory owns. Reported inv.add returns are never trusted on their own:
-  // the take callback only ever carries units that genuinely landed in the
-  // pack, so a silent no-op add can never masquerade as real uptake.
-  function _netPackUnits(inv) {
-    let n = 0;
-    const groups = [inv && inv.items, inv && inv.consumables];
-    for (let g = 0; g < 2; g++) {
-      const arr = groups[g];
-      if (!Array.isArray(arr)) continue;
-      for (let i = 0; i < arr.length; i++) {
-        const q = arr[i];
-        if (q && q.count > 0) n += q.count;
-      }
+  // Only the spawning pact holds the receipt reader. Neither public loot
+  // callbacks nor an edited container state can mint a transfer.
+  const pactCaches = new WeakMap();
+  LootSystem.prototype.bindPactCache = function (c) {
+    if (!c || c.state !== 'closed' || pactCaches.has(c)) return null;
+    const entry = { loot: this, world: this.world, raid: this.raid, player: this.player,
+      inv: this.inv, searched: false, transferred: false };
+    pactCaches.set(c, entry);
+    return function () {
+      if (!entry.transferred) return false;
+      entry.transferred = false;
+      return true;
+    };
+  };
+
+  function localPactCache(loot, c, entry, drift = 0) {
+    const { world, raid, player, inv } = entry;
+    return loot === entry.loot && loot.world === world && loot.raid === raid &&
+      loot.player === player && player.alive && loot.inv === inv && inv.player === player &&
+      inv.world === world && raid.state === 'active' && !raid.outcome &&
+      loot.containers === world.containers && loot.containers.includes(c) &&
+      !c.locked && !c.broken && Math.hypot(player.x - c.x, player.y - c.y) <= INTERACT_REACH + drift + c.r &&
+      !world.segBlocked?.(player.x, player.y, c.x, c.y);
+  }
+
+  function unitsOf(items, id) {
+    return items.reduce((sum, stack) => stack.id === id ? sum + stack.count : sum, 0);
+  }
+
+  function transferStack(loot, c, stack, fit, pre) {
+    const entry = pactCaches.get(c);
+    if (entry && (!entry.searched || c.state !== 'opened' || !localPactCache(loot, c, entry))) return 0;
+    const id = stack.id;
+    const before = entry && unitsOf(loot.inv.items, id);
+    const source = entry && unitsOf(c.items, id);
+    const added = loot.inv.add(id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
+    if (added <= 0) return 0;
+    if (entry && (!Number.isSafeInteger(added) || added > fit ||
+        unitsOf(loot.inv.items, id) - before !== added)) return 0;
+    if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
+    stack.count -= added;
+    if (entry && source - unitsOf(c.items, id) === added && localPactCache(loot, c, entry)) {
+      entry.transferred = true;
     }
-    return n;
+    return added;
   }
 
   LootSystem.prototype.takeFromContainer = function (c, index) {
@@ -5165,15 +5208,11 @@
     // unchanged and fresh same-ID piles plus per-pile `_pc` provenance are
     // untouched (a dropped pile is a fresh stack object and never carries `_pc`).
     const pre = c.playerDropped ? fit : Math.min(stack._pc || 0, fit);
-    const packBefore = _netPackUnits(this.inv);
-    const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
+    const added = transferStack(this, c, stack, fit, pre);
     if (added <= 0) return 0;
-    const credited = _netPackUnits(this.inv) - packBefore;
-    if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
-    stack.count -= added;
     if (stack.count <= 0) c.items.splice(index, 1);
     if (c.items.length === 0) c.state = 'empty';
-    finishContainerTake(this, c, credited > 0 ? credited : 0);
+    finishContainerTake(this);
     return added;
   };
 
@@ -5187,7 +5226,6 @@
       return this._durableTakeAll(c);
     }
     let total = 0;
-    const packBeforeAll = _netPackUnits(this.inv);
     for (let i = c.items.length - 1; i >= 0; i--) {
       const stack = c.items[i];
       const fit = this.inv.maxFit(stack.id, stack.count);
@@ -5198,18 +5236,13 @@
       // single take — a playerDropped pile re-taken via Take All never re-
       // credits the collection log for units already acquired.
       const pre = c.playerDropped ? fit : Math.min(stack._pc || 0, fit);
-      const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
+      const added = transferStack(this, c, stack, fit, pre);
       if (added > 0) {
-        if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
-        stack.count -= added;
         total += added;
         if (stack.count <= 0) c.items.splice(i, 1);
       }
     }
-    if (total > 0) {
-      const creditedAll = _netPackUnits(this.inv) - packBeforeAll;
-      finishContainerTake(this, c, creditedAll > 0 ? creditedAll : 0);
-    }
+    if (total > 0) finishContainerTake(this);
     if (c.items.length === 0) c.state = 'empty';
     return total;
   };
