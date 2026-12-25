@@ -264,6 +264,42 @@
         { kind: 'cone', minPhase: 2, name: 'NORTHLIGHT LANCE — SIDESTEP', windup: 2.1, minWindup: 1.7, range: 360, halfArc: 0.42, dmg: 34, color: '#d9a6ff', cd: 9.0, hint: 'NORTHLIGHT LANCE — SIDESTEP! The lance locks its heading — sidestep out of the frozen wedge!' },
       ],
     },
+    // Astral Sentinel — owner-approved unique signature for the Starfall
+    // lair 'star-boss' (Fallen Observatory / dread_archon archetype).
+    // Identical stats, phases, adds, enrage and shared pattern rotation to
+    // the legacy dread_archon kit; it only appends the phase-2 signature
+    // ASTRAL ORBIT — IN, THEN OUT (two-beat fixed-center donut sequence;
+    // see triggerPattern + updateTelegraphs). Selected solely through
+    // LAIR_SIGNATURE_KITS (see getBossKit) — Fallen Observatory, the
+    // shared dungeon dread Archons and every other lair keep the legacy kit.
+    starfall_astral_orbit: {
+      enrageSec: 135,
+      color: '#c07aff',
+      addTypes: ['wraith', 'cultist', 'skeleton'],
+      addWaveCd: 26,
+      maxLiveAdds: 4,
+      phases: [
+        { hpRatio: 0.75, label: 'PHASE 2: VOID ASCENSION', speedMul: 1.12, cdMul: 0.86, dmgMul: 1.12, adds: ['wraith', 'cultist'] },
+        { hpRatio: 0.45, label: 'PHASE 3: ASTRAL RIFT', speedMul: 1.22, cdMul: 0.75, dmgMul: 1.24, adds: ['wraith', 'skeleton'] },
+        { hpRatio: 0.20, label: 'PHASE 4: FINAL JUDGMENT', speedMul: 1.34, cdMul: 0.66, dmgMul: 1.36, adds: ['cultist', 'wraith'] },
+      ],
+      patterns: [
+        { kind: 'lines', name: 'VOID RAYS', windup: 1.20, count: 6, p3Count: 8, length: 400, halfWidth: 25, dmg: 34, color: '#cc88ff', cd: 6.5 },
+        { kind: 'donut', name: 'ABYSSAL COLLAPSE', windup: 1.30, innerR: 125, outerR: 340, safeInner: true, dmg: 38, color: '#a864ff', cd: 7.2 },
+        { kind: 'donut', minPhase: 3, name: 'MIRROR COLLAPSE — STEP OUTSIDE', windup: 1.60, minWindup: 1.60, innerR: 130, outerR: 300, safeInner: false, dmg: 34, color: '#9adcff', cd: 8.5 },
+        { kind: 'clusters', name: 'SOUL METEORS', windup: 1.25, count: 5, p3Count: 6, radius: 76, spread: 250, dmg: 32, color: '#df9eff', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'VOID ANNIHILATION', wardName: 'SANCTUARY WARD', windup: 2.75, range: 560, safeCount: 2, safeR: 72, dmg: 64, color: '#a044ff', cd: 15.0 },
+        // Signature: ASTRAL ORBIT — IN, THEN OUT. Beat 1 is a safeInner void
+        // ring on a FIXED cast-time center (opt-in fixedCenter, never tracks):
+        // dive into the calm inner astral EYE. Only after beat 1 fully
+        // resolves does beat 2 open as the inverted core on the SAME center.
+        // minWindup 1.7 keeps both real warnings above the fairness floor
+        // even under the enrage 0.82x multiplier; per-beat damage is clamped
+        // to the inherited 38 cap; a cast-time terrain probe skips the whole
+        // sequence when no genuinely pathable in→eye→out lane exists.
+        { kind: 'astralOrbit', minPhase: 2, name: 'ASTRAL ORBIT — IN, THEN OUT', windup: 1.9, minWindup: 1.7, innerR: 120, outerR: 340, beat2InnerR: 130, dmg: 34, color: '#b48cff', cd: 9.0, hint: 'ASTRAL ORBIT — IN! Dive into the calm astral EYE before the void ring collapses inward!', hint2: 'ASTRAL ORBIT — OUT! The astral core has inverted — get OUTSIDE the eye!' },
+      ],
+    },
     obsidian_behemoth: {
       enrageSec: 140,
       color: '#ff6a38',
@@ -323,11 +359,11 @@
   // Region lair signature map (owner-approved): authored lair id ->
   // unique kit name. The Verdant Marches Brambleheart lair, the Stormfang
   // Coast Stormwing Roc lair, the Tidemarch Isles Coral Leviathan lair, the
-  // Frostveil Rime Warden lair, the Aurora Wilds Moonfang Colossus lair and
-  // the Ashfall Ash Titan lair are signed; every other lair, dungeon boss
-  // and archetype falls through to the shared kit below, so legacy behavior
-  // is untouched.
-  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture', 'aurora-boss': 'moonfang_northlight_lance', 'ash-boss': 'ash_titan_molten_cross' };
+  // Frostveil Rime Warden lair, the Aurora Wilds Moonfang Colossus lair, the
+  // Starfall Astral Sentinel lair and the Ashfall Ash Titan lair are signed;
+  // every other lair, dungeon boss and archetype falls through to the shared
+  // kit below, so legacy behavior is untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture', 'aurora-boss': 'moonfang_northlight_lance', 'star-boss': 'starfall_astral_orbit', 'ash-boss': 'ash_titan_molten_cross' };
 
   function getBossKit(e) {
     if (!e) return null;
@@ -941,6 +977,48 @@
     const dmg = Math.round((pat.dmg || 26) * (e.dmgMul || 1));
     const col = pat.color || (e._bossKit && e._bossKit.color) || '#ff9a4c';
 
+    // --- ASTRAL ORBIT — IN, THEN OUT (Starfall lair signature, phase 2+) ---
+    // Two-beat sequence on ONE fixed cast-time center (fixedCenter opt-in;
+    // neither beat re-anchors to the moving boss). Beat 1 is the safeInner
+    // void ring — the calm inner EYE is the shelter. Beat 2 (inverted core)
+    // is opened by updateTelegraphs only after this beat fully resolves.
+    // Fail-safe: probe the REAL lair terrain for genuine inward→outward
+    // lanes; with too few, the whole signature is skipped — no float, hint,
+    // telegraph or damage. Per-beat damage is clamped to the inherited 38.
+    if (pat.kind === 'astralOrbit') {
+      const probeR = (p && p.r) || 12;
+      const segLegal = function (ax, ay, zx, zy) {
+        for (let s = 0; s <= 40; s++) {
+          const x = ax + (zx - ax) * s / 40, y = ay + (zy - ay) * s / 40;
+          if (!world.isBlocked(x, y, probeR)) return false;
+          if (world.campfireAt && world.campfireAt(x, y)) return false;
+        }
+        return true;
+      };
+      let lanes = 0;
+      for (let i = 0; i < 16 && lanes < 2; i++) {
+        const a = i * Math.PI / 8, ca = Math.cos(a), sa = Math.sin(a);
+        if (segLegal(e.x + ca * 220, e.y + sa * 220, e.x + ca * 92, e.y + sa * 92) &&
+            segLegal(e.x + ca * 92, e.y + sa * 92, e.x + ca * 205, e.y + sa * 205)) lanes++;
+      }
+      if (lanes < 2) return; // no genuinely pathable in→eye→out route: skip
+      const oInner = pat.innerR || 120, oOuter = pat.outerR || 340;
+      const oDmg = Math.min(38, Math.round((pat.dmg || 34) * (e.dmgMul || 1)));
+      e._activeCastLabel = '⚔ ' + pat.name;
+      e._activeCastT = dur + 0.35;
+      if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat(pat.name, e.x, e.y - (e.r || 24) - 26, col, 14);
+      if (RS.Audio && RS.Audio.charge) RS.Audio.charge();
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint(pat.hint || (pat.name + ' — IN! Reach the calm astral EYE!'), dur);
+      state.telegraphs.push({
+        kind: 'donut', owner: e, x: e.x, y: e.y,
+        innerR: oInner, outerR: oOuter, safeInner: true,
+        t: 0, dur: dur, dmg: oDmg, color: col, label: pat.name,
+        fixedCenter: true,
+        orbit: { beat: 1, world: world, pat: pat, innerR: pat.beat2InnerR || 130, outerR: oOuter, dmg: oDmg, dur: dur },
+      });
+      return;
+    }
+
     // Commit the path once before announcing the cast. Keep pat.name stable
     // for pattern identity even when the eye has a legal route.
     const drift = pat.kind === 'donut' && pat.drift ? findStormEyeDrift(e, p, world, ang) : null;
@@ -1278,7 +1356,7 @@
       // from real lair terrain. It eases out sideways and settles by 75% of
       // the warning; it never re-aims when the boss moves afterwards, and the
       // renderer/damage read this same moving center.
-      if (tg.owner && (tg.kind === 'donut' || tg.kind === 'cataclysm')) {
+      if (tg.owner && !tg.fixedCenter && (tg.kind === 'donut' || tg.kind === 'cataclysm')) {
         if (tg.drift) {
           const f = Math.min(1, tg.t / (tg.dur * 0.75));
           const ease = f * (2 - f);
@@ -1293,6 +1371,24 @@
       if (tg.t >= tg.dur) {
         resolveTelegraph(tg, ctx);
         state.telegraphs.splice(i, 1);
+        // ASTRAL ORBIT beat 2 opens ONLY after beat 1 fully resolved, on the
+        // SAME fixed center (no re-anchor, no premature danger). Cancels with
+        // the whole sequence if the owner died/was removed, the player died,
+        // or the world/raid changed underneath (onWorldChange/startRaid/
+        // stopRaid clear state.telegraphs outright).
+        const ob = tg.orbit;
+        if (ob && ob.beat === 1 && tg.owner && tg.owner.alive && !tg.owner.removed &&
+            ctx.player && ctx.player.alive && ctx.world && ctx.world === ob.world) {
+          state.telegraphs.push({
+            kind: 'donut', owner: tg.owner, x: tg.x, y: tg.y,
+            innerR: ob.innerR, outerR: ob.outerR, safeInner: false,
+            t: 0, dur: ob.dur, dmg: ob.dmg, color: tg.color, label: tg.label,
+            fixedCenter: true, orbit: { beat: 2, world: ob.world },
+          });
+          if (RS.UI && RS.UI.showHint) {
+            RS.UI.showHint(ob.pat.hint2 || (ob.pat.name + ' — OUT! The core inverted — get OUTSIDE!'), ob.dur);
+          }
+        }
       }
     }
   }
