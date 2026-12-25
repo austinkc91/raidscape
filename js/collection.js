@@ -1070,8 +1070,31 @@
   };
 
   function optionalRegionalTrail(regionId) {
-    return Object.prototype.hasOwnProperty.call(OPTIONAL_REGIONAL_TRAILS, regionId)
+    return typeof regionId === 'string' && Object.prototype.hasOwnProperty.call(OPTIONAL_REGIONAL_TRAILS, regionId)
       ? OPTIONAL_REGIONAL_TRAILS[regionId] : null;
+  }
+
+  function regionalTrailReachable(regionId) {
+    const rt = RS.ContinentRuntime;
+    try {
+      const gate = rt && rt.gate && rt.gate(regionId);
+      return !!(gate && gate.ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Check the entire saved route before resolving either dig. Never use
+  // persisted coordinates or distance bands as authority for a regional step.
+  function validRegionalTrail(clue, def) {
+    return def && clue.trailKind === 'ordinary-regional' && clue.tier === def.tier &&
+      clue.journalLoreId === undefined && clue.totalSteps === def.steps.length &&
+      clue.steps.length === def.steps.length && Number.isInteger(clue.step) &&
+      clue.step >= 0 && clue.step < def.steps.length &&
+      def.steps.every(function (expected, i) {
+        const saved = clue.steps[i];
+        return saved && saved.id === expected.id && saved.placeId === expected.placeId;
+      });
   }
 
   // Continuous body-22 clearance along a segment (sampled at ≤5u) — the same
@@ -1091,15 +1114,8 @@
   // AND has a continuous clear approach along its own road (an ≥25u run to
   // the 80u-ahead road point) — the exact feasibility shape proven on the
   // generated Storm worlds. Same seed → same paths → same dig point; no RNG.
-  function resolveRegionalStepPoint(world, st, sdef) {
-    if (!world || !st || !sdef || typeof st.placeId !== 'string') return null;
-    if (typeof world.isBlocked !== 'function' || !Array.isArray(world.paths) ||
-        !world.continentProfile || !Array.isArray(world.continentProfile.places)) return null;
-    let anchor = null;
-    for (let i = 0; i < world.continentProfile.places.length; i++) {
-      const pl = world.continentProfile.places[i];
-      if (pl && pl.id === st.placeId) { anchor = pl; break; }
-    }
+  function resolveRegionalStepPoint(world, anchor, sdef) {
+    if (typeof world.isBlocked !== 'function' || !Array.isArray(world.paths)) return null;
     if (!anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
     const lo = sdef.minDist, hi = sdef.maxDist;
     for (let pi = 0; pi < world.paths.length; pi++) {
@@ -1109,7 +1125,7 @@
         const u = path[i - 1], v = path[i];
         if (!Array.isArray(u) || !Array.isArray(v) || u.length < 2 || v.length < 2) continue;
         const len = Math.hypot(v[0] - u[0], v[1] - u[1]);
-        if (!(len > 0)) continue;
+        if (!Number.isFinite(len) || len <= 0) continue;
         const steps = Math.max(1, Math.ceil(len / 20));
         for (let j = 0; j <= steps; j++) {
           const t = j / steps;
@@ -1144,11 +1160,7 @@
       if (tier !== regionalDef.tier) {
         return { ok: false, msg: 'That trail needs a ' + CLUE_TIER_META[regionalDef.tier].name + ' Clue Scroll' };
       }
-      const rt = RS.ContinentRuntime;
-      if (!rt || typeof rt.gate !== 'function') return { ok: false, msg: 'Region unavailable — Bank intact' };
-      let regionGate = null;
-      try { regionGate = rt.gate(regionalDef.regionId); } catch (e) { regionGate = null; }
-      if (!regionGate || !regionGate.ok) {
+      if (!regionalTrailReachable(regionalDef.regionId)) {
         return { ok: false, msg: regionalDef.label + ' is not yet reachable — Bank intact' };
       }
     }
@@ -1606,40 +1618,38 @@
   function getActiveClueStep(world) {
     if (!RS.Save || !RS.Save.getClues) return null;
     const c = RS.Save.getClues();
-    if (!c || !c.active || !Array.isArray(c.active.steps)) return null;
-    const clue = c.active;
-    const st = clue.steps[clue.step || 0];
-    if (!st) return null;
+    return resolveClueStep(c && c.active, world);
+  }
+
+  function resolveClueStep(clue, world) {
+    if (!clue || !Array.isArray(clue.steps)) return null;
     const meta = CLUE_TIER_META[clue.tier] || CLUE_TIER_META.easy;
-    // 35storm: an ordinary regional trail stores stable place identity only;
-    // dig point, name and riddle resolve LIVE against the entered world's
-    // authored places + native roads. Unresolvable (no world context, wrong
-    // world, malformed/unknown step or place, blocked ground) fails closed:
-    // the returned step carries no finite coordinates, so the HUD, marker
-    // and dig all refuse it.
-    if (clue.trailKind === 'ordinary-regional') {
-      const def = clue.regionId ? optionalRegionalTrail(clue.regionId) : null;
-      const sdef = def && Array.isArray(def.steps) ? def.steps[clue.step || 0] : null;
-      const pt = (def && sdef) ? resolveRegionalStepPoint(world, st, sdef) : null;
-      if (!pt || !sdef || st.placeId !== sdef.placeId) {
-        return { clue: clue, step: { id: st.id, placeId: st.placeId, x: NaN, y: NaN, name: 'Unmarked ground', riddle: 'The trail’s marks have washed away.' }, meta: meta };
-      }
-      let anchorName = st.placeId;
-      for (let i = 0; i < world.continentProfile.places.length; i++) {
-        const pl = world.continentProfile.places[i];
-        if (pl && pl.id === st.placeId && typeof pl.name === 'string') { anchorName = pl.name; break; }
-      }
-      return {
-        clue: clue,
-        step: {
-          id: st.id, placeId: st.placeId, x: pt.x, y: pt.y,
-          name: anchorName,
-          riddle: 'Follow the old Storm road to ' + anchorName + ' and dig where it stands open.'
-        },
-        meta: meta
-      };
+    const def = optionalRegionalTrail(clue.regionId);
+    // A damaged regional marker must never fall through to legacy x/y digs.
+    if (!def && clue.trailKind === undefined && !clue.steps.some(s => s && s.placeId !== undefined)) {
+      const step = clue.steps[clue.step || 0];
+      return step ? { clue, step, meta } : null;
     }
-    return { clue: clue, step: st, meta: meta };
+    if (!validRegionalTrail(clue, def)) return null;
+
+    // Haven can show the authored destination without a raid. Only the
+    // matching surface can supply a physical dig point.
+    const st = def.steps[clue.step];
+    const rt = RS.ContinentRuntime;
+    const profile = world ? world.continentProfile : rt && rt.getProfile && rt.getProfile(def.regionId);
+    if (!profile || profile.id !== def.regionId || !Array.isArray(profile.places) ||
+        (world && !clueRegionOk(world, clue))) return null;
+    const place = profile.places.find(pl => pl && pl.id === st.placeId);
+    if (!place || typeof place.name !== 'string' || !place.name) return null;
+    const pt = world && resolveRegionalStepPoint(world, place, st);
+    return {
+      clue, meta,
+      step: {
+        id: st.id, placeId: st.placeId, x: pt ? pt.x : NaN, y: pt ? pt.y : NaN,
+        name: place.name,
+        riddle: 'Follow the old Storm road to ' + place.name + ' and dig where it stands open.'
+      }
+    };
   }
 
   // CLUE_SPOTS are legacy authored Isle (Haven) landmarks. Continental worlds
@@ -1663,6 +1673,9 @@
     if (!activeInfo || !ctx || !ctx.player) return false;
     if (!clueRegionOk(ctx.world, activeInfo.clue)) return false;
     const p = ctx.player;
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+    if (activeInfo.clue.trailKind === 'ordinary-regional' &&
+        (p.alive !== true || p.dead || (p.hp !== undefined && (!Number.isFinite(p.hp) || p.hp <= 0)))) return false;
     const st = activeInfo.step;
     // 35storm fail-closed: an unresolvable regional step (wrong world, malformed
     // step, missing place, blocked ground) carries no finite coordinates —
@@ -2674,9 +2687,11 @@
     } else if (uiState.logSubTab === 'clues') {
       const act = clues.active;
       let actHtml = '<div class="clue-active-box empty">No active Treasure Trail. Loot Clue Scrolls from enemies or buy Easy/Medium scrolls on the Grand Exchange.</div>';
-      if (act && act.steps && act.steps[act.step || 0]) {
-        const meta = CLUE_TIER_META[act.tier] || CLUE_TIER_META.easy;
-        const st = act.steps[act.step || 0];
+      const info = resolveClueStep(act);
+      if (act && !info) {
+        actHtml = '<div class="clue-active-box empty">Active trail unavailable. No dig location can be verified.</div>';
+      } else if (info) {
+        const { meta, step: st } = info;
         actHtml = '<div class="clue-active-box" style="--cc:' + meta.color + '">' +
           '<div class="cab-head"><strong>ACTIVE ' + meta.name.toUpperCase() + ' CLUE</strong><span>Step ' + ((act.step || 0) + 1) + ' of ' + act.steps.length + ' · ' + st.name + '</span></div>' +
           '<div class="cab-riddle">"' + st.riddle + '"</div>' +
@@ -2692,6 +2707,7 @@
         const guardTrail = RS.Save.getClues().active;
         regionalTrailActive = !!(guardTrail && typeof guardTrail.regionId === 'string');
       }
+      const stormReachable = regionalTrailReachable('storm');
       const tiers = ['easy', 'medium', 'hard', 'elite'];
       let scrollBtns = '', casketBtns = '';
       for (let i = 0; i < tiers.length; i++) {
@@ -2704,10 +2720,12 @@
           '<div><strong>' + m.name + ' Clue</strong> <span>(' + doneN + ' completed)</span></div>' +
           '<div class="ctr-acts">' +
             '<button type="button" class="mini-btn" data-clue-start="' + t + '"' + (sc > 0 && !regionalTrailActive ? '' : ' disabled') + (regionalTrailActive ? ' title="Finish the regional trail first"' : '') + '>START (' + sc + ')</button>' +
-            // 35storm: opt-in Stormfang alternative on the Medium row only —
-            // same single Medium scroll, same bank stock; disabled whenever the
-            // ordinary START is (no stock / regional trail active).
-            (t === 'medium' ? '<button type="button" class="mini-btn" data-clue-start="medium" data-clue-region="storm"' + (sc > 0 && !regionalTrailActive ? '' : ' disabled') + (regionalTrailActive ? ' title="Finish the regional trail first"' : '') + '>STORMFANG TRAIL (' + sc + ')</button>' : '') +
+            (t === 'medium' ?
+              '<button type="button" class="mini-btn" data-clue-start="medium" data-clue-region="storm"' +
+              (sc > 0 && !regionalTrailActive && stormReachable ? '' : ' disabled') +
+              (!stormReachable ? ' title="Unlock Stormfang Coast first"' :
+                regionalTrailActive ? ' title="Finish the regional trail first"' : '') +
+              '>STORMFANG TRAIL (' + sc + ')' + (stormReachable ? '' : ' · LOCKED') + '</button>' : '') +
             '<button type="button" class="mini-btn clue-open-btn" data-casket-open="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>OPEN CASKET (' + cc + ')</button>' +
             '<button type="button" class="mini-btn clue-attune-btn" data-casket-attune="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>ATTUNE: SUPPLIES (' + cc + ')</button>' +
           '</div>' +
