@@ -3747,6 +3747,13 @@
         if (p.alive && Math.hypot(p.x - tr.x, p.y - tr.y) <= tr.triggerR) {
           tr.state = 'arming';
           tr.t = tr.telegraph;
+          if (tr.kind === 'fracture' && RS.Render && RS.Render.spawnFloat) {
+            // One readable lure hint per native arming transition — never per
+            // frame, and only on fracture plates.
+            const hint = RS.Render.spawnFloat('LURE THE GOLEM', tr.x, tr.y - 42, tr.glow || tr.color, 12);
+            // Allow for the float's fade so the final warning frame stays readable.
+            if (hint) hint.life = hint.maxLife = tr.telegraph + 0.2;
+          }
         }
       } else if (tr.state === 'arming') {
         const dist = Math.hypot(p.x - tr.x, p.y - tr.y);
@@ -3763,6 +3770,7 @@
           if (!tr.fired) {
             tr.fired = true;
             this._triggerTrap(tr, p);
+            if (tr.kind === 'fracture') this._fracturePulse(tr, p);
           }
         }
       } else if (tr.state === 'firing') {
@@ -3835,6 +3843,42 @@
       if (tr.kind === 'ember') { fx.color = '#ffb066'; fx.up = 210; fx.height = 6; fx.flashColor = '#ff8a3c'; }
       else if (tr.kind === 'runes') { fx.color = '#c8a0ff'; fx.up = 90; fx.count = 14; fx.flashColor = '#b084ff'; }
       RS.Scene3D.spawnFx(tr.x, tr.y, fx);
+    }
+  };
+
+  // Frozen Labyrinth fracture plates: a genuine armed pulse can break one
+  // matching heavy cast. Only when the raider is alive and truly outside the
+  // plate's body-damage footprint (inside, the native plate damage already
+  // landed and the cast continues), and a current same-floor ordinary
+  // (non-boss, non-superunique, non-world-boss) golem is still winding up a
+  // heavy attack with its body genuinely overlapping the plate, the pulse
+  // interrupts that one cast through the native cancelWindup, imposes the
+  // fair existing >= 0.8s recovery and shows exactly one FRACTURE! cue for
+  // the pulse. Called once per actual pulse (arming→firing transition), so
+  // it never repeats during firing or cooldown. No damage/HP/XP/loot changes.
+  Combat.prototype._fracturePulse = function (tr, p) {
+    if (!p || !p.alive) return;
+    const reach = (Number(tr.r) || 0) + (Number(p.r) || 0);
+    const dist = Math.hypot(p.x - tr.x, p.y - tr.y);
+    if (!Number.isFinite(dist) || dist <= reach) return; // inside footprint: native damage path
+    const enemies = this.enemies;
+    if (!enemies || !enemies.length) return;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e || !e.alive || e.removed) continue;
+      if (e.kind !== 'golem') continue;
+      if (!e.def || !e.def.attack || e.def.attack.kind !== 'heavy') continue;
+      if (!(e.windup >= 0)) continue; // only a genuine live winding cast
+      if (e.def.boss || e.rank === 'boss' || e.isWorldBoss || e.isSuperunique) continue;
+      const gd = Math.hypot(e.x - tr.x, e.y - tr.y);
+      if (gd > (Number(e.r) || 0) + (Number(tr.r) || 0)) continue; // body must overlap the plate
+      if (typeof e.cancelWindup === 'function') e.cancelWindup();
+      else { e.windup = -1; e.windupT = 0; }
+      e.attackCd = Math.max(e.attackCd || 0, 0.8);
+      if (RS.Render && RS.Render.spawnFloat) {
+        RS.Render.spawnFloat('FRACTURE!', tr.x, tr.y - 42, tr.color, 13);
+      }
+      break; // exactly one matching cast per actual pulse
     }
   };
 
