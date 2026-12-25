@@ -943,6 +943,10 @@
   // once back outside.
   Raid.prototype.update = function (dt, player, indoor) {
     if (this.state !== 'active') return;
+    // #611: capture the clock before this frame advances it, so channel
+    // credit can be bounded to the slice of the frame that was actually
+    // inside the raid's hard deadline (no post-deadline grace).
+    const timeBefore = this.timeLeft;
     this.elapsed += dt;
     this.timeLeft = Math.max(0, this.timeLeft - dt);
 
@@ -989,8 +993,18 @@
         const d = Math.hypot(player.x - z.x, player.y - z.y);
         z._dist = d;
         z.inside = z.open && d <= z.radius - 8;
-        if (z.inside) z.progress = Math.min(CFG.extractTime, z.progress + dt);
-        else z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);
+        if (z.inside) {
+          // #611: credit only the overlapping portion of the advancing
+          // frame — time before the gate actually opened and before the
+          // hard deadline run out. Closed/post-deadline time never counts;
+          // an ordinary fully-open, in-deadline frame still accrues full dt.
+          const openFrac = z.openAt > 0
+              ? Math.min(dt, Math.max(0, this.elapsed - z.openAt))
+              : dt;
+          const deadlineFrac = Math.max(0, Math.min(dt, timeBefore));
+          z.progress = Math.min(CFG.extractTime,
+              z.progress + Math.min(openFrac, deadlineFrac));
+        } else z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);
       }
       if (z.progress > 0 && (!top || z.progress > top.progress)) top = z;
     }
@@ -1001,7 +1015,10 @@
       this.outcome = 'killed';
       return;
     }
-    if (top && top.progress >= CFG.extractTime) {
+    // 1e-9 is roundoff-only tie tolerance (matching the repo's existing
+    // epsilon convention), not a grace period: an exact-deadline tie still
+    // completes, anything meaningfully short stays MIA.
+    if (top && top.progress >= CFG.extractTime - 1e-9) {
       this.state = 'extracted';
       this.outcome = 'extracted';
       this.zone = top;
