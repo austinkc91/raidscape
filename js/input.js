@@ -81,6 +81,9 @@
     this.forcedAim = null;   // debug/staging override (see main.debugTeleport)
     // Pinch-to-zoom bookkeeping (touch): pointerId -> { x, y }.
     this.touchPts = new Map();
+    // Deferred labels stay outside the native pinch/stick contacts.
+    this._labelContacts = new Set();
+    this._labelTap = null;
     this._pinch = { active: false, idA: null, idB: null, lastDist: 0 };
     this._bind();
   }
@@ -156,6 +159,7 @@
       self.healPressed = false;
       self.packPressed = false;
       self.touchPts.clear();
+      self._clearLabelContacts();
       self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
       if (self._syncSprintBtn) self._syncSprintBtn();
     });
@@ -173,6 +177,7 @@
         self.healPressed = false;
         self.packPressed = false;
         self.touchPts.clear();
+        self._clearLabelContacts();
         self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
         if (self._syncSprintBtn) self._syncSprintBtn();
       }
@@ -406,6 +411,11 @@
     return !!this._acquireStick(pointerId, x, y);
   };
 
+  Input.prototype._clearLabelContacts = function () {
+    this._labelContacts.clear();
+    this._labelTap = null;
+  };
+
   Input.prototype.releaseSticks = function () {
     this._clearStick(this.left);
     this._clearStick(this.right);
@@ -467,6 +477,7 @@
     this.abilityQueue.length = 0;
     this.forcedAim = null;
     this.touchPts.clear();
+    this._clearLabelContacts();
     this._pinch.active = false;
     this._pinch.idA = null;
     this._pinch.idB = null;
