@@ -813,6 +813,152 @@
   // ------------------------------------------------------- mid-raid world events
   const curseWorlds = new WeakMap();
 
+  // 35aurora — Northlight Prism Heist: an optional, visibly-labelled side
+  // point for the genuine Aurora meteor cache. Deterministic geometry only
+  // (no new RNG draw, no actor spawn): a prism may exist solely on a legal
+  // 48k×32k Aurora meteor event, 350–500px from the crater, with a verified
+  // clear full-player-radius cache→prism path and at least one originally
+  // drawn ordinary patrol actor whose full body-radius route is clear too.
+  // A completed uninterrupted 2s proximity channel redirects those eligible
+  // drawn actors toward the prism for one bounded 16s window (native
+  // movement only). Expiry/chest-end/death/stop/indoor/region departure
+  // restore the exact original target objects where this diversion still
+  // owns the override, and the opportunity never repeats via re-entry.
+  const PRISM_WINDOW = 16;
+  const PRISM_CHANNEL = 2;
+  let prismDiv = null;
+
+  function prismSpotLegal(w, x, y, rad) {
+    return !!(w && typeof w.isBlocked === 'function' && !w.isBlocked(x, y, rad) &&
+      (!w.campfireAt || !w.campfireAt(x, y, rad)));
+  }
+  function prismPathClear(w, x0, y0, x1, y1, rad) {
+    if (!w) return false;
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 16);
+    for (let j = 0; j <= n; j++) {
+      const t = n ? j / n : 0;
+      if (!prismSpotLegal(w, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, rad)) return false;
+    }
+    return true;
+  }
+  function prismEligibleDraws(combat) {
+    const out = [];
+    if (!combat || !combat.enemies) return out;
+    for (let i = 0; i < combat.enemies.length; i++) {
+      const en = combat.enemies[i];
+      if (!en || !en.alive || en.removed) continue;
+      if ((en.def && en.def.boss) || en.isWorldBoss || en.isRareSpawn ||
+          en.isSuperunique || en.isRivalRaider) continue;
+      // Only this event's genuinely attracted, still-patrolling ordinary actors.
+      if (en.state !== 'patrol' || !en._eventTarget) continue;
+      out.push({ actor: en, orig: en._eventTarget });
+    }
+    return out;
+  }
+  function placeAuroraPrism(ev) {
+    if (prismDiv) endPrismDiversion();
+    const world = state.world, player = state.player;
+    if (!ev || ev.type !== 'meteor' || !player || !world || world.isDungeon) return;
+    if (!world.region || world.region.id !== 'aurora') return;
+    if (!(world.w === 48000 && world.h === 32000)) return;
+    const cand = prismEligibleDraws(state.combat);
+    if (!cand.length) return;
+    const pr = player.r || 16;
+    // Deterministic bearing perpendicular to the mean draw direction — never
+    // consumes the seeded event RNG stream and never spawns anything.
+    let ax = 0, ay = 0;
+    for (let i = 0; i < cand.length; i++) { ax += cand[i].actor.x; ay += cand[i].actor.y; }
+    ax /= cand.length; ay /= cand.length;
+    const base = Math.atan2(ay - ev.y, ax - ev.x) - Math.PI / 2;
+    const offs = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, Math.PI / 2, -Math.PI / 2, Math.PI, 2.2, -2.2];
+    const radii = [450, 410, 380, 360, 350];
+    for (let oi = 0; oi < offs.length; oi++) {
+      for (let ri = 0; ri < radii.length; ri++) {
+        const x = ev.x + Math.cos(base + offs[oi]) * radii[ri];
+        const y = ev.y + Math.sin(base + offs[oi]) * radii[ri];
+        if (x < 240 || y < 240 || x > world.w - 240 || y > world.h - 240) continue;
+        if (!prismSpotLegal(world, x, y, pr)) continue;
+        if (!prismPathClear(world, ev.x, ev.y, x, y, pr)) continue;
+        let routeOk = false;
+        for (let ci = 0; ci < cand.length; ci++) {
+          const a = cand[ci].actor;
+          if (prismPathClear(world, a.x, a.y, x, y, a.r || pr)) { routeOk = true; break; }
+        }
+        if (!routeOk) continue;
+        ev.prism = { x: x, y: y };
+        prismDiv = {
+          ev: ev, world: world, phase: 'offered',
+          channelT: 0, windowT: 0,
+          entries: cand.map(function (c) { return { actor: c.actor, orig: c.orig, div: null }; }),
+        };
+        return;
+      }
+    }
+  }
+  function updateAuroraPrism(dt, ev) {
+    const pd = prismDiv;
+    if (!pd) return;
+    if (pd.ev !== ev || !ev.prism) { endPrismDiversion(); return; }
+    const world = state.world, player = state.player;
+    const indoor = !!(world && world.isDungeon);
+    const stale = !state.active || !player || !player.alive || indoor ||
+      world !== pd.world || state.activeEvent !== ev ||
+      (state.raid && state.raid.state && state.raid.state !== 'active');
+    if (stale) { endPrismDiversion(); return; }
+    if (pd.phase === 'offered' || pd.phase === 'channeling') {
+      const near = Math.hypot(player.x - ev.prism.x, player.y - ev.prism.y) <= 90;
+      if (!near) { pd.channelT = 0; pd.phase = 'offered'; return; }
+      pd.channelT += dt;
+      pd.phase = 'channeling';
+      if (pd.channelT >= PRISM_CHANNEL) completePrismDiversion(ev);
+      return;
+    }
+    if (pd.phase === 'diverting') {
+      pd.windowT -= dt;
+      if (pd.windowT <= 0) endPrismDiversion();
+    }
+  }
+  function completePrismDiversion(ev) {
+    const pd = prismDiv;
+    // Re-verify at completion: same exact drawn target object, alive, current
+    // combat roster, still patrolling. Engaged/foreign/dead actors stay put.
+    const live = [];
+    for (let i = 0; i < pd.entries.length; i++) {
+      const en = pd.entries[i], a = en.actor;
+      if (!a || !a.alive || a.removed || a.state !== 'patrol') continue;
+      if (a._eventTarget !== en.orig) continue;
+      if (!state.combat || !state.combat.enemies || state.combat.enemies.indexOf(a) < 0) continue;
+      live.push(en);
+    }
+    pd.channelT = 0;
+    if (!live.length) { endPrismDiversion(); return; }
+    for (let i = 0; i < live.length; i++) {
+      const en = live[i];
+      en.div = { x: ev.prism.x, y: ev.prism.y, until: state.elapsed + PRISM_WINDOW };
+      en.actor._eventTarget = en.div;
+    }
+    pd.entries = live;
+    pd.phase = 'diverting';
+    pd.windowT = PRISM_WINDOW;
+    showBanner('NORTHLIGHT PRISM ATUNED',
+      'The attuned prism pulls the drawn patrol away from the crater — a bolder route to the cache!',
+      '#8dffb0', 4.0);
+  }
+  function endPrismDiversion() {
+    const pd = prismDiv;
+    if (!pd) return;
+    if (pd.phase === 'diverting') {
+      for (let i = 0; i < pd.entries.length; i++) {
+        const en = pd.entries[i], a = en.actor;
+        // Restore the exact prior target only while this diversion still owns
+        // the override — never clobber a distinct subsequent target.
+        if (a && !a.removed && en.div && a._eventTarget === en.div) a._eventTarget = en.orig;
+      }
+    }
+    if (pd.ev) pd.ev.prism = null;
+    prismDiv = null;
+  }
+
   // Roadmap #13 — Rainveil route window. The curse itself never changes its
   // budget, but when REAL seeded rain falls over the Verdant the spreading
   // curse gains a genuine route choice pinned to the region's own roads: a
@@ -953,6 +1099,9 @@
         color: '#ffbe4d',
         drawn: drawn,
       };
+      // 35aurora: optional Aurora-only side prism for this real cache (never
+      // a fake beacon: requires verified geometry plus a legal drawn actor).
+      placeAuroraPrism(state.activeEvent);
       if (RS.Render) {
         RS.Render.spawnExplosion(spot.x, spot.y, 130, true);
         RS.Render.burstEmbers(spot.x, spot.y, 28);
@@ -1434,6 +1583,7 @@
 
   function stopRaid() {
     RS.AdventureDirector?.sync?.(0, null);
+    endPrismDiversion();
     state.active = false;
     state.activeEvent = null;
     state.teleChannel = null;
@@ -1596,6 +1746,10 @@
     state.combat = combat;
     state.lootSys = lootSys;
     if (ctx && 'raid' in ctx) state.raid = ctx.raid;
+    // 35aurora: the prism diversion is bound to the live frame even when the
+    // overworld event scheduler is paused (indoors/leave) — the channel,
+    // bounded window and exact target restore must still run every frame.
+    if (prismDiv) updateAuroraPrism(dt, state.activeEvent);
     // Roadmap #14: feed the pacing director the actual live frame context
     // before the event scheduler consults it. This labels what is genuinely
     // happening (real enemies, real raid clock); it changes no timer here.
@@ -1820,9 +1974,11 @@
           }
         } else if (ev.type === 'meteor') {
           if (ev.chest && ev.chest.state === 'empty') {
+            endPrismDiversion();
             state.activeEvent = null;
             state.nextEventAt = state.elapsed + 130;
           } else if (ev.timer >= ev.duration) {
+            endPrismDiversion();
             state.activeEvent = null;
             state.nextEventAt = state.elapsed + 130;
           }
@@ -2515,6 +2671,67 @@
       }
     }
 
+    // 3b. Aurora Northlight Prism — optional side marker of the real meteor
+    // cache. Shown only for the genuine, verified prism point of the live
+    // event; never a fake beacon (placement requires legal geometry plus a
+    // clear route for at least one originally-drawn ordinary patrol actor).
+    const pev = state.activeEvent;
+    if (pev && pev.type === 'meteor' && pev.prism && state.world && !state.world.isDungeon) {
+      const pp = proj(pev.prism.x, pev.prism.y, 10);
+      if (pp && pp.x > -80 && pp.x < W + 80 && pp.y > -80 && pp.y < H + 80) {
+        const pulse = 0.6 + 0.4 * Math.sin(time * 3.4);
+        ctx.strokeStyle = 'rgba(141, 255, 176, ' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(pp.x, pp.y + 6, 20 + pulse * 5, 9 + pulse * 2.4, 0, 0, TAU);
+        ctx.stroke();
+        const top = proj(pev.prism.x, pev.prism.y, 58 + Math.sin(time * 2.2) * 5);
+        if (top) {
+          ctx.fillStyle = '#8dffb0';
+          ctx.beginPath();
+          ctx.moveTo(top.x, top.y - 11);
+          ctx.lineTo(top.x + 7, top.y);
+          ctx.lineTo(top.x, top.y + 11);
+          ctx.lineTo(top.x - 7, top.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.font = '700 11px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = 'rgba(8, 14, 10, 0.9)';
+          ctx.lineWidth = 3;
+          ctx.strokeText('◆ Northlight Prism', top.x, top.y - 17);
+          ctx.fillText('◆ Northlight Prism', top.x, top.y - 17);
+        }
+        if (prismDiv && prismDiv.ev === pev) {
+          if (prismDiv.phase === 'channeling') {
+            const frac = U.clamp(prismDiv.channelT / PRISM_CHANNEL, 0, 1);
+            const rem = Math.max(0, PRISM_CHANNEL - prismDiv.channelT);
+            ctx.strokeStyle = 'rgba(12, 16, 28, 0.7)';
+            ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(pp.x, pp.y, 26, 0, TAU); ctx.stroke();
+            ctx.strokeStyle = '#8dffb0';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.arc(pp.x, pp.y, 26, -Math.PI / 2, -Math.PI / 2 + frac * TAU); ctx.stroke();
+            ctx.font = '700 12px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(8, 14, 10, 0.9)';
+            ctx.lineWidth = 3;
+            const msg = 'Attuning Northlight Prism… ' + rem.toFixed(1) + 's';
+            ctx.strokeText(msg, pp.x, pp.y - 36);
+            ctx.fillText(msg, pp.x, pp.y - 36);
+          } else if (prismDiv.phase === 'diverting') {
+            ctx.font = '700 11px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(8, 14, 10, 0.9)';
+            ctx.lineWidth = 3;
+            const msg = 'Prism attuned — patrol diverted ' + Math.max(0, Math.ceil(prismDiv.windowT)) + 's';
+            ctx.strokeText(msg, pp.x, pp.y - 36);
+            ctx.fillText(msg, pp.x, pp.y - 36);
+          }
+        }
+      }
+    }
+
     // 4. Teleport channel progress ring on player
     if (state.teleChannel && state.player) {
       const ch = state.teleChannel;
@@ -2661,6 +2878,47 @@
           c.fillText('SAFE ROAD POINT', swx, swy - 12);
         }
       }
+      // 35aurora: the optional Northlight Prism side point of a real meteor
+      // cache — shown only while the verified prism exists. The dashed spur
+      // is the actual verified clear route between cache and prism.
+      if (ev.prism) {
+        const px = x0 + ev.prism.x * s;
+        const py = y0 + ev.prism.y * s;
+        c.strokeStyle = 'rgba(141, 255, 176, 0.5)';
+        c.lineWidth = 1.4;
+        c.setLineDash([5, 5]);
+        c.beginPath();
+        c.moveTo(ex, ey);
+        c.lineTo(px, py);
+        c.stroke();
+        c.setLineDash([]);
+        const pr = (isFullMap ? 6 : 4.5);
+        c.fillStyle = '#8dffb0';
+        c.strokeStyle = 'rgba(10, 20, 12, 0.9)';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(px, py - pr);
+        c.lineTo(px + pr, py);
+        c.lineTo(px, py + pr);
+        c.lineTo(px - pr, py);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        if (isFullMap) {
+          const tag = '◆ Northlight Prism';
+          c.font = '700 11px Georgia, serif';
+          c.textAlign = 'center';
+          c.fillStyle = '#8dffb0';
+          c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
+          c.lineWidth = 3;
+          if (opts && opts.placeLabel && opts.occupied && opts.mapRect) {
+            opts.placeLabel(c, px, py, 10, tag, '#8dffb0', 10.5, opts.mapRect, opts.occupied, { labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3, pillBg: 'rgba(6,18,10,0.84)', pillStroke: 'rgba(123,205,145,0.55)', pillLine: 1 }, false, 40);
+          } else {
+            c.strokeText(tag, px, py - 12);
+            c.fillText(tag, px, py - 12);
+          }
+        }
+      }
     }
 
     c.restore();
@@ -2669,6 +2927,9 @@
   // Expose public API
   let regionCache=new WeakMap();
   function regionSwap(ctx){
+    // 35aurora: a prism diversion belongs to its own realm — leaving restores
+    // the exact original patrol targets and retires the one-shot opportunity.
+    if (prismDiv && ctx && ctx.world !== prismDiv.world) endPrismDiversion();
     if(state.world)regionCache.set(state.world,{shrines:state.shrines,rareSpawns:state.rareSpawns,activeEvent:state.activeEvent});
     const old=regionCache.get(ctx.world);
     Object.assign(state,{world:ctx.world,player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid,
