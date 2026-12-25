@@ -188,8 +188,7 @@
   function dressScenery(world){
     const p=profileOf(world);if(!p||!RS.ContinentLandmarks?.dress)return [];
     const free=(x,y,r=24)=>x>100&&y>100&&x<world.w-100&&y<world.h-100&&!world.isBlocked(x,y,r);
-    const result=RS.ContinentLandmarks.dress(world,p,{free,localDistanceToPath});
-    placeVeilEchoes(world);
+    const result=RS.ContinentLandmarks.dress(world,p,{free,localDistanceToPath,placeVeilEchoes});
     world.sortedProps=world.props.slice().sort((a,b)=>a.sortY-b.sortY);
     return result;
   }
