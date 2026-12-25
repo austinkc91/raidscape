@@ -415,6 +415,9 @@
     this.r = def.r;
     this.hp = Math.max(1, Math.round(def.hp * zoneHp));
     this.maxHp = this.hp;
+    // 35storm — explicit zero so a never-hit foe (e.g. a Crosswind Guard
+    // deflection) reports 0 last damage instead of undefined; hit() overwrites.
+    this.lastHitDamage = 0;
     this.alive = true;
     this.deadT = 0;
     this.removed = false;
@@ -730,6 +733,20 @@
     }
     if (this.attackCd > 0) this.attackCd -= dt;
     if (RS.Affixes && RS.Affixes.updateEnemy) RS.Affixes.updateEnemy(this, dt, c);
+
+    // 35storm — Crosswind Guard: while the fixed warning is winding up the
+    // bound storm relic guardian holds its charge — real brake, face the
+    // fixed yaw and turn — instead of chasing or starting an ordinary
+    // strike. After the opening it returns to this native AI untouched.
+    if (RS.WorldLife && RS.WorldLife.getSirenCrosswindGuard) {
+      const cwg = RS.WorldLife.getSirenCrosswindGuard(this);
+      if (cwg) {
+        this.brake(dt, c);
+        this.face(cwg.yaw);
+        this.applyTurn(dt);
+        return;
+      }
+    }
 
     // Grave Raiders: gravestone.js steers them toward the gravestone (and
     // holds them while looting) unless the player is close enough to fight.
@@ -2742,6 +2759,23 @@
     const typedCritMult = skillId === 'melee' ? (gs.meleeCritMult || 0) : 0;
     if (crit) dmg = dmg * (1.5 + Math.min(2.0, (gs.critMult || 0) + typedCritMult));
     dmg = Math.round(dmg);
+    // 35storm — Crosswind Guard: while the bound storm relic guardian winds
+    // up its fixed opening, frontal hits are deflected by the ward BEFORE any
+    // absorb/HP/shield/XP/credit path runs — zero damage, zero marker, zero
+    // regeneration reset. Side/rear hits and everything after the windup keep
+    // ordinary semantics.
+    if (en.rareKind === 'pact_guardian' && RS.WorldLife && RS.WorldLife.getSirenCrosswindGuard) {
+      const cwg = RS.WorldLife.getSirenCrosswindGuard(en);
+      if (cwg && p) {
+        const toAtk = Math.atan2(p.y - en.y, p.x - en.x);
+        const off = Math.atan2(Math.sin(toAtk - cwg.yaw), Math.cos(toAtk - cwg.yaw));
+        if (Math.abs(off) < cwg.halfAngle) {
+          if (!silent && RS.Audio && RS.Audio.hitArmor) RS.Audio.hitArmor();
+          this.spawnSplat(en, '0', 'miss', false);
+          return false;
+        }
+      }
+    }
     let killed = en.hit(dmg, ang, this, hx, hy);
     const dealt = (en.lastHitDamage != null) ? Math.max(0, en.lastHitDamage) : Math.max(0, dmg);
     this.setTarget(en);
