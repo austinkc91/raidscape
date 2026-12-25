@@ -2597,10 +2597,11 @@
       'border:1px solid #8a6d2f88;border-left:4px solid #ffd166;border-radius:10px;' +
       'background:rgba(24,18,8,0.84);color:#f3e6c2;font-size:12px;line-height:1.35">' +
       '<div style="display:flex;align-items:center;gap:6px;font-weight:700">' +
-      '<span aria-hidden="true">🗺️</span>Chartmaker’s chart' +
-      '<span style="flex:1 1 auto;min-width:0;color:#c9b98a;font-size:10.5px;font-weight:400;text-align:right">' +
-      'Grotto ' + (grottoKnown ? 'charted' : 'not charted') + ' · Tomb ' + (tombKnown ? 'charted' : 'not charted') +
-      '</span></div>' +
+      '<span aria-hidden="true">🗺️</span>Chartmaker’s chart</div>' +
+      '<span style="min-width:0;white-space:normal;overflow-wrap:anywhere;color:#c9b98a;font-size:10.5px;font-weight:400">' +
+      '<span style="display:inline-block">Grotto ' + (grottoKnown ? 'charted' : 'not charted') + '</span> · ' +
+      '<span style="display:inline-block">Tomb ' + (tombKnown ? 'charted' : 'not charted') + '</span>' +
+      '</span>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
       opt('off', 'Off') + opt('scout', 'Scout Grotto') + opt('push', 'Push to Tomb') +
       '</div>' +
