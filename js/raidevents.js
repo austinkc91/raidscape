@@ -33,6 +33,8 @@
     world: null, player: null, combat: null, lootSys: null, raid: null,
     owContainers: null, owEnemies: null,
     rng: Math.random,
+    rngSeed: 0,   // exact event-stream seed for the non-consuming clone (0 = no native stream)
+    rngDraws: 0,  // real draws consumed from the event stream so far
     elapsed: 0,
     nextDropAt: 0,
     dropCount: 0,
@@ -64,6 +66,115 @@
         if (Math.hypot(state.drops[i].x - x, state.drops[i].y - y) < 1800) { nearDrop = true; break; }
       }
       if (nearDrop) continue;
+      return { x: x, y: y };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------- contested first opening
+  // Task 35: the naturally scheduled FIRST overworld crate may be offered as
+  // an optional reachable contested opening when the original global finder
+  // lands >8000u from the actual player. The move is a deterministic finite
+  // sample of the player's actual legal area at 3500-8000u carrying the EXACT
+  // original raw risk and chest tier, a real radius-clear direct approach and
+  // an eligible existing ordinary contender inside the native attraction
+  // radius. It consumes NO real RNG: the upcoming second-drop proposal window
+  // is predicted with a non-consuming clone of the exact current event stream,
+  // and the move only happens when the predicted legacy second selection is
+  // unchanged and the moved first clears every raw proposal by >=1800. Any
+  // missing authority or no qualifying spot keeps the original first.
+  function eventStreamRawProposals(world) {
+    if (!U.mulberry32 || !state.rngSeed || !state.rngDraws) return null;
+    const c = U.mulberry32(state.rngSeed);
+    for (let i = 0; i < state.rngDraws; i++) c();
+    c(); // next gap draw (consumed right after the first spot)
+    // First landing draws, identical order/conditionals as land():
+    // coin, mana predicate (+optional quantity), prayer, restore, key.
+    c(); if (c() < 0.8) c(); c(); c(); c();
+    const pad = 420;
+    const raw = [];
+    for (let i = 0; i < 90; i++) {
+      raw.push([pad + c() * (world.w - pad * 2), pad + c() * (world.h - pad * 2)]);
+    }
+    return raw;
+  }
+
+  // Mirrors findOpenSpot's per-proposal vetoes (spawn anchor, native padding,
+  // full clearance, campfire shelter) without touching state.drops or RNG.
+  function rawSpotClear(world, x, y) {
+    const anchor = world.spawn || { x: world.w / 2, y: world.h / 2 };
+    if (Math.hypot(x - anchor.x, y - anchor.y) < 1500) return false;
+    if (world.isBlocked && (world.isBlocked(x, y, 60) || world.isBlocked(x + 90, y, 30) ||
+        world.isBlocked(x - 90, y, 30) || world.isBlocked(x, y + 90, 30) || world.isBlocked(x, y - 90, 30))) return false;
+    if (world.campfireAt && world.campfireAt(x, y, 200)) return false;
+    return true;
+  }
+
+  function contestedFirstSpot(world, origSpot) {
+    const player = state.player, lootSys = state.lootSys;
+    if (!world || !player || !lootSys || !state.rngSeed) return null; // no authority
+    const dist0 = Math.hypot(origSpot.x - player.x, origSpot.y - player.y);
+    if (!(dist0 > 8000)) return null;
+    const dz = RS.DangerZones;
+    if (!dz || !dz.tierNameAt) return null;
+    let origRisk = null;
+    try { origRisk = dz.tierNameAt(origSpot.x, origSpot.y, world.dangerZones); } catch (e) { return null; }
+    if (!origRisk || origRisk === 'safe') return null;
+    const origTier = tierAt(world, origSpot.x, origSpot.y);
+    const raw = eventStreamRawProposals(world);
+    if (!raw) return null;
+    // Legacy second = first raw proposal the native finder would accept
+    // against the ORIGINAL first (>=1800 spacing anchor). The moved first can
+    // never veto any proposal (all are >=1800 away, checked below), so the
+    // candidate second drops only that anchor veto. Relocate only when both
+    // selections are the exact same legal proposal — geometry veto changes
+    // (blocked proposals included) are protected conservatively.
+    let legacySecond = null, candSecond = null;
+    for (let i = 0; i < raw.length; i++) {
+      const p = raw[i];
+      if (!rawSpotClear(world, p[0], p[1])) continue;
+      if (!candSecond) candSecond = p;
+      if (Math.hypot(p[0] - origSpot.x, p[1] - origSpot.y) >= 1800) { legacySecond = p; break; }
+    }
+    if (!legacySecond || legacySecond !== candSecond) return null;
+    // Deterministic finite golden-angle sample of the player's legal area.
+    const prad = (typeof player.r === 'number' && player.r > 0) ? player.r : 24;
+    const N = 360;
+    const list = state.owEnemies || (state.combat && state.combat.enemies) || [];
+    for (let i = 0; i < N; i++) {
+      const rad = 3500 + (8000 - 3500) * (i / (N - 1));
+      const ang = i * 2.399963229728653; // golden angle
+      const x = player.x + Math.cos(ang) * rad, y = player.y + Math.sin(ang) * rad;
+      if (x < 420 || x > world.w - 420 || y < 420 || y > world.h - 420) continue;
+      if (!rawSpotClear(world, x, y)) continue;
+      let risk = null;
+      try { risk = dz.tierNameAt(x, y, world.dangerZones); } catch (e) { continue; }
+      if (risk !== origRisk) continue;
+      if (tierAt(world, x, y) !== origTier) continue;
+      // Real radius-clear direct approach, sampled at <=24u with the player radius.
+      const n = Math.ceil(rad / 24);
+      let clear = true;
+      for (let j = 0; j <= n && clear; j++) {
+        const f = j / n;
+        if (world.isBlocked && world.isBlocked(player.x + (x - player.x) * f, player.y + (y - player.y) * f, prad)) clear = false;
+      }
+      if (!clear) continue;
+      // Eligible existing ordinary alive idle/patrol nonboss/nonrare monster
+      // within the native attraction radius so native attraction makes real risk.
+      let contenders = false;
+      for (let k = 0; k < list.length; k++) {
+        const en = list[k];
+        if (!en || en.alive === false || en.isWorldBoss || en.isRareSpawn || (en.def && en.def.boss)) continue;
+        if (en.state !== 'idle' && en.state !== 'patrol') continue;
+        if (Math.hypot(en.x - x, en.y - y) < ATTRACT_RADIUS) { contenders = true; break; }
+      }
+      if (!contenders) continue;
+      // Moved first clears every possible raw second proposal (even blocked).
+      let spacing = true;
+      for (let k = 0; k < raw.length; k++) {
+        if (Math.hypot(raw[k][0] - x, raw[k][1] - y) < 1800) { spacing = false; break; }
+      }
+      if (!spacing) continue;
       return { x: x, y: y };
     }
     return null;
@@ -456,7 +567,17 @@
     state.owContainers = state.lootSys ? state.lootSys.containers : null;
     state.owEnemies = state.combat ? state.combat.enemies : null;
     const seed = (opts.seed || Date.now()) >>> 0;
-    state.rng = U.mulberry32 ? U.mulberry32(seed ^ 0x27d20b5) : Math.random;
+    // Count real event-stream draws so a later first-drop relocation can clone
+    // the EXACT current stream state without consuming anything. Without the
+    // native PRNG there is no cloneable authority and the original stays.
+    state.rngSeed = U.mulberry32 ? (seed ^ 0x27d20b5) : 0;
+    state.rngDraws = 0;
+    if (U.mulberry32) {
+      const baseRng = U.mulberry32(state.rngSeed);
+      state.rng = function () { state.rngDraws++; return baseRng(); };
+    } else {
+      state.rng = Math.random;
+    }
     state.elapsed = 0;
     state.dropCount = 0;
     state.seedParity = (seed ^ (seed >>> 9)) & 1; // per-raid only, no RNG draw
@@ -510,7 +631,17 @@
 
     const ow = state.world;
     if (ow && !ow.isDungeon && state.dropCount < MAX_DROPS && state.elapsed >= state.nextDropAt) {
-      const spot = findOpenSpot(ow, state.rng);
+      // Original finder runs unchanged and consumes the original real draws.
+      const found = findOpenSpot(ow, state.rng);
+      let spot = found;
+      // Only the naturally scheduled first normal overworld drop of this raid
+      // (never dropNow/manual, never underground, never later drops) may be
+      // offered as the optional reachable contested opening; the announcement,
+      // cadence and every later stream position stay exactly legacy.
+      if (found && !indoor && state.dropCount === 0) {
+        const alt = contestedFirstSpot(ow, found);
+        if (alt) spot = alt;
+      }
       if (spot) spawnDrop(spot, indoor);
       state.nextDropAt = state.elapsed + GAP_MIN + state.rng() * (GAP_MAX - GAP_MIN);
     }
