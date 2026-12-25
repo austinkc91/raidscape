@@ -101,6 +101,10 @@
 .rs-ca-modal .rs-ca-places{flex:1 1 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .rs-ca-modal .rs-ca-panel>.rs-ca-entry{flex:none}
 .rs-ca-modal .rs-ca-place-row{flex:none}
+.rs-ca-routes{display:flex;flex-direction:column;gap:3px;min-height:0}
+.rs-ca-route{display:flex;flex-direction:column;gap:1px;border:1px solid #3d5250;border-radius:6px;padding:4px 6px;background:#1c2b2e}
+.rs-ca-route strong{font-size:11px;color:#e8dcc0}
+.rs-ca-route span{font-size:10px;color:#a9bfb4}
 .rs-ca-place-row{text-align:left;display:flex;gap:8px;align-items:center;background:#26383a!important;color:#e8dfcb!important;border:1px solid #4d6764!important;border-radius:5px!important;min-height:30px;padding:5px 8px!important;font-size:11px!important;cursor:pointer}
 .rs-ca-place-row[aria-pressed="true"]{border-color:#e2c489!important;color:#ffe0a2!important}
 .rs-ca-place-row strong{font-size:11px;flex:1}.rs-ca-place-row small{font-size:9px;text-transform:uppercase;color:#9fbbb0}
@@ -341,6 +345,43 @@
       if(!rt||typeof rt.getProfile!=='function')return null;
       return rt.getProfile(selected)||null;
     }
+    // Read-only local route comparison for the selected region's authored
+    // physical profile. Every figure is measured live from the authored
+    // centerline points, the real CFG.metersPerPx and the native danger
+    // zones (length-weighted midpoint samples, ≤50u); nothing is hardcoded
+    // and no route is presented as guaranteed safe. Hidden unless the
+    // profile and region are both actually available.
+    function routeChoiceRows(prof,ready){
+      const rows=[];
+      if(!ready||!prof||!Array.isArray(prof.localRouteChoices)||!prof.localRouteChoices.length)return rows;
+      const dz=RS.DangerZones,mpp=RS.CFG&&RS.CFG.metersPerPx;
+      const zones=Array.isArray(prof.dangerZones)?prof.dangerZones:null;
+      if(!dz||typeof dz.resolve!=='function'||!(mpp>0)||!zones)return rows;
+      for(const c of prof.localRouteChoices){
+        if(!c||!Array.isArray(c.points)||c.points.length<2)continue;
+        let length=0,hot=0;
+        for(let i=1;i<c.points.length;i++){
+          const a=c.points[i-1],b=c.points[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+          if(!(d>0))continue;
+          length+=d;
+          const nn=Math.ceil(d/50);
+          for(let j=0;j<nn;j++){
+            const t=(j+.5)/nn;
+            const z=dz.resolve(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,zones);
+            if(z&&z.name==='hot')hot+=d/nn;
+          }
+        }
+        if(!(length>0))continue;
+        const meters=Math.round(length*mpp),hotPercent=Math.round(hot/length*100);
+        const row=node('div','rs-ca-route');
+        row.setAttribute('data-local-route-id',String(c.id));
+        row.setAttribute('data-distance-m',String(meters));
+        row.setAttribute('data-hot-percent',String(hotPercent));
+        row.append(node('strong','',String(c.name)),node('span','',' · '+meters+' m · '+hotPercent+'% hot exposure along the centerline'));
+        rows.push(row);
+      }
+      return rows;
+    }
     function extentLabel(w,h){return Number(w).toLocaleString('en-US')+' \u00d7 '+Number(h).toLocaleString('en-US');}
     function layoutNote(prof){
       if(prof&&Array.isArray(prof.localBounds))return node('p','rs-ca-extent','Regional layout preview \u00b7 '+extentLabel(prof.localBounds[0],prof.localBounds[1]));
@@ -448,7 +489,9 @@
         const rows=(prof&&Array.isArray(prof.places))?prof.places:r.places;
         const places=node('div','rs-ca-places');
         rows.forEach((p,i)=>{const b=node('button','rs-ca-place-row');b.type='button';b.setAttribute('aria-pressed',String(chosenPlace===p.id));b.append(node('span','',String(i+1)),node('strong','',p.name),node('small','',p.role));b.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'row');});places.append(b);});
-        panel.replaceChildren(title,badge,layoutNote(prof),count,routeRow,places,seal,entry,...(echoNode?[echoNode]:[]));
+        const routeRows=routeChoiceRows(prof,check.ready);
+        const routeBlock=routeRows.length?(()=>{const wrap=node('div','rs-ca-routes');routeRows.forEach(r=>wrap.append(r));return wrap;})():null;
+        panel.replaceChildren(title,badge,layoutNote(prof),count,...(routeBlock?[routeBlock]:[]),routeRow,places,seal,entry,...(echoNode?[echoNode]:[]));
         if(chosenPlace){const active=places.querySelector('[aria-pressed="true"]');active?.scrollIntoView({block:'nearest'});}
       }else panel.replaceChildren(title,badge,description,info,...(echoNode?[echoNode]:[]),seal,routeRow,entry,count);
       drawMap();
