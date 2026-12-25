@@ -2344,7 +2344,7 @@
   // trails have their own material and width. No legacy curbed road ribbon.
   const CONTINENT_TRAILS = {
     verdant:[42,TILE.dirt,'#72684b'],storm:[49,TILE.stone,'#777f7a'],
-    frost:[38,TILE.dirt,'#839aa9'],aurora:[39,TILE.slate,'#8299aa'],
+    frost:[38,TILE.dirt,'#7590a8'],aurora:[39,TILE.slate,'#8299aa'],
     star:[44,TILE.stone,'#888397'],ash:[45,TILE.slate,'#887168'],
     emerald:[37,TILE.dirt,'#6c7651'],sable:[36,TILE.mud,'#81765b'],
     sun:[48,TILE.sand,'#c5a473'],dread:[37,TILE.mud,'#777581'],
@@ -2372,6 +2372,24 @@
       fogNear:Math.max(370,env.fogNear*style[6]),
       fogFar:Math.max(1200,env.fogFar*style[6])};
   }
+  // Frostveil Glacier–Labyrinth corridor: a smooth, localized band of colder
+  // blue-white ice along the named Glacier Maw North → Frozen Labyrinth Rise
+  // link (world_physical_frost DISTRICTS / route-51), keyed to those district
+  // positions. Smooth distance falloff plus smooth noise patches keeps the
+  // band coherent with no seams or tile switches; Icegate and the other frost
+  // districts sit far outside the band and keep their natural bright snow.
+  const FROST_CORRIDOR_A=[13418,5798],FROST_CORRIDOR_B=[25970,5420];
+  function frostCorridorWeight(x, y) {
+    const ax=FROST_CORRIDOR_A[0],ay=FROST_CORRIDOR_A[1];
+    const dx=FROST_CORRIDOR_B[0]-ax,dy=FROST_CORRIDOR_B[1]-ay;
+    let t=((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy);
+    t=t<0?0:t>1?1:t;
+    const qx=ax+dx*t-x,qy=ay+dy*t-y;
+    const fall=1-smoothstep(clamp((Math.sqrt(qx*qx+qy*qy)-520)/980,0,1));
+    if(fall<=0)return 0;
+    const n=noise(x,y,520,911);
+    return fall*(.78+.22*smoothstep(clamp((n-.2)/.6,0,1)));
+  }
   function terrainNode(x, y, world) {
     if(world && world.continentProfile) {
       const style=regionalSurface(world.continentProfile.id);
@@ -2380,9 +2398,16 @@
       const road=1-smoothstep(clamp((roadDist(x,y)-trail[0]*.62)/(trail[0]+36),0,1));
       const a=linHex(style[2]),b=linHex(style[3]),c=linHex(trail[2]);
       const v=.76+.36*micro;
-      _tn.r=((a[0]*(1-patch)+b[0]*patch)*(1-road)+c[0]*road)*v;
-      _tn.g=((a[1]*(1-patch)+b[1]*patch)*(1-road)+c[1]*road)*v;
-      _tn.b=((a[2]*(1-patch)+b[2]*patch)*(1-road)+c[2]*road)*v;
+      let sr=a[0]*(1-patch)+b[0]*patch,sg=a[1]*(1-patch)+b[1]*patch,sb=a[2]*(1-patch)+b[2]*patch;
+      if(world.continentProfile.id==='frost'){
+        // Localized corridor ice: cold blue-white patches over the natural
+        // snow, fading smoothly back to untouched bright snow at the edges.
+        const cw=frostCorridorWeight(x,y);
+        if(cw>0){const k=linHex('#9fd0f6');sr+=(k[0]-sr)*cw;sg+=(k[1]-sg)*cw;sb+=(k[2]-sb)*cw;}
+      }
+      _tn.r=(sr*(1-road)+c[0]*road)*v;
+      _tn.g=(sg*(1-road)+c[1]*road)*v;
+      _tn.b=(sb*(1-road)+c[2]*road)*v;
       _tn.tile=style[0];
       if(world.continentProfile.id==='storm'){
         // Keep a common mud base. Fade each patch through mud and leave
