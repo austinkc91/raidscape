@@ -32,13 +32,30 @@
    if(!next||s.finalized||raid.state!=='active'||!enemy||enemy.alive!==false||!enemy.def?.boss||enemy.kind!==next.boss||!combat?.enemies?.includes(enemy)||combat.world!==world||world.region?.id!==next.regionId||enemy._unassistedNpcKill===true)return false;
    if(next.type==='dungeon'){if(!world.isDungeon||!world.isBottomFloor||!world.bossSlain||world.id!==next.id||enemy.camp?.id!==next.id+'_sanctum')return false;}
    else if(world.isDungeon||enemy.lair?.id!==next.id||!enemy.lair.slain||!world.bossLairs?.includes(enemy.lair))return false;s.stage++;return true;}
- function finish(raid,outcome){const s=raid?.continentCampaign,p=s&&get(s.id);if(!p||s.finalized||outcome!=='extracted'||raid.state!=='extracted')return null;
-   if(s.baseStage!==checkpoint(s.id)||s.stage<s.baseStage||s.stage>p.steps.length||RS.Save.txOpen()||checkpoint(s.id)===p.steps.length)return null;const done=s.stage===p.steps.length;
+ function finish(raid,outcome,opts){const s=raid?.continentCampaign,p=s&&get(s.id);if(!p||s.finalized||outcome!=='extracted'||raid.state!=='extracted')return null;
+   const join=!!(opts&&opts.join);
+   if(join!==RS.Save.txOpen())return null;
+   if(s.baseStage!==checkpoint(s.id)||s.stage<s.baseStage||s.stage>p.steps.length||checkpoint(s.id)===p.steps.length)return null;const done=s.stage===p.steps.length;
+   if(join){
+     // 31campaign-atomic — staged inside the caller's open outer extraction
+     // transaction: the earned checkpoint and the exact one-time native reward
+     // are plain deferred profile writes, durable only with the single outer
+     // commit. No finalized state is published here; the caller finalizes only
+     // after the real durable commit, and any staged failure fails the whole
+     // settlement closed so a storage retry settles everything exactly once.
+     try{const records=RS.Save.data.continentCampaigns||(RS.Save.data.continentCampaigns={});records[s.id]={stage:s.stage};RS.Save.data.activeContinentCampaign=done?null:s.id;
+       if(done){const before=RS.Save.stashCount(p.reward.id);RS.Save.addToStash([p.reward],true);if(RS.Save.stashCount(p.reward.id)!==before+p.reward.count)throw new Error('Campaign reward was not credited');}
+     }catch(e){return {ok:false,reason:'Campaign checkpoint could not be saved. No campaign reward was granted.'};}
+     return {ok:true,done,name:p.name,stage:s.stage,goal:p.steps.length,reward:done?p.reward:null};}
    RS.Save.txBegin();try{const records=RS.Save.data.continentCampaigns||(RS.Save.data.continentCampaigns={});records[s.id]={stage:s.stage};RS.Save.data.activeContinentCampaign=done?null:s.id;
      if(done){const before=RS.Save.stashCount(p.reward.id);RS.Save.addToStash([p.reward],true);if(RS.Save.stashCount(p.reward.id)!==before+p.reward.count)throw new Error('Campaign reward was not credited');}
      if(!RS.Save.txCommit()){RS.Save.txAbort();return {ok:false,reason:'Campaign checkpoint could not be saved. No campaign reward was granted.'};}
    }catch(e){RS.Save.txAbort();return {ok:false,reason:'Campaign checkpoint could not be saved. No campaign reward was granted.'};}
    s.finalized=true;return {ok:true,done,name:p.name,stage:s.stage,goal:p.steps.length,reward:done?p.reward:null};}
+ // Publishes the finalized campaign state ONLY after the outer settlement's
+ // single durable commit has actually landed (joined finishes above never
+ // finalize themselves).
+ function finalize(raid){const s=raid?.continentCampaign;if(s&&!s.finalized)s.finalized=true;}
  function nextTrail(world,dest){const graph=RS.ContinentTravelGraph,from=world.region?.id;if(!graph||!from||!dest)return null;const used=new Set([from]),q=[[from,null]];
    for(let i=0;i<q.length;i++){const [id,first]=q[i];for(const l of graph.travelLinks(id)){if(used.has(l.destination)||!RS.ContinentRuntime.gate(l.destination).ok)continue;const gate=first||l;if(l.destination===dest)return world.containers.find(x=>x.continentTravel&&x.routeId===gate.routeId&&x.destination===gate.destination)||null;used.add(l.destination);q.push([l.destination,gate]);}}return null;}
  function nearestOpenExit(raid){const zones=raid?.zones;if(!raid||!Array.isArray(zones)||raid._px==null||raid._py==null)return null;
@@ -59,5 +76,5 @@
    if(st.stage===st.goal){Object.defineProperty(o,'targetX',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.x:undefined;}});Object.defineProperty(o,'targetY',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.y:undefined;}});}
    else if(st.target){o.targetX=st.target.x;o.targetY=st.target.y;}
    raid.objectives.push(o);}
- RS.ContinentCampaigns=Object.freeze({plans,get,check,checkpoint,restore,gate,begin,describe,onDeath,finish,status,syncHud,stripHud});
+ RS.ContinentCampaigns=Object.freeze({plans,get,check,checkpoint,restore,gate,begin,describe,onDeath,finish,finalize,status,syncHud,stripHud});
 })();
