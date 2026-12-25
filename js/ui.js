@@ -12,6 +12,9 @@
   let mmCtx = null;
   let hintTimer = 0;
   let hintFade = 0;
+  // Keep incoming banners queued until the interrupted fade has finished.
+  let interruptedFade = false;
+  let suspendedHint = null;
   let hintVisible = false;
   let hintNext = null;
   let hintQueue = [];
@@ -39,10 +42,43 @@
       !el.hint.classList.contains('guide'));
   }
   function noticeFree(kind) {
+    // A real active warning (Siren Crosswind windup) owns the notice slot for
+    // discovery/region banners: they queue instead of stacking over the cone.
+    // AdventureDirector retries a busy route stage. Reserve the slot until
+    // the interrupted banner finishes, even when only its fade remains.
+    if ((kind === 'hint' || kind === 'route') &&
+        (suspendedHint || interruptedFade || isActionNoticeFocused())) return false;
     if (kind !== 'hint' && hintBannerLive()) return false;
     if (kind !== 'event' && elShown('world-event-banner')) return false;
     if (kind !== 'levelup' && elShown('levelup-banner')) return false;
     return true;
+  }
+
+  // Read-only native authority for "a real active warning owns the screen right
+  // now": the live Stormfang Siren Reaver Crosswind guard is mid windup on the
+  // same live world/player/raid the UI is rendering. No flags, no timers, no
+  // mirrored state — every question is answered by the native WorldLife records.
+  function isActionNoticeFocused() {
+    try {
+      const g = (typeof window !== 'undefined' && window.__game) || null;
+      if (!g || !g.raid || !g.world || !g.player) return false;
+      if (g.insideDungeon || g.world.isDungeon) return false;
+      if (!g.player.alive || g.raid.state !== 'active') return false;
+      const wl = RS.WorldLife;
+      if (!wl || typeof wl.getObeliskPact !== 'function' ||
+          typeof wl.getSirenCrosswindGuard !== 'function') return false;
+      const pact = wl.getObeliskPact();
+      if (!pact || !pact.guardian || pact.guardian.alive !== true) return false;
+      // Same live world / region / raid as the bound native authority: a foreign
+      // or aliased game context can never borrow the warning focus.
+      if (!g.raid.region || g.raid.region.id !== pact.regionId) return false;
+      if (!g.world.region || g.world.region.id !== pact.regionId) return false;
+      if (g.world.continentProfile && g.world.continentProfile.id !== pact.regionId) return false;
+      const guard = wl.getSirenCrosswindGuard(pact.guardian);
+      return !!guard && guard.phase === 'windup';
+    } catch (e) {
+      return false;
+    }
   }
   let lastObstacleTime = 0;
   let lastMinimapDrawTime = -1;
@@ -936,6 +972,95 @@
       }
     }
   }
+  // Measured safe lane for urgent toasts during a real active warning: never
+  // over the projected Crosswind cone, the hero, or the real HUD controls.
+  // Returns null when the native projection is unavailable (urgent text then
+  // keeps its readable default strip — readability wins over declutter).
+  function safeToastLane(toasts, box) {
+    try {
+      const wl = RS.WorldLife;
+      if (!wl || !wl.getObeliskPact || !wl.getSirenCrosswindGuard) return null;
+      const pact = wl.getObeliskPact();
+      if (!pact || !pact.guardian) return null;
+      const guard = wl.getSirenCrosswindGuard(pact.guardian);
+      if (!guard || guard.phase !== 'windup') return null;
+      const s3 = RS.Scene3D;
+      const g = (typeof window !== 'undefined' && window.__game) || null;
+      if (!s3 || typeof s3.screenAt !== 'function' || !g || !g.player) return null;
+      const vw = (typeof window !== 'undefined' && window.innerWidth) || 844;
+      const vh = (typeof window !== 'undefined' && window.innerHeight) || 390;
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const a = guard.yaw - guard.halfAngle + 2 * guard.halfAngle * i / 12;
+        const p = s3.screenAt(guard.x + guard.range * Math.cos(a), guard.y + guard.range * Math.sin(a), 0, {});
+        if (p && p.ok !== false) pts.push(p);
+      }
+      const mid = s3.screenAt(guard.x, guard.y, 0, {});
+      if (mid && mid.ok !== false) pts.push(mid);
+      if (!pts.length) return null;
+      let cl = Infinity, cr = -Infinity, ct = Infinity, cb = -Infinity;
+      pts.forEach(function (p) { cl = Math.min(cl, p.x); cr = Math.max(cr, p.x); ct = Math.min(ct, p.y); cb = Math.max(cb, p.y); });
+      const forbidden = [{ left: cl - 6, right: cr + 6, top: ct - 6, bottom: cb + 6 }];
+      const hero = s3.playerScreen(g.player);
+      if (hero && hero.ok !== false) {
+        forbidden.push({ left: hero.x - 22, right: hero.x + 22, top: hero.headY - 8, bottom: hero.feetY + 8 });
+      }
+      [el.minimapWrap, el.attackBtn, el.prompt, el.timerPanel, el.orbs, el.pauseBtn,
+       el.targetBar, el.spellSlots, el.invPanel, el.hudObjectives, el.hudContract,
+       el.hudBuff, el.hudRest, el.interactPrompt].forEach(function (n) {
+        if (!n || n.classList.contains('hidden')) return;
+        const r = n.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          forbidden.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        }
+      });
+      const w = Math.min(260, Math.max(150, Math.round(box.slotW * 0.45)));
+      const h = Math.max(44, noticeHeight(toasts) || 44);
+      const hits = function (r) {
+        return forbidden.some(function (f) {
+          return Math.min(r.right, f.right) > Math.max(r.left, f.left) &&
+                 Math.min(r.bottom, f.bottom) > Math.max(r.top, f.top);
+        });
+      };
+      const inView = function (r) {
+        return r.left >= 4 && r.top >= 4 && r.right <= vw - 4 && r.bottom <= vh - 4;
+      };
+      const leftEdge = 8 + (safeInsets.l || 0);
+      const rightEdge = Math.min(vw - 8, box.slotRight);
+      const laneTop = function (node) {
+        if (!node || node.classList.contains('hidden')) return 0;
+        const r = node.getBoundingClientRect();
+        return r.height > 0 ? r.bottom : 0;
+      };
+      const belowRows = Math.max(laneTop(el.hudObjectives), laneTop(el.hudContract),
+        laneTop(el.hudBuff), laneTop(el.hudRest), box.topRowBottom) + 8;
+      const tryLane = function (cx, top) {
+        const r = { left: cx - w / 2, right: cx + w / 2, top: top, bottom: top + h };
+        return inView(r) && !hits(r) ? { left: Math.round(cx), top: Math.round(top), maxW: w } : null;
+      };
+      // Left corridor first (under the objectives row, clear of the cone),
+      // then the right corridor, then a generic sweep below the top strip.
+      for (let cx = leftEdge + w / 2; cx + w / 2 <= cl - 6; cx += 10) {
+        const hit = tryLane(cx, belowRows);
+        if (hit) return hit;
+      }
+      for (let cx = rightEdge - w / 2; cx - w / 2 >= cr + 6; cx -= 10) {
+        const hit = tryLane(cx, belowRows);
+        if (hit) return hit;
+      }
+      const tops = [belowRows, box.slotTop, Math.max(8, vh - h - 100)];
+      for (let t = 0; t < tops.length; t++) {
+        for (let cx = leftEdge + w / 2; cx <= rightEdge - w / 2; cx += 10) {
+          const hit = tryLane(cx, tops[t]);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function layoutNotices() {
     if (!el.hud) return;
     if (el.hud.classList.contains('hidden')) {
@@ -1072,11 +1197,25 @@
     const toasts = document.getElementById('rs-prog-toasts');
     if (toasts) {
       if (toasts.children.length > 0) {
-        toasts.style.left = slotCenter + 'px';
-        toasts.style.top = cursor + 'px';
-        toasts.style.bottom = 'auto';
-        toasts.style.maxWidth = slotW + 'px';
-        cursor += noticeHeight(toasts) + NOTICE_GAP;
+        // During a real active warning the top strip IS the danger lane
+        // (projected cone + hero); measure the real projection and re-seat the
+        // urgent toast into the first clear corridor instead of stacking over
+        // it. Normal strip resumes on the next layout once the warning clears.
+        const lane = isActionNoticeFocused()
+          ? safeToastLane(toasts, { slotTop: slotTop, slotRight: slotRight, slotW: slotW, topRowBottom: topRowBottom })
+          : null;
+        if (lane) {
+          toasts.style.left = lane.left + 'px';
+          toasts.style.top = lane.top + 'px';
+          toasts.style.bottom = 'auto';
+          toasts.style.maxWidth = lane.maxW + 'px';
+        } else {
+          toasts.style.left = slotCenter + 'px';
+          toasts.style.top = cursor + 'px';
+          toasts.style.bottom = 'auto';
+          toasts.style.maxWidth = slotW + 'px';
+          cursor += noticeHeight(toasts) + NOTICE_GAP;
+        }
       } else {
         toasts.style.removeProperty('top');
         toasts.style.removeProperty('left');
@@ -1565,6 +1704,9 @@
     el.result.classList.toggle('hidden', name !== 'result');
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
+      if (suspendedHint) noticeDeferred.length = 0;
+      suspendedHint = null;
+      resetHintParking();
       transitSignHide();
       el.hint.classList.add('hidden');
       el.hint.classList.remove('fading', 'region', 'discover', 'guide');
@@ -1582,11 +1724,65 @@
     layoutNotices();
   }
 
+  function canParkBanner() {
+    return hintCurrent && (hintCurrent.discover === true || hintCurrent.region === true) &&
+      !el.hint.classList.contains('guide') &&
+      (hintTimer > 0 || (hintFade > 0 && el.hint.classList.contains('fading')));
+  }
+
+  function bannerAnimation() {
+    // The discovery/region rule can win over .fading in the CSS cascade.
+    return el.hint.getAnimations && el.hint.getAnimations().find(a =>
+      a.animationName === 'hintOut' || a.animationName === 'regionIn');
+  }
+
+  // A plain warning needs the same DOM node. Save the rendered banner, not
+  // a new discovery request, so replay never recreates rewards or duration.
+  function suspendParkedHint() {
+    const node = el.hint;
+    if (suspendedHint || !canParkBanner()) return;
+    // Combat can issue a warning before tick has hidden the banner. A second
+    // warning may also interrupt the remaining fade after the guard ends.
+    if (node.style.visibility !== 'hidden' && !interruptedFade && !isActionNoticeFocused()) return;
+    const animation = bannerAnimation();
+    suspendedHint = {
+      current: hintCurrent, next: hintNext, timer: hintTimer, fade: hintFade,
+      html: node.innerHTML, region: node.classList.contains('region'),
+      discover: node.classList.contains('discover'),
+      rc: node.style.getPropertyValue?.('--rc') || '', dc: node.style.getPropertyValue?.('--dc') || '',
+      animationTime: animation ? animation.currentTime : null
+    };
+  }
+
+  function resumeParkedHint() {
+    const saved = suspendedHint;
+    suspendedHint = null;
+    hintCurrent = saved.current;
+    hintNext = saved.next;
+    hintTimer = saved.timer;
+    hintFade = saved.fade;
+    hintVisible = hintTimer > 0;
+    interruptedFade = hintFade > 0;
+    const node = el.hint;
+    node.innerHTML = saved.html;
+    node.classList.remove('hidden', 'guide');
+    node.classList.toggle('region', saved.region);
+    node.classList.toggle('discover', saved.discover);
+    node.style.setProperty('--rc', saved.rc);
+    node.style.setProperty('--dc', saved.dc);
+    node.classList.toggle('fading', interruptedFade);
+    const animation = bannerAnimation();
+    if (animation && saved.animationTime != null) animation.currentTime = saved.animationTime;
+    positionHint();
+  }
+
   function showHint(text, seconds) {
     if (!el.hint) return; // UI not initialised (headless/diagnostic contexts): no-op, never throw.
+    suspendParkedHint();
     hintNext = null;
     // A plain hint replaces any stale first-raid guide card still queued.
-    if (hintQueue.length) hintQueue = hintQueue.filter(function (q) { return !q.guide; });
+    if (!suspendedHint && hintQueue.length) hintQueue = hintQueue.filter(function (q) { return !q.guide; });
+    resetHintParking();
     hintCurrent = { text: text, seconds: seconds };
     el.hint.textContent = text;
     el.hint.classList.remove('hidden', 'fading', 'region', 'discover', 'guide');
@@ -1623,6 +1819,7 @@
 
   function showQueuedHint(entry) {
     if (!el.hint || !entry) return;
+    resetHintParking();
     if (entry.html) el.hint.innerHTML = entry.html;
     else el.hint.textContent = entry.text || '';
     el.hint.classList.remove('hidden', 'fading', 'region');
@@ -1692,6 +1889,7 @@
       noticeDeferred.push({ kind: 'region', args: [b, thenText, thenSeconds, discover, thenEntry] });
       return;
     }
+    resetHintParking();
     const tInfo = (RS.Biomes && RS.Biomes.tierInfo && b.tier) ? RS.Biomes.tierInfo(b.tier) : null;
     if (discover) {
       el.hint.innerHTML = discoveryBannerHtml({
@@ -1757,6 +1955,14 @@
     if (hintVisible) fadeHint();
   }
 
+  function resetHintParking() {
+    interruptedFade = false;
+    if (el.hint.style.visibility === 'hidden') {
+      el.hint.style.visibility = '';
+      el.hint.style.animationPlayState = '';
+    }
+  }
+
   function flushNoticeDeferred() {
     if (!noticeDeferred.length || !noticeFree('hint')) return;
     if (hintVisible && hintTimer > 0) return;
@@ -1767,10 +1973,42 @@
 
   function tick(dt) {
     flushNoticeDeferred();
+    const noticeFocus = isActionNoticeFocused();
+    if (noticeFocus && el.hud && !el.hud.classList.contains('hidden')) {
+      // Keep live urgent toasts in their measured warning-safe lane while the
+      // guard is winding up (they can arrive before the focus does).
+      const liveToasts = document.getElementById('rs-prog-toasts');
+      if (liveToasts && liveToasts.children.length > 0) layoutNotices();
+    }
+    // Keep the same DOM and pause both clocks, including an in-flight CSS fade.
+    if (noticeFocus && canParkBanner()) {
+      if (hintFade > 0) interruptedFade = true;
+      if (el.hint.style.visibility !== 'hidden') {
+        el.hint.style.visibility = 'hidden';
+        el.hint.style.animationPlayState = 'paused';
+        layoutNotices();
+      }
+      return;
+    }
+    if (el.hint && el.hint.style.visibility === 'hidden') {
+      el.hint.style.visibility = '';
+      el.hint.style.animationPlayState = '';
+      layoutNotices();
+    }
+    // The interrupted banner precedes later queue entries. If the urgent
+    // hint ends first, let it fade normally while the guard still owns the slot.
+    const canResume = suspendedHint && !noticeFocus && !extractChanneling &&
+      !elShown('world-event-banner') && !elShown('levelup-banner');
+    if (canResume && hintTimer <= 0 && hintFade <= 0) {
+      resumeParkedHint();
+      return;
+    }
     if (hintTimer > 0) {
       hintTimer -= dt;
       if (hintTimer <= 0) {
-        if (hintNext) {
+        if (canResume) resumeParkedHint();
+        else if (suspendedHint) fadeHint();
+        else if (hintNext) {
           const nx = hintNext;
           hintNext = null;
           if (nx && (nx.guide || nx.discover || nx.html)) showQueuedHint(nx);
@@ -1784,11 +2022,19 @@
     } else if (hintFade > 0) {
       hintFade -= dt;
       if (hintFade <= 0) {
+        if (interruptedFade && hintNext) {
+          hintQueue.unshift(hintNext);
+          hintNext = null;
+        }
+        const continueQueue = interruptedFade && hintQueue.length;
         hintFade = 0;
+        interruptedFade = false;
         el.hint.classList.add('hidden');
         el.hint.classList.remove('fading', 'discover', 'guide');
         hintCurrent = null;
-        layoutNotices();
+        if (canResume) resumeParkedHint();
+        else if (continueQueue) showQueuedHint(hintQueue.shift());
+        else layoutNotices();
       }
     }
     adjustHintForHero();
@@ -3761,6 +4007,7 @@
       const parked = hintCurrent && (hintCurrent.html || hintCurrent.discover)
         ? hintCurrent
         : { html: el.hint.innerHTML, discover: el.hint.classList.contains('discover'), seconds: Math.max(1.5, hintTimer) };
+      resetHintParking();
       hintQueue.unshift(parked);
       hintNext = null;
       hintVisible = false;
@@ -3768,7 +4015,7 @@
       hintFade = 0;
       el.hint.classList.add('hidden');
       el.hint.classList.remove('fading', 'discover', 'region');
-    } else if (!extractingNow && !hintVisible && hintFade <= 0 && hintQueue.length && hintQueue[0] && hintQueue[0].html) {
+    } else if (!suspendedHint && !extractingNow && !hintVisible && hintFade <= 0 && hintQueue.length && hintQueue[0] && hintQueue[0].html) {
       showQueuedHint(hintQueue.shift());
     }
     if (az && (az.inside || az.progress > 0.02)) {
@@ -4239,11 +4486,12 @@
     showGuideEntry,
     queueHint: function (entry) {
       if (!el.hint || !entry) return;
-      if (!hintVisible || hintTimer <= 0) showQueuedHint(entry);
+      if (!suspendedHint && !interruptedFade && (!hintVisible || hintTimer <= 0)) showQueuedHint(entry);
       else hintQueue.push(entry);
     },
     tick,
     noticeFree: noticeFree,
+    isActionNoticeFocused: isActionNoticeFocused,
     updateTitleCareer,
     showResult,
     storyRaidNotes,
