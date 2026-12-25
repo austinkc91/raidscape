@@ -62,11 +62,15 @@
   ];
 
   // Narrow road-clearance relocations for two inherited native civic props:
-  // identical key/model/scale/solid radius, only shifted off the physical
-  // road centerlines through the town's Return Gate approach. Applied to the
+  // identical key/model/scale/orientation, only shifted off the physical road
+  // centerlines through the town's Return Gate approach. Applied to the
   // detached staged copy only; the immutable native 24k snapshot is untouched.
+  // The chapel additionally carries the conservative full-visible-geometry
+  // solid radius 177 (render-normalized mesh radial 170.022 at this scale, +6
+  // margin) so its real visible mesh no longer clips body25 along the Orefield
+  // road; the runtime place() feeds q.radius straight into the native collider.
   const roadClearRelocations = {
-    'props/town-chapel':      { dx: 265,  dy: 180 },
+    'props/town-chapel':      { dx: 550,  dy: 300, radius: 177 },
     'props/town-stall-goods': { dx: -225, dy: 155 }
   };
 
@@ -115,7 +119,10 @@
     const visual = detach(native.visual);
     for (const q of visual.townProps || []) {
       const shift = roadClearRelocations[q.key];
-      if (shift) { q.dx = shift.dx; q.dy = shift.dy; }
+      if (shift) {
+        q.dx = shift.dx; q.dy = shift.dy;
+        if (Number.isFinite(shift.radius)) q.radius = shift.radius;
+      }
     }
     visual.townProps = (visual.townProps || []).concat(extraTownProps.map(detach));
     const biome = detach(native.biome);
