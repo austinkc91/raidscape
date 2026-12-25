@@ -83,7 +83,10 @@
     dread:{
       models:{'landmarks/poi_pale_basilica':'landmarks/poi_pale_basilica.glb'},
       props:{'props/dread-pale-basilica':{model:'landmarks/poi_pale_basilica',fallback:'props/lookout-ruin'}},
-      landmarks:[{id:'dread-landmark',key:'props/dread-pale-basilica',scale:1,radius:0,blockers:[{"dx":-59,"dy":0,"w":40,"h":98},{"dx":59,"dy":0,"w":40,"h":98}]}]
+      // Pale Basilica forecourt: offset moves only the intact ruin art and its
+      // two grounded side blockers 240u north, clear of the four converging
+      // road arms; the native landmark/discovery site stays at the place point.
+      landmarks:[{id:'dread-landmark',key:'props/dread-pale-basilica',scale:1,radius:0,offset:{dx:0,dy:-240},blockers:[{"dx":-59,"dy":0,"w":40,"h":98},{"dx":59,"dy":0,"w":40,"h":98}]}]
     },
     tide:{
       models:{'landmarks/poi_smugglers_lantern':'landmarks/poi_smugglers_lantern.glb'},
@@ -125,6 +128,7 @@
       for(const lm of c.landmarks||[]){
         if(!hasPlace(lm.id,'landmark')||!c.props[lm.key]||!validNumber(lm.scale)||lm.scale<=0||!validNumber(lm.radius)||lm.radius<0)throw new Error('invalid art landmark '+lm.id);
         for(const b of lm.blockers||[])if(!validNumber(b.dx)||!validNumber(b.dy)||!validNumber(b.w)||!validNumber(b.h)||b.w<=0||b.h<=0)throw new Error('invalid grounded landmark footprint '+lm.id);
+        if(lm.offset!==undefined&&(!validNumber(lm.offset.dx)||!validNumber(lm.offset.dy)))throw new Error('invalid landmark offset '+lm.id);
       }
       for(const e of c.entrances||[]){
         if(!hasPlace(e.id,'dungeon')||!c.props[e.key]||!validNumber(e.scale)||e.scale<=0)throw new Error('invalid art entrance '+e.id);
@@ -154,9 +158,12 @@
     for(const s of c.landmarks||[]){
       const p=profile.landmarks.find(q=>q.id===s.id);if(!p)continue;
       if(s.blockers){
-        if(free(p.x,p.y,Math.max(...s.blockers.map(b=>Math.hypot(b.w/2,b.h/2))))){
-          world._addProp(s.key,p.x,p.y,s.scale,{rot:s.rot||0});
-          for(const b of s.blockers)world._addCollider({x:p.x+b.dx,y:p.y+b.dy,w:b.w,h:b.h,br:Math.hypot(b.w,b.h)/2});
+        // Offset shifts only the art prop and its relative blockers; the
+        // native landmark identity/discovery coordinates are untouched.
+        const ox=s.offset?.dx||0,oy=s.offset?.dy||0;
+        if(free(p.x+ox,p.y+oy,Math.max(...s.blockers.map(b=>Math.hypot(b.w/2,b.h/2))))){
+          world._addProp(s.key,p.x+ox,p.y+oy,s.scale,{rot:s.rot||0});
+          for(const b of s.blockers)world._addCollider({x:p.x+ox+b.dx,y:p.y+oy+b.dy,w:b.w,h:b.h,br:Math.hypot(b.w,b.h)/2});
         }
       }else place(s.key,p.x,p.y,s.scale,s.radius,s.rot||0);
       handledLandmarks.add(p.id);
