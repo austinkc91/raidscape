@@ -9,6 +9,8 @@
   const el = {};
   let callbacks = { goHome: null, deploy: null };
   let selectOpen = false;
+  // Ephemeral, Front-local Field Hunt Guide page — never saved, reset on open/close.
+  let fieldHuntPage = 0;
   let confirmCb = null;
   let confirmOpen = false;
   let atlasOpen=false, atlasController=null;
@@ -767,23 +769,36 @@
     return out;
   }
 
-  // Earned boss Field Notes: only bosses the player has actually killed
-  // (durable Save kill evidence → Alchemy.unlockStage === 2). Names only —
-  // no drop tables, weaknesses, dungeon names or other spoilers. Bounded to
-  // three. The farm guide below points every earned boss either at a real
-  // native source in the selected region (lair / dungeon / both) or at the
-  // first existing gate-legal region that actually hosts it — never an
-  // unearned target, never a false unlock and never an auto-deploy.
-  function fieldNotesHtml() {
-    if (!RS.Alchemy || !RS.ENEMY_TYPES) return '';
+  // All actually earned bosses in deterministic registry order (durable Save
+  // kill evidence → Alchemy.unlockStage === 2). No cap: the compact guide
+  // pages through them three per page.
+  function earnedFieldBossIds() {
     const ids = [];
+    if (!RS.Alchemy || !RS.ENEMY_TYPES) return ids;
     for (const id in RS.ENEMY_TYPES) {
       const def = RS.ENEMY_TYPES[id];
       if (!def || !def.boss) continue;
       if (RS.Alchemy.unlockStage(id) === 2) ids.push(id);
-      if (ids.length >= 3) break;
     }
-    if (!ids.length) return '';
+    return ids;
+  }
+
+  // Earned boss Field Notes: only bosses the player has actually killed
+  // (durable Save kill evidence → Alchemy.unlockStage === 2). Names only —
+  // no drop tables, weaknesses, dungeon names or other spoilers. Compact
+  // three-per-page paging in registry order. The farm guide below points every earned boss either at a real
+  // native source in the selected region (lair / dungeon / both) or at the
+  // first existing gate-legal region that actually hosts it — never an
+  // unearned target, never a false unlock and never an auto-deploy.
+  function fieldNotesHtml() {
+    const all = earnedFieldBossIds();
+    if (!all.length) return '';
+    const perPage = 3;
+    const pageCount = Math.ceil(all.length / perPage);
+    // Bounds recomputed from live earned evidence on every render.
+    if (fieldHuntPage > pageCount - 1) fieldHuntPage = pageCount - 1;
+    if (fieldHuntPage < 0) fieldHuntPage = 0;
+    const ids = all.slice(fieldHuntPage * perPage, fieldHuntPage * perPage + perPage);
     const region = RS.Regions && RS.Regions.get ? RS.Regions.get(state.regionId) : null;
     let h = '<section class="brief-field-notes" data-field-notes>' +
       '<div class="brief-field-notes-head">FIELD NOTES · BOSS TACTICS REVIEWED</div>';
@@ -811,7 +826,34 @@
     if (farm) {
       h += '<div class="brief-farm-head">FIELD HUNT GUIDE · EARNED TARGETS</div>' + farm;
     }
+    if (pageCount > 1) {
+      h += '<div class="brief-field-hunt-pages">';
+      if (fieldHuntPage > 0) {
+        h += '<button type="button" class="brief-field-hunt-page" data-field-hunt-page="prev">Previous</button>';
+      }
+      if (fieldHuntPage < pageCount - 1) {
+        h += '<button type="button" class="brief-field-hunt-page" data-field-hunt-page="next">Next</button>';
+      }
+      h += '</div>';
+    }
     return h + '</section>';
+  }
+
+  // Ephemeral Field Hunt Guide paging. Revalidates against live state: the
+  // select screen must still be open and the bounds recomputed from actual
+  // earned evidence, so stale markup or a closed/reset screen can never page.
+  // Read-only — no Save, contract, modifier or selection change, no deploy.
+  function fieldHuntPageGo(dir) {
+    if (!selectOpen) return;
+    const total = earnedFieldBossIds().length;
+    const pageCount = total ? Math.ceil(total / 3) : 0;
+    if (!pageCount) { fieldHuntPage = 0; return; }
+    if (fieldHuntPage > pageCount - 1) fieldHuntPage = pageCount - 1;
+    if (dir === 'next' && fieldHuntPage < pageCount - 1) fieldHuntPage++;
+    else if (dir === 'prev' && fieldHuntPage > 0) fieldHuntPage--;
+    else return;
+    if (RS.Audio) RS.Audio.click();
+    renderBrief();
   }
 
   // Revalidates everything against live state before opening the existing
@@ -1074,6 +1116,7 @@
 
   function open() {
     selectOpen = true;
+    fieldHuntPage = 0; // fresh session/page state — never inherits a stale page
     toggleAtlas(false);
     if (RS.Save) RS.Save.validateLoadout(true);
     // First open of the session: auto-selecting the daily contract may focus
@@ -1093,6 +1136,7 @@
 
   function close() {
     selectOpen = false;
+    fieldHuntPage = 0; // a closed guide must not keep or reuse a page selection
     toggleAtlas(false);
     // A lifecycle screen transition must not leave a deferred confirm callback
     // armed (stale New Game / reset confirmations could then fire on another
@@ -1240,6 +1284,12 @@
         if (btn) {
           e.preventDefault();
           expeditionFocus();
+          return;
+        }
+        const pageBtn = e.target.closest('[data-field-hunt-page]');
+        if (pageBtn) {
+          e.preventDefault();
+          fieldHuntPageGo(pageBtn.getAttribute('data-field-hunt-page'));
           return;
         }
         const farm = e.target.closest('[data-farm-boss][data-farm-region]');
