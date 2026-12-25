@@ -586,6 +586,8 @@
     const baseHit = RS.Enemy.prototype.hit;
     e.hit = function (dmg, ang, c, hitX, hitY) {
       if (!this.alive) return false;
+      // Provocation can switch a neutral channeler to fight or flee before damage lands.
+      const satchelChannel = liveSatchelChannel(this);
       this.provoked = true;
       // Native provocation instantly ends any earned wary truce (below logic untouched).
       if (this.stormTruceT > 0 || this.stormAidWatch) {
@@ -606,11 +608,6 @@
           say(this, pick(BARKS.hostile), '#ff8578');
         }
       }
-      // Loaded Rival: capture the live open-extraction channel identity
-      // BEFORE the native -1.4 progress knockback below, so the spill
-      // decision is bound to the channel the hit actually interrupted.
-      const satchelChannel = (this.aiState === 'extract' && this.extractProgress > 0 &&
-        this.targetExtract && this.targetExtract.open) ? this.targetExtract : null;
       // Cancel active looting/extraction if damaged
       if (this.aiState === 'extract') {
         this.extractProgress = Math.max(0, this.extractProgress - 1.4);
@@ -858,12 +855,25 @@
     return best;
   }
 
-  // Visible tactical cue condition: alive, unconsumed, eligible stack and
-  // actively channeling an open extraction right now.
+  function inRaiderExtractRange(r, zone) {
+    return Math.hypot(zone.x - r.x, zone.y - r.y) <= (zone.r || 95) * 0.7;
+  }
+
+  function currentOpenExtract(r, zone) {
+    return zone && zone === r.targetExtract && zone.open && state.raid &&
+      state.raid.state === 'active' && state.raid.zones && state.raid.zones.includes(zone);
+  }
+
+  // The cue and hit must agree even when progress lingers outside the portal.
+  function liveSatchelChannel(r) {
+    if (!r || !r.alive || r.removed || r.extracted || r._satchelSpilled ||
+        r.aiState !== 'extract' || !(r.extractProgress > 0 && r.extractProgress < r.extractDuration)) return null;
+    const zone = r.targetExtract;
+    return currentOpenExtract(r, zone) && inRaiderExtractRange(r, zone) ? zone : null;
+  }
+
   function satchelOpportunity(r) {
-    return !!(r && r.alive && !r.removed && !r._satchelSpilled &&
-      r.aiState === 'extract' && r.extractProgress > 0 &&
-      r.targetExtract && r.targetExtract.open && satchelCandidates(r));
+    return !!(liveSatchelChannel(r) && satchelCandidates(r));
   }
 
   // Deterministic bounded sampling near the rival: a legal, unsheltered,
@@ -899,16 +909,25 @@
     if (c !== state.combat || c.raid !== state.raid || c.player !== state.player) return false;
     if (c.world !== state.world || state.lootSys.world !== state.world) return false;
     if (state.raiders.indexOf(r) < 0) return false;
-    if (!zone || r.targetExtract !== zone || !zone.open) return false;
+    if (!currentOpenExtract(r, zone)) return false;
     const cand = satchelCandidates(r);
     if (!cand) return false;
     const pt = satchelDropPoint(r);
     if (!pt) return false;
     const ls = state.lootSys;
-    const con = ls._spawnDrop(pt.x, pt.y, [{ id: cand.id, count: cand.units }],
-      Math.min(4, r.gearTier || 2), r.raiderName + ' Spilled Satchel', true);
-    if (!con || !con.drop || ls.containers.indexOf(con) < 0 || !con.items ||
-        con.items.length !== 1 || con.items[0].id !== cand.id || con.items[0].count !== cand.units) {
+    // Like a player drop, _spawnDrop can append before a visual hook throws.
+    const before = ls.containers.length;
+    let con;
+    try {
+      con = ls._spawnDrop(pt.x, pt.y, [{ id: cand.id, count: cand.units }],
+        Math.min(4, r.gearTier || 2), r.raiderName + ' Spilled Satchel', true);
+    } catch (err) {
+      con = null;
+    }
+    if (!con || !con.drop || !con.playerDropped || ls.containers.length !== before + 1 ||
+        ls.containers[before] !== con || !con.items || con.items.length !== 1 ||
+        !con.items[0] || con.items[0].id !== cand.id || con.items[0].count !== cand.units) {
+      ls.containers.splice(before);
       return false;
     }
     // Parcel verified: move the exact units out of the live bag (never
@@ -1357,8 +1376,7 @@
         r.aiState = 'roam';
       } else {
         r.targetExtract = ez;
-        const d = Math.hypot(ez.x - r.x, ez.y - r.y);
-        if (d > (ez.r || 95) * 0.7) {
+        if (!inRaiderExtractRange(r, ez)) {
           r.steer(dt, c, ez.x, ez.y, moveSpeed * 1.05);
           r.applyTurn(dt);
           return;
