@@ -644,6 +644,111 @@
     return out;
   }
 
+  // Aurora Wilds — Northlight Spire three-arm roundabout. The three native
+  // Aurora roads (profile path indices 0, 5 and 7) all end on the solid
+  // Spire collider at (8230,15156), so walking a painted road ends in an
+  // invisible wall. For the exact active 48k Aurora profile only, after
+  // every native prop/resource/loot/scenery is settled and before shadow/
+  // minimap publication: clip the final 165u of the three live arm
+  // endpoints to exact joins on one deterministic radius-165 closed circle
+  // (24 evenly spaced angles plus the three join angles, sorted ascending)
+  // and append that single closed ring as one live road. The immutable
+  // profile roads, the Spire landmark/GLB/collider and every other live
+  // road stay untouched. Fail closed: malformed, foreign, legacy,
+  // missing-landmark or late-obstacle layouts keep the original 22 roads
+  // atomically with zero partial edits.
+  const NORTHLIGHT_ROUNDABOUT = {
+    x: 8230,
+    y: 15156,
+    colliderR: 60,
+    ringR: 165,
+    arms: [
+      { road: 0, anchor: [14844, 12910], atStart: true },
+      { road: 5, anchor: [10392, 16506], atStart: false },
+      { road: 7, anchor: [10554, 12284], atStart: true },
+    ],
+  };
+  function northlightPtEq(a, b) {
+    return !!a && !!b && a.length === 2 && b.length === 2 &&
+      Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+  }
+  function northlightSegmentClear(world, a, b, radius) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const steps = Math.ceil(len / 8);
+    for (let i = 0; i <= steps; i++) {
+      const t = steps ? i / steps : 0;
+      const x = a[0] + (b[0] - a[0]) * t;
+      const y = a[1] + (b[1] - a[1]) * t;
+      if (world.isBlocked(x, y, radius)) return false;
+    }
+    return true;
+  }
+  function applyNorthlightRoundabout(world) {
+    const spec = NORTHLIGHT_ROUNDABOUT;
+    const profile = world.continentProfile;
+    // Exact active 48k aurora profile only: fail closed on everything
+    // foreign, legacy or malformed.
+    if (!world.region || world.region.id !== 'aurora') return false;
+    if (!profile || !Array.isArray(profile.paths) || profile.paths.length !== 22) return false;
+    // The live Spire: one current aurora landmark at the exact site, the
+    // single r60 solid collider there, and a genuinely blocked body25 core.
+    const marks = (world.landmarks || []).filter(l => l && l.id === 'aurora-landmark');
+    if (marks.length !== 1 || marks[0].x !== spec.x || marks[0].y !== spec.y) return false;
+    const spires = (world.colliders || []).filter(c =>
+      c && c.x === spec.x && c.y === spec.y && c.r === spec.colliderR);
+    if (spires.length !== 1 || !world.isBlocked(spec.x, spec.y, 25)) return false;
+    // Exact three native arms converging on the Spire.
+    const C = [spec.x, spec.y];
+    for (const arm of spec.arms) {
+      const road = profile.paths[arm.road];
+      if (!Array.isArray(road) || road.length < 2) return false;
+      const end = arm.atStart ? road[0] : road[road.length - 1];
+      const anchor = arm.atStart ? road[1] : road[road.length - 2];
+      if (!northlightPtEq(end, C) || !northlightPtEq(anchor, arm.anchor)) return false;
+    }
+    // Deterministic closed ring: 24 evenly spaced angles plus the exact
+    // three join angles (atan2, wrapped), sorted ascending, radius 165.
+    const TAU = Math.PI * 2;
+    const joinAngles = spec.arms.map(arm =>
+      (Math.atan2(arm.anchor[1] - spec.y, arm.anchor[0] - spec.x) + TAU) % TAU);
+    const angles = Array.from({ length: 24 }, (_, i) => i * TAU / 24)
+      .concat(joinAngles).sort((a, b) => a - b);
+    const ring = angles.map(a =>
+      [spec.x + Math.cos(a) * spec.ringR, spec.y + Math.sin(a) * spec.ringR]);
+    const ringClosed = ring.concat([ring[0]]);
+    const joins = joinAngles.map(a =>
+      [spec.x + Math.cos(a) * spec.ringR, spec.y + Math.sin(a) * spec.ringR]);
+    // Native body75 segment clearance on the real ring and the near radial
+    // arms (join -> the point 500u out from the Spire toward the anchor,
+    // which lies on the straight first/last arm segment). Any late obstacle
+    // refuses the whole feature atomically; the original 22 roads stay
+    // byte-identical.
+    for (let i = 1; i < ringClosed.length; i++) {
+      if (!northlightSegmentClear(world, ringClosed[i - 1], ringClosed[i], 75)) return false;
+    }
+    for (let i = 0; i < spec.arms.length; i++) {
+      const arm = spec.arms[i];
+      const dx = arm.anchor[0] - spec.x;
+      const dy = arm.anchor[1] - spec.y;
+      const len = Math.hypot(dx, dy);
+      const near = [spec.x + dx * (500 / len), spec.y + dy * (500 / len)];
+      if (!northlightSegmentClear(world, joins[i], near, 75)) return false;
+    }
+    // Clip only the final 165u endpoints to the exact joins, retain every
+    // other live road vertex and append the one closed ring. The live and
+    // immutable profile arrays are never mutated in place.
+    const next = world.paths.slice();
+    const clip = (road, join, atStart) => atStart
+      ? [join].concat(road.slice(1))
+      : road.slice(0, -1).concat([join]);
+    for (let i = 0; i < spec.arms.length; i++) {
+      next[spec.arms[i].road] = clip(profile.paths[spec.arms[i].road], joins[i], spec.arms[i].atStart);
+    }
+    next.push(ringClosed);
+    world.paths = next;
+    return true;
+  }
+
   function pickWeightedKind(rng, kinds) {
     if (!kinds || !kinds.length) return { key: 'props/tree-pine', r: 12, w: 1 };
     let total = 0;
@@ -894,6 +999,9 @@
         this.transitRoutes = (this.transitRoutes || []).concat([transit.record]);
       }
     }
+    // Aurora Northlight Spire roundabout: validated, atomic and after every
+    // native dressing/settling, before shadow/minimap publication.
+    applyNorthlightRoundabout(this);
     this._ensureSpawnWalkable();
     this._buildShadowIndex();
     this._buildMinimap();
