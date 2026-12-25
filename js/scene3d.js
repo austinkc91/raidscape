@@ -2326,7 +2326,7 @@
   // No changes to world height/collision, POI positions, or weather state.
   const CONTINENT_SURFACES = {
     verdant:[TILE.moss,TILE.dirt,'#31563d','#75814c','#a69b72',0x8aa88b,.85],
-    storm:[TILE.stone,TILE.sand,'#596e70','#929780','#b4a181',0x90a9bc,.92],
+    storm:[TILE.mud,TILE.moss,'#5a584e','#6e7a50','#b4a181',0x90a9bc,.92],
     frost:[TILE.plaster,TILE.dirt,'#dcebf1','#a5becd','#9cb1bf',0xb7d6e9,1.04],
     aurora:[TILE.slate,TILE.plaster,'#506575','#9ab5c2','#9fb0b9',0x83b8ce,.91],
     star:[TILE.slate,TILE.stone,'#3f4056','#777b94','#8f879e',0x8582ab,.86],
@@ -2383,7 +2383,18 @@
       _tn.r=((a[0]*(1-patch)+b[0]*patch)*(1-road)+c[0]*road)*v;
       _tn.g=((a[1]*(1-patch)+b[1]*patch)*(1-road)+c[1]*road)*v;
       _tn.b=((a[2]*(1-patch)+b[2]*patch)*(1-road)+c[2]*road)*v;
-      _tn.tile=style[0];_tn.tile2=road>.22?trail[1]:style[1];
+      _tn.tile=style[0];
+      if(world.continentProfile.id==='storm'){
+        // Keep a common mud base. Fade each patch through mud and leave
+        // paving to the stone ribbon, which also blends out to mud.
+        const coast=noise(x,y,1100,91);
+        const strength=coast<.35 ? (.35-coast)/.21 :
+          coast>.65 ? (coast-.65)/.21 : 1-Math.abs(coast-.5)/.15;
+        _tn.tile2=coast<.35 ? TILE.dirt : coast>.65 ? TILE.sand : style[1];
+        _tn.altW=.78*smoothstep(clamp(strength,0,1))*(1-road);
+        return _tn;
+      }
+      _tn.tile2=road>.22?trail[1]:style[1];
       _tn.altW=road>.22?Math.max(.4,road):patch*.75;
       return _tn;
     }
@@ -2622,6 +2633,26 @@
         altWGrid[ni] = tn.altW;
         altTileGrid[ni] = tn.tile2;
         domTileGrid[ni] = tn.tile;
+      }
+    }
+    if (world.continentProfile?.id === 'storm') {
+      // Resolve competing overlays once per shared node. On steep noise
+      // gradients an edge can straddle two patches even with the fades above.
+      // Check each mesh edge once, including the diagonal, so each triangle
+      // has at most one overlay and never drops a corner in emitCellTri.
+      const keepStronger = (i, j) => {
+        if (altTileGrid[i] !== altTileGrid[j])
+          altWGrid[altWGrid[i] < altWGrid[j] ? i : j] = 0;
+      };
+      for (let i = 0; i < nodeCount; i++) {
+        // Match the emitter's minimum contribution even for a lone corner.
+        if (altWGrid[i] < 0.10) altWGrid[i] = 0;
+        const right = i % stride !== cols;
+        if (right) keepStronger(i, i + 1);
+        if (i + stride < nodeCount) {
+          keepStronger(i, i + stride);
+          if (right) keepStronger(i + 1, i + stride);
+        }
       }
     }
     scene3d._hgrid = hgrid;
