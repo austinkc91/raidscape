@@ -1038,6 +1038,72 @@
     return { placeId: place ? place.id : null, risk: risk, safe: safe };
   }
 
+  // P175 — Siren's Road conditional coastal curse fork. When the *existing*
+  // native world-life scheduler has already drawn the ordinary spreading
+  // curse (same single findOpenSpot draw, no extra RNG), and the real living
+  // player is within 450u of the real resolved Storm Siren's Road fork
+  // junction in an active outdoor Storm world, deterministically relocate
+  // this very event onto a real existing exposed route vertex. Every
+  // condition is checked fail-closed: missing/malformed route geometry, a
+  // wrong context, an absent player or any disqualified candidate keeps the
+  // exact original ordinary event/draw/warning untouched. Never relocates an
+  // already-running curse and never spawns anything new.
+  function stormCoastalForkSpot(world, player) {
+    if (!world || world.isDungeon || !world.region || world.region.id !== 'storm') return null;
+    if (!player || typeof player.x !== 'number' || typeof player.y !== 'number') return null;
+    if (typeof player.hp === 'number' && player.hp <= 0) return null;
+    const R = typeof RS !== 'undefined' ? RS : null;
+    if (!R || !R.ContinentRuntime || typeof R.ContinentRuntime.localDistanceToPath !== 'function' ||
+        !R.DangerZones || typeof R.DangerZones.resolve !== 'function') return null;
+    const routes = Array.isArray(world.transitRoutes) ? world.transitRoutes : [];
+    const fork = routes.find(function (r) { return r && r.id === 'storm-siren-salt-lantern-fork'; });
+    if (!fork || !Array.isArray(fork.junction) || fork.junction.length < 2) return null;
+    const jx = fork.junction[0], jy = fork.junction[1];
+    if (!isFinite(jx) || !isFinite(jy)) return null;
+    if (Math.hypot(player.x - jx, player.y - jy) > 450) return null;
+    const exposed = fork.exposed && Array.isArray(fork.exposed.points) ? fork.exposed.points : null;
+    const sheltered = fork.sheltered && Array.isArray(fork.sheltered.points) ? fork.sheltered.points : null;
+    if (!exposed || exposed.length < 2 || !sheltered || sheltered.length < 2) return null;
+    // Re-check the authoritative resolved fork membership: both legs must
+    // really start at the junction, and the exposed leg must really be
+    // mounted in the live world's path network.
+    const e0 = exposed[0], s0 = sheltered[0];
+    if (!Array.isArray(e0) || !Array.isArray(s0) || e0.length < 2 || s0.length < 2) return null;
+    if (e0[0] !== jx || e0[1] !== jy || s0[0] !== jx || s0[1] !== jy) return null;
+    const paths = Array.isArray(world.paths) ? world.paths : [];
+    const mounted = paths.some(function (p) {
+      return Array.isArray(p) && p.length === exposed.length &&
+        exposed.every(function (q, i) { return Array.isArray(p[i]) && p[i][0] === q[0] && p[i][1] === q[1]; });
+    });
+    if (!mounted) return null;
+    const zones = Array.isArray(world.zones) ? world.zones : [];
+    const portals = Array.isArray(world.containers) ? world.containers.filter(function (c) { return c && c.portal; }) : [];
+    let best = null, bestDelta = Infinity;
+    for (let i = 0; i < exposed.length; i++) {
+      const q = exposed[i];
+      if (!Array.isArray(q) || q.length < 2 || !isFinite(q[0]) || !isFinite(q[1])) continue;
+      const d = Math.hypot(q[0] - player.x, q[1] - player.y);
+      if (d < 1500 || d > 3400) continue;
+      if (R.ContinentRuntime.localDistanceToPath([sheltered], q[0], q[1]) < 1150) continue;
+      if (typeof world.isBlocked === 'function' && world.isBlocked(q[0], q[1], 44)) continue;
+      if (typeof world.campfireAt === 'function' && world.campfireAt(q[0], q[1], 160)) continue;
+      const tier = R.DangerZones.resolve(q[0], q[1], world.dangerZones);
+      if (!tier || tier.name !== 'mid') continue;
+      let ok = true;
+      for (const z of zones) {
+        if (Math.hypot(q[0] - z.x, q[1] - z.y) <= z.radius + 1060) { ok = false; break; }
+      }
+      if (ok) for (const c of portals) {
+        if (Math.hypot(q[0] - c.x, q[1] - c.y) <= 1060) { ok = false; break; }
+      }
+      if (!ok) continue;
+      if (world.spawn && Math.hypot(q[0] - world.spawn.x, q[1] - world.spawn.y) <= 1100) continue;
+      const delta = Math.abs(d - 2200);
+      if (delta < bestDelta) { bestDelta = delta; best = q; }
+    }
+    return best;
+  }
+
   function triggerWorldEvent() {
     if (!state.world || state.world.isDungeon || !state.player) return;
     const types = ['meteor', 'world_boss', 'cursed_zone'].filter(function (t) { return t !== state.lastEventType; });
@@ -1276,11 +1342,27 @@
         state.activeEvent.route = route;
       }
     }
+    // P175: Siren's Road conditional coastal curse fork. Same already-drawn
+    // ordinary curse and same single findOpenSpot draw above — only the
+    // deterministic exposed-vertex relocation applies, fail-closed. The event
+    // keeps its native type, radius/maxRadius, duration, damage process,
+    // expiry, loot logic and object lifecycle; the map ring, full label and
+    // 3D marker all render from these runtime coordinates and vanish on
+    // expiry like every native event.
+    const forkSpot = stormCoastalForkSpot(state.world, state.player);
+    if (forkSpot) {
+      state.activeEvent.x = forkSpot[0];
+      state.activeEvent.y = forkSpot[1];
+      state.activeEvent.variant = 'storm_coastal_fork';
+      state.activeEvent.title = 'Siren’s Road Curse';
+    }
     curseWorlds.set(state.activeEvent, state.world);
     if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
     showBanner('CURSED MIASMA SPREADING!', state.activeEvent.variant === 'rainveil'
       ? 'Rainveil window: the miasma core pays its usual tribute — or read the map: the marked safe point lies outside the curse, though an off-road approach may be needed!'
-      : 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
+      : state.activeEvent.variant === 'storm_coastal_fork'
+        ? 'The coastal shortcut is cursed — the longer inland road avoids this curse!'
+        : 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
   }
 
   // ------------------------------------------------------- lifecycle
