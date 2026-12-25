@@ -144,6 +144,9 @@
     curseTick: 0,
     inCursedZone: false,
 
+    // Stormfang Sea Squall: 'exposed' | 'windbreak' | null, recomputed each frame
+    coastalExposure: null,
+
     // Cached environment struct (reused each frame)
     env: {
       skyHex: 0x8ad2f7,
@@ -160,6 +163,7 @@
       duskGlow: 0,
       phase: 'day',
       weather: 'clear',
+      coastalExposure: null,
       clockText: '08:10',
       lightBoost: 1,
     },
@@ -492,7 +496,9 @@
     const timeEl = badge.querySelector('.hwb-time');
     const wxEl = badge.querySelector('.hwb-wx');
     if (timeEl) timeEl.textContent = icon + ' ' + env.clockText + ' · ' + phaseLabel;
-    if (wxEl) wxEl.textContent = wm.icon + ' ' + wm.label + (state.inCursedZone ? ' · CURSED' : '');
+    const squallLabel = state.coastalExposure === 'windbreak' ? 'Sea Squall · Windbreak'
+      : (state.coastalExposure === 'exposed' ? 'Sea Squall · Exposed' : null);
+    if (wxEl) wxEl.textContent = wm.icon + ' ' + (squallLabel || wm.label) + (state.inCursedZone ? ' · CURSED' : '');
     badge.classList.toggle('is-night', state.phase === 'night');
     badge.classList.toggle('is-cursed', state.inCursedZone);
   }
@@ -1391,6 +1397,41 @@
     state.nextEventAt = state.elapsed + 135;
   }
 
+  // ------------------------------------------------------- Stormfang Sea Squall
+  // The native Storm coast inherits the raw shore sandstorm slot untouched;
+  // on top of it the live sea squall reads as wind-driven blue rain. The
+  // windbreak is genuine geometry, never a town-name label: both eastward
+  // upwind body rays (Siren's Teeth, headlands) must hit solid occlusion with
+  // breakables skipped, endpoints bounded inside the world.
+  const SQUALL_SIGHT_MUL = 0.72;
+  const SQUALL_FOG_EXPOSED = 0.72;   // ~2052: clearer than old dust 1767, still squall
+  const SQUALL_FOG_WINDBREAK = 0.86; // lee side opens up, still short of clear 2850
+
+  function seaSquallActive() {
+    const w = state.world;
+    if (!state.active || !w || w.isDungeon) return false;
+    if (!w.region || w.region.id !== 'storm') return false;
+    if (state.weather !== 'sandstorm') return false;
+    const p = state.player;
+    return !!(p && p.alive !== false);
+  }
+
+  function seaSquallWindbreak() {
+    const w = state.world, p = state.player;
+    if (!w || !p || typeof w.segBlocked !== 'function') return false;
+    const x2 = Math.min(p.x + 180, w.w - 1);
+    const yA = U.clamp(p.y - 25, 1, w.h - 1);
+    const yB = U.clamp(p.y + 25, 1, w.h - 1);
+    return w.segBlocked(p.x, yA, x2, yA, true) && w.segBlocked(p.x, yB, x2, yB, true);
+  }
+
+  // One bounded spatial ray pair per native frame/context; no RNG, no scans.
+  function computeCoastalExposure() {
+    if (!seaSquallActive()) { state.coastalExposure = null; return null; }
+    state.coastalExposure = seaSquallWindbreak() ? 'windbreak' : 'exposed';
+    return state.coastalExposure;
+  }
+
   // ------------------------------------------------------- environment math
   function computeEnvironment() {
     const t = state.dayTime; // 0=midnight, 0.25=dawn, 0.5=noon, 0.75=dusk
@@ -1424,7 +1465,12 @@
     const wm = WEATHER_META[state.weather] || WEATHER_META.clear;
     const pm = WEATHER_META[state.prevWeather] || wm;
     const wb = U.clamp(state.weatherBlend, 0, 1);
-    const fogMul = U.lerp(pm.fogMul, wm.fogMul, wb);
+    let fogMul = U.lerp(pm.fogMul, wm.fogMul, wb);
+    const squall = computeCoastalExposure();
+    if (squall) {
+      const squallFog = squall === 'windbreak' ? SQUALL_FOG_WINDBREAK : SQUALL_FOG_EXPOSED;
+      fogMul = U.lerp(fogMul, squallFog, wb);
+    }
     const nightFogMul = U.lerp(1.0, 0.72, night);
     const totalFogMul = U.clamp(fogMul * nightFogMul, 0.44, 1.0);
     const effTintA = U.lerp(pm.tintA || 0, wm.tintA || 0, wb);
@@ -1463,6 +1509,7 @@
     env.duskGlow = duskGlow;
     env.phase = state.phase;
     env.weather = state.weather;
+    env.coastalExposure = state.coastalExposure;
     env.clockText = clockText;
     env.lightBoost = 1 + night * 0.65 + duskGlow * 0.25;
     return env;
@@ -1528,6 +1575,13 @@
         state.weatherBlend = 0;
       }
     }
+
+    // Sea squall exposure tracks the live weather slot every frame: a return
+    // from a dungeon or another region re-enters the same raw slot, and the
+    // very first frame must already reflect it instead of leaking stale cover.
+    const squallPrev = state.coastalExposure;
+    computeCoastalExposure();
+    if (squallPrev !== state.coastalExposure) computeEnvironment();
 
     // 3. Banner timer
     if (state.banner && RS.UI && RS.UI.isExtractChanneling && RS.UI.isExtractChanneling()) {
@@ -1931,7 +1985,10 @@
   function getEnemySightMul() {
     const wm = WEATHER_META[state.weather] || WEATHER_META.clear;
     const nightBoost = 1 + state.nightFactor * 0.10;
-    return U.clamp(wm.sightMul * nightBoost, 0.72, 1.15);
+    // Sea squall dims enemy sight identically exposed and behind the windbreak:
+    // cover buys visibility, never a damage shield or a protected zone.
+    const baseSight = seaSquallActive() ? SQUALL_SIGHT_MUL : wm.sightMul;
+    return U.clamp(baseSight * nightBoost, 0.72, 1.15);
   }
 
   function getLootBonus(enemy) {
@@ -1996,6 +2053,29 @@
     if (count <= 0) return;
 
     ctx.save();
+    if (state.coastalExposure) {
+      // Sea squall: wind-driven blue rain slanting east→west with a steep
+      // fall. The windbreak genuinely thins the squall behind solid cover.
+      const squallCount = Math.round((wm.density + 10) * state.weatherBlend *
+        (state.coastalExposure === 'windbreak' ? 0.45 : 1));
+      if (squallCount > 0) {
+        ctx.strokeStyle = 'rgba(150, 200, 255, 0.40)';
+        ctx.lineWidth = 1.3;
+        const spdY = 1.3, spdX = -0.35;
+        ctx.beginPath();
+        for (let i = 0; i < squallCount; i++) {
+          const p = state.wParts[i];
+          const px = ((p.x + time * spdX * p.s) % 1 + 1) % 1 * W;
+          const py = ((p.y + time * spdY * p.s) % 1 + 1) % 1 * H;
+          const len = 20 * p.s;
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + spdX * len * 0.4, py + len);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     if (w === 'rain' || w === 'storm') {
       ctx.strokeStyle = w === 'storm' ? 'rgba(185, 215, 255, 0.42)' : 'rgba(175, 210, 255, 0.30)';
       ctx.lineWidth = w === 'storm' ? 1.4 : 1.1;
