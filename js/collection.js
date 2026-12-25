@@ -1059,12 +1059,29 @@
       regionId: 'storm',
       tier: 'medium',
       label: 'Stormfang',
+      roadLabel: 'Storm',
+      deployLabel: 'Deploy to Stormfang Coast',
       steps: [
         // Bands mirror the authored-road feasibility proof: 140–620u for the
         // headland; the Salt Lantern dig stays ≥310u so it never lands in the
         // coastal channel (the live contract's floor is 290u).
         { id: 'stormfang_siren_teeth', placeId: 'storm-landmark', minDist: 140, maxDist: 620 },
         { id: 'stormfang_salt_lantern', placeId: 'storm-extract', minDist: 310, maxDist: 620 },
+      ],
+    },
+    // 36fun: the optional Tidemarch Isles trail — same two-native-landmark
+    // shape, same live road resolution and save transaction. Both digs keep
+    // the honest 140–620u band around the registry anchors; the pier is a
+    // real road-side extract, not a channel hazard, so no extra floor.
+    tide: {
+      regionId: 'tide',
+      tier: 'medium',
+      label: 'Tidemarch',
+      roadLabel: 'Tide',
+      deployLabel: 'Deploy to Tidemarch Isles',
+      steps: [
+        { id: 'tidemarch_smugglers_lantern', placeId: 'tide-landmark', minDist: 140, maxDist: 620 },
+        { id: 'tidemarch_wreckwatch_pier', placeId: 'tide-extract', minDist: 140, maxDist: 620 },
       ],
     },
   };
@@ -1647,7 +1664,7 @@
       step: {
         id: st.id, placeId: st.placeId, x: pt ? pt.x : NaN, y: pt ? pt.y : NaN,
         name: place.name,
-        riddle: 'Follow the old Storm road to ' + place.name + ' and dig where it stands open.'
+        riddle: 'Follow the old ' + def.roadLabel + ' road to ' + place.name + ' and dig where it stands open.'
       }
     };
   }
@@ -2696,7 +2713,8 @@
           '<div class="cab-head"><strong>ACTIVE ' + meta.name.toUpperCase() + ' CLUE</strong><span>Step ' + ((act.step || 0) + 1) + ' of ' + act.steps.length + ' · ' + st.name + '</span></div>' +
           '<div class="cab-riddle">"' + st.riddle + '"</div>' +
           '<div class="cab-foot">' +
-            (act.trailKind === 'ordinary-regional' && act.regionId === 'storm' ? 'Deploy to Stormfang Coast' : 'Deploy into a raid') +
+            (act.trailKind === 'ordinary-regional' && optionalRegionalTrail(act.regionId) && optionalRegionalTrail(act.regionId).deployLabel
+              ? optionalRegionalTrail(act.regionId).deployLabel : 'Deploy into a raid') +
             ' and follow the golden X on your minimap, then press DIG (G).</div>' +
         '</div>';
       }
@@ -2710,6 +2728,7 @@
         regionalTrailActive = !!(guardTrail && typeof guardTrail.regionId === 'string');
       }
       const stormReachable = regionalTrailReachable('storm');
+      const tideReachable = regionalTrailReachable('tide');
       const tiers = ['easy', 'medium', 'hard', 'elite'];
       let scrollBtns = '', casketBtns = '';
       for (let i = 0; i < tiers.length; i++) {
@@ -2727,7 +2746,12 @@
               (sc > 0 && !regionalTrailActive && stormReachable ? '' : ' disabled') +
               (!stormReachable ? ' title="Unlock Stormfang Coast first"' :
                 regionalTrailActive ? ' title="Finish the regional trail first"' : '') +
-              '>STORMFANG TRAIL (' + sc + ')' + (stormReachable ? '' : ' · LOCKED') + '</button>' : '') +
+              '>STORMFANG TRAIL (' + sc + ')' + (stormReachable ? '' : ' · LOCKED') + '</button>' +
+              '<button type="button" class="mini-btn" data-clue-start="medium" data-clue-region="tide"' +
+              (sc > 0 && !regionalTrailActive && tideReachable ? '' : ' disabled') +
+              (!tideReachable ? ' title="Unlock Tidemarch Isles first"' :
+                regionalTrailActive ? ' title="Finish the regional trail first"' : '') +
+              '>TIDEMARCH TRAIL (' + sc + ')' + (tideReachable ? '' : ' · LOCKED') + '</button>' : '') +
             '<button type="button" class="mini-btn clue-open-btn" data-casket-open="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>OPEN CASKET (' + cc + ')</button>' +
             '<button type="button" class="mini-btn clue-attune-btn" data-casket-attune="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>ATTUNE: SUPPLIES (' + cc + ')</button>' +
           '</div>' +
