@@ -1431,6 +1431,17 @@
     }
     RS.Save.recordRaid(outcome, stats, summary);
 
+    // 31campaign-atomic — the earned campaign checkpoint and its exact
+    // one-time native reward participate in this SAME outer atomic
+    // settlement: staged as deferred profile writes inside the open
+    // transaction, so they become durable with — or fail with — the single
+    // commit below. Nothing campaign-side is finalized, cued or debriefed
+    // until the outer commit actually lands.
+    let campaignResult = null;
+    if (txSettlement && outcome === 'extracted' && RS.ContinentCampaigns) {
+      campaignResult = RS.ContinentCampaigns.finish(raid, outcome, { join: true });
+    }
+
     // ── the atomic gate ── one durable write for the whole settlement. A
     // refusal aborts back to the pre-settle snapshot: nothing is published,
     // no result screen, no success feedback, no throw. The raid reservation,
@@ -1438,8 +1449,14 @@
     // retry after storage recovery settles exactly once.
     let settled = true;
     if (txSettlement) {
-      settled = RS.Save.txCommit() === true;
-      if (!settled) RS.Save.txAbort();
+      if (campaignResult && campaignResult.ok === false) {
+        // A staged campaign failure fails the whole settlement closed.
+        RS.Save.txAbort();
+        settled = false;
+      } else {
+        settled = RS.Save.txCommit() === true;
+        if (!settled) RS.Save.txAbort();
+      }
     }
     if (txSettlement && !settled) {
       if (raid) {
@@ -1462,8 +1479,15 @@
       RS.Skills.endSession();
       RS.Skills.setRaidXpMul(1);
     }
-    const campaignResult=RS.ContinentCampaigns?.finish(raid,outcome);
-    if(campaignResult){summary.continentCampaign=campaignResult;
+    // The campaign result is published only after the real durable commit;
+    // a legacy settlement without an open transaction keeps the standalone
+    // finish behavior unchanged.
+    if (!campaignResult && outcome === 'extracted' && !txSettlement && RS.ContinentCampaigns) {
+      campaignResult = RS.ContinentCampaigns.finish(raid, outcome);
+    }
+    if (campaignResult) {
+      if (RS.ContinentCampaigns.finalize) RS.ContinentCampaigns.finalize(raid);
+      summary.continentCampaign = campaignResult;
       if(campaignResult.ok&&campaignResult.done)summary.bonusLines.push({label:campaignResult.name,value:'Complete · '+campaignResult.reward.count+'× '+RS.ITEMS[campaignResult.reward.id].name,tone:'accent'});
     }
     // 32story — honest debrief: only positive durable story-step deltas
