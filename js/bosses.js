@@ -119,7 +119,10 @@
         // keeps the warning above the 1.6s fairness floor even under the
         // enrage 0.82x windup multiplier (1.9 * 0.82 = 1.558 -> 1.7 floor);
         // the ring only harms the inner/outer band, never the eye.
-        { kind: 'donut', minPhase: 2, name: 'STORM EYE — SEEK THE EYE', windup: 1.9, minWindup: 1.7, innerR: 120, outerR: 310, safeInner: true, dmg: 30, color: '#59c9ff', cd: 8.0 },
+        // drift: the Stormwing flagship — at cast time the eye drifts to a
+        // deterministic terrain-legal endpoint 150-170px sideways (see
+        // findStormEyeDrift); no legal path keeps the anchored ring.
+        { kind: 'donut', minPhase: 2, name: 'STORM EYE — SEEK THE EYE', windup: 1.9, minWindup: 1.7, innerR: 120, outerR: 310, safeInner: true, dmg: 30, color: '#59c9ff', cd: 8.0, drift: true },
       ],
     },
     // Coral Leviathan — owner-approved unique signature for the Tidemarch
@@ -884,6 +887,48 @@
     return null;
   }
 
+  // Stormwing signature (Stormfang Coast 'storm-boss' lair only): the STORM
+  // EYE donut does not stay anchored under the caster. At cast time a
+  // deterministic sideways endpoint 150-170px perpendicular to the cast
+  // heading is sampled against the actual lair: the endpoint must clear
+  // solid geometry and every campfire exclusion at the player's real radius,
+  // and BOTH the swept ring path (cast center -> eye) and the reach path
+  // (cast-time player -> eye) must be continuously walkable. First legal
+  // candidate wins, so identical cast state always yields the identical eye
+  // — readable warning, skill-based reward, no luck. Returns null when
+  // nothing is legal: the caller then keeps the classic anchored ring and no
+  // mastery is ever possible for that cast.
+  function findStormEyeDrift(boss, p, world, ang) {
+    if (!world || !world.isBlocked || !world.campfireAt) return null;
+    const pr = (p && p.r) || 14;
+    const legal = function (x, y) {
+      return !world.isBlocked(x, y, pr) && !world.campfireAt(x, y, pr);
+    };
+    // Continuous <=8px sampling, matching the fairness audit resolution.
+    const clear = function (ax, ay, bx, by) {
+      const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8);
+      for (let i = 0; i <= n; i++) {
+        const t = n > 0 ? i / n : 0;
+        if (!legal(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+      }
+      return true;
+    };
+    // Deterministic sweep: both perpendicular sides, nearest-first distance.
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? Math.PI / 2 : -Math.PI / 2;
+      for (let d = 150; d <= 170; d += 5) {
+        const a = ang + side;
+        const ex = boss.x + Math.cos(a) * d;
+        const ey = boss.y + Math.sin(a) * d;
+        if (!legal(ex, ey)) continue;
+        if (!clear(boss.x, boss.y, ex, ey)) continue;
+        if (!clear(p.x, p.y, ex, ey)) continue;
+        return { sx: boss.x, sy: boss.y, ex: ex, ey: ey };
+      }
+    }
+    return null;
+  }
+
   function triggerPattern(e, pat, ctx) {
     const p = ctx.player;
     const world = ctx.world;
@@ -913,11 +958,29 @@
         t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
       });
     } else if (pat.kind === 'donut') {
+      const innerR = pat.innerR || 115, outerR = pat.outerR || 310;
+      // Stormwing signature: sample the drifting-eye endpoint at cast time
+      // from real lair terrain (deterministic, never re-aimed afterwards).
+      // castInBand records whether the cast-time player stood in the initial
+      // hazardous band — the only origin that can ever earn STORM EYE
+      // MASTERY by physically reaching the moved calm eye.
+      let drift = null, castInBand = false;
+      if (pat.drift) {
+        drift = findStormEyeDrift(e, p, world, ang);
+        if (drift) {
+          const d0 = Math.hypot(p.x - e.x, p.y - e.y);
+          castInBand = d0 >= innerR && d0 <= outerR + 12;
+          if (RS.UI && RS.UI.showHint) {
+            RS.UI.showHint('FOLLOW THE EYE — the storm eye is drifting! Reach its calm center before it lands.', dur);
+          }
+        }
+      }
       state.telegraphs.push({
         kind: 'donut', owner: e, x: e.x, y: e.y,
-        innerR: pat.innerR || 115, outerR: pat.outerR || 310,
+        innerR: innerR, outerR: outerR,
         safeInner: pat.safeInner !== false,
         t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
+        drift: drift, castInBand: castInBand,
       });
       if (pat.safeInner === false && RS.UI && RS.UI.showHint) {
         // Patterns may author a thematic hint; the default retains the exact
@@ -1069,6 +1132,30 @@
       } else if (tg.safeInner && d < tg.innerR) {
         if (RS.Render) RS.Render.spawnFloat('SAFE!', p.x, p.y - 42, '#6dffb3', 13);
       }
+      // STORM EYE MASTERY (Stormwing signature): the drifting eye only pays
+      // out when the SAME live cast-time player who actually stood in the
+      // initial hazardous band physically reaches the moved calm eye at real
+      // resolution. Retreat beyond the footprint, band/shield/i-frame
+      // survival, an already-safe start, a dead or foreign owner/world, and
+      // the anchored fallback never award. One bounded +2s on the boss's
+      // EXISTING next-special cooldown and one cue — resolve runs once per
+      // telegraph (then splices), so no HP/enrage/loot/XP side effects.
+      const dr = tg.drift;
+      if (dr && tg.castInBand && !dr.awarded) {
+        const owner = tg.owner;
+        const world = ctx.world;
+        const dEye = Math.hypot(p.x - tg.x, p.y - tg.y);
+        if (owner && owner.alive && !owner.removed && combat && combat.enemies.includes(owner) &&
+            world && world === ctx.world && world === combat.world &&
+            dEye < tg.innerR &&
+            !(p.buff && p.buff.kind === 'shield' && p.buff.shield > 0) &&
+            !(p.invuln > 0) &&
+            !(world.campfireAt && world.campfireAt(p.x, p.y))) {
+          dr.awarded = true;
+          owner._mechCd = (owner._mechCd || 0) + 2;
+          if (RS.UI && RS.UI.showHint) RS.UI.showHint('STORM EYE MASTERY — 2s recovery', 3.0);
+        }
+      }
     } else if (tg.kind === 'cone') {
       if (RS.Render) {
         const mx = tg.x + Math.cos(tg.angle) * (tg.range * 0.55);
@@ -1185,10 +1272,21 @@
         state.telegraphs.splice(i, 1);
         continue;
       }
-      // Keep donut/cone/line/cataclysm anchored to moving boss during first half
+      // Keep donut/cataclysm anchored to a moving boss during the warning —
+      // EXCEPT the drifting Storm Eye, whose endpoint was locked at cast time
+      // from real lair terrain. It eases out sideways and settles by 75% of
+      // the warning; it never re-aims when the boss moves afterwards, and the
+      // renderer/damage read this same moving center.
       if (tg.owner && (tg.kind === 'donut' || tg.kind === 'cataclysm')) {
-        tg.x = tg.owner.x;
-        tg.y = tg.owner.y;
+        if (tg.drift) {
+          const f = Math.min(1, tg.t / (tg.dur * 0.75));
+          const ease = f * (2 - f);
+          tg.x = tg.drift.sx + (tg.drift.ex - tg.drift.sx) * ease;
+          tg.y = tg.drift.sy + (tg.drift.ey - tg.drift.sy) * ease;
+        } else {
+          tg.x = tg.owner.x;
+          tg.y = tg.owner.y;
+        }
       }
       tg.t += dt;
       if (tg.t >= tg.dur) {
