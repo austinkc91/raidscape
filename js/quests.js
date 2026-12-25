@@ -1648,7 +1648,7 @@
   }
 
   function onSlayerEnemyDeath(enemy) {
-    if (!isSlayerTarget(enemy)) return;
+    if (!isSlayerTarget(enemy) || !txSlotFree()) return;
     const sl = slayerState();
     const t = sl.task;
     if (!t || t.progress >= t.goal) return;
@@ -1662,29 +1662,21 @@
     // and diary perk itself, caps at level 99 and stores 0.1 granularity;
     // its own level-up save auto-defers while the tx is open, so even a
     // level-up or cap-straddling completion is exactly ONE storage write.
-    // On quota refusal, throw, or a no-op/short delegated XP credit, txAbort
+    // On quota refusal, throw, or an incorrect delegated XP credit, txAbort
     // restores the exact pre-kill profile — progress, XP, deferred session
     // credit and feedback — so the next genuine kill re-earns the credit
     // exactly once (no phantom session, no partial state, no re-minting).
     RS.Save.txBegin();
     try {
       t.progress = Math.min(t.goal, t.progress + 1);
-      const xpBefore = (RS.Skills && RS.Skills.xp) ? RS.Skills.xp('slayer') : null;
-      if (RS.Skills && RS.Skills.addXp) RS.Skills.addXp('slayer', xp);
-      if (xpBefore !== null && RS.Skills && RS.Skills.xp) {
-        // Verify the ACTUAL stored delta against the floor the real pipeline
-        // must produce: amount × live multiplier (raid xpMul ≥ 1, diary perk
-        // ≥ 1×) clamped by the level-99 cap and stored at 0.1 granularity,
-        // so delta ≥ min(xp, cap − xpBefore) − 0.05. Unlike a hub claim, the
-        // raid multiplier is live and has no getter (none may be invented),
-        // so an exact prediction is impossible; a silent no-op or partial
-        // (short) credit implies a multiplier below 1 and rolls the whole
-        // kill back instead of committing progress/feedback without valid XP.
-        const cap = RS.Skills.xpForLevel ? RS.Skills.xpForLevel(99) : Infinity;
-        const floor = Math.min(xp, Math.max(0, cap - xpBefore));
-        const delta = RS.Skills.xp('slayer') - xpBefore;
-        if (delta < floor - 0.05) throw new Error('slayer kill XP credit mismatch');
-      }
+      // Match addXp's order: scale the award, cap the total, then round
+      // to tenths. At the cap a successful kill grants exactly zero XP.
+      const skills = RS.Skills;
+      const scaled = xp * skills.xpMultiplier('slayer');
+      const total = Math.min(skills.xpForLevel(99), skills.xp('slayer') + scaled);
+      const expected = Math.round(total * 10) / 10;
+      skills.addXp('slayer', xp);
+      if (skills.xp('slayer') !== expected) throw new Error('slayer kill XP credit mismatch');
       if (completes) {
         // Completion hint rides the same transaction: released only after the
         // commit write actually succeeds and dropped with the rolled-back
