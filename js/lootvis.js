@@ -808,7 +808,8 @@
       if (!con) return;
       // Consume overlapping label hits until all those fingers lift. None
       // may replace the first candidate or fall through to canvas onDown.
-      if (!input._labelContacts.size) {
+      // Secondary touches can also follow a HUD press outside touchPts.
+      if (e.isPrimary !== false && input._canStartLabelGesture()) {
         input._labelTap = { id: e.pointerId, x: e.clientX, y: e.clientY, con: con };
       }
       input._labelContacts.add(e.pointerId);

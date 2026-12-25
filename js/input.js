@@ -397,6 +397,14 @@
     return s;
   };
 
+  // Check at label down as well as handoff. Releasing another control
+  // mid-gesture must never turn a rejected label press into a tap or drag.
+  Input.prototype._canStartLabelGesture = function () {
+    return !this._labelContacts.size && !this.touchPts.size && !this._pinch.active &&
+      !this.left.active && !this.right.active && !this.btnAim.active &&
+      !this.touchAttack && this.attackId == null && !this.mouse.down;
+  };
+
   // Scoped deferred entry for ground-label contacts (see js/lootvis.js): a
   // still-valid, unambiguous single left-half label contact that dragged past
   // the tap threshold is handed to the native stick with the same pointer ID
@@ -404,10 +412,7 @@
   // already-latched stick/button, right half) returns false so the caller can
   // simply drop the pending label tap without stealing existing controls.
   Input.prototype._handoffLabelDrag = function (pointerId, x, y) {
-    if (this._pinch.active) return false;
-    if (x >= window.innerWidth * 0.5) return false;
-    if (this.touchPts.size > 0) return false;
-    if (this.left.active || this.right.active || this.btnAim.active) return false;
+    if (x >= window.innerWidth * 0.5 || !this._canStartLabelGesture()) return false;
     return !!this._acquireStick(pointerId, x, y);
   };
 
