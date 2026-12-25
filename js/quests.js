@@ -1652,13 +1652,57 @@
     const sl = slayerState();
     const t = sl.task;
     if (!t || t.progress >= t.goal) return;
-    t.progress = Math.min(t.goal, t.progress + 1);
     const focusMul = (sl.unlocks && sl.unlocks.slayer_focus) ? 1.15 : 1.0;
     const xp = Math.round((t.xpPerKill || 20) * focusMul);
-    if (RS.Skills && RS.Skills.addXp) RS.Skills.addXp('slayer', xp);
-    RS.Save.saveSlayer();
-    if (t.progress >= t.goal) {
-      notifyRaid('SLAYER TASK COMPLETE! Return to Vael at Haven Crossing for +' + t.points + ' Slayer Points!');
+    const completes = t.progress + 1 >= t.goal;
+
+    // Transactional atomic kill credit (Save.tx*): task progress, the real
+    // Skills-authoritative Slayer XP and the single durable write commit
+    // together or roll back together. addXp applies the live raid multiplier
+    // and diary perk itself, caps at level 99 and stores 0.1 granularity;
+    // its own level-up save auto-defers while the tx is open, so even a
+    // level-up or cap-straddling completion is exactly ONE storage write.
+    // On quota refusal, throw, or a no-op/short delegated XP credit, txAbort
+    // restores the exact pre-kill profile — progress, XP, deferred session
+    // credit and feedback — so the next genuine kill re-earns the credit
+    // exactly once (no phantom session, no partial state, no re-minting).
+    RS.Save.txBegin();
+    try {
+      t.progress = Math.min(t.goal, t.progress + 1);
+      const xpBefore = (RS.Skills && RS.Skills.xp) ? RS.Skills.xp('slayer') : null;
+      if (RS.Skills && RS.Skills.addXp) RS.Skills.addXp('slayer', xp);
+      if (xpBefore !== null && RS.Skills && RS.Skills.xp) {
+        // Verify the ACTUAL stored delta against the floor the real pipeline
+        // must produce: amount × live multiplier (raid xpMul ≥ 1, diary perk
+        // ≥ 1×) clamped by the level-99 cap and stored at 0.1 granularity,
+        // so delta ≥ min(xp, cap − xpBefore) − 0.05. Unlike a hub claim, the
+        // raid multiplier is live and has no getter (none may be invented),
+        // so an exact prediction is impossible; a silent no-op or partial
+        // (short) credit implies a multiplier below 1 and rolls the whole
+        // kill back instead of committing progress/feedback without valid XP.
+        const cap = RS.Skills.xpForLevel ? RS.Skills.xpForLevel(99) : Infinity;
+        const floor = Math.min(xp, Math.max(0, cap - xpBefore));
+        const delta = RS.Skills.xp('slayer') - xpBefore;
+        if (delta < floor - 0.05) throw new Error('slayer kill XP credit mismatch');
+      }
+      if (completes) {
+        // Completion hint rides the same transaction: released only after the
+        // commit write actually succeeds and dropped with the rolled-back
+        // profile on refusal/abort — once per task, never on a failed credit.
+        RS.Save.txDefer(function () {
+          notifyRaid('SLAYER TASK COMPLETE! Return to Vael at Haven Crossing for +' + t.points + ' Slayer Points!');
+        });
+      }
+    } catch (err) {
+      RS.Save.txAbort();
+      return;
+    }
+    if (!RS.Save.txCommit()) {
+      // Genuine storage refusal: restore the exact pre-kill counters and stay
+      // silent — the next genuine matching kill is an ordinary retry that
+      // writes, credits and announces exactly once.
+      RS.Save.txAbort();
+      return;
     }
   }
 
