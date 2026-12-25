@@ -70,11 +70,20 @@
      }else if(world.id===n.id&&n.type==='dungeon')target=world.isBottomFloor?world.sanctumCamp:world.stairsDown;else target=world.stairsUp||world.exit;}
    else if(n)target=world.isDungeon?(world.stairsUp||world.exit):nextTrail(world,n.regionId);
    return {text:describe(raid),stage:s.stage,goal:p.steps.length,target};}
- function stripHud(raid){if(!raid||!Array.isArray(raid.objectives))return;for(let i=raid.objectives.length-1;i>=0;i--)if(raid.objectives[i].id==='continent-campaign')raid.objectives.splice(i,1);if(raid.pinnedObjectiveId==='continent-campaign')raid.pinnedObjectiveId=null;}
- function syncHud(raid,world){const pinned=raid?.pinnedObjectiveId==='continent-campaign';stripHud(raid);const st=status(raid,world);if(!st||!raid?.objectives)return;if(pinned)raid.pinnedObjectiveId='continent-campaign';
+ function stripHud(raid){if(!raid||!Array.isArray(raid.objectives))return;for(let i=raid.objectives.length-1;i>=0;i--){const id=raid.objectives[i].id;if(id==='continent-campaign'||id==='continent-campaign-secure')raid.objectives.splice(i,1);}if(raid.pinnedObjectiveId==='continent-campaign'||raid.pinnedObjectiveId==='continent-campaign-secure')raid.pinnedObjectiveId=null;}
+ function syncHud(raid,world){const pin=raid?.pinnedObjectiveId;stripHud(raid);const st=status(raid,world);if(!st||!raid?.objectives)return;
    const o={id:'continent-campaign',title:st.text,short:st.text,progress:st.stage,goal:st.goal,done:false,rewardCoins:0,rewardXp:null,rewardMat:null};
    if(st.stage===st.goal){Object.defineProperty(o,'targetX',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.x:undefined;}});Object.defineProperty(o,'targetY',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.y:undefined;}});}
    else if(st.target){o.targetX=st.target.x;o.targetY=st.target.y;}
-   raid.objectives.push(o);}
+   raid.objectives.push(o);
+   // Optional choice: an earned intermediate stage not yet extracted. Extracting
+   // now banks the earned checkpoint; no extra coins/items/XP, no auto pin or travel.
+   const s=raid?.continentCampaign,p=s&&get(s.id);let secure=null;
+   if(p&&s&&raid.state==='active'&&s.stage>s.baseStage&&s.stage<p.steps.length){
+     const label='Extract now to secure earned '+p.name+' checkpoint ('+s.stage+'/'+p.steps.length+')';
+     secure={id:'continent-campaign-secure',title:label,short:label,progress:s.stage,goal:p.steps.length,done:false,rewardCoins:0,rewardXp:null,rewardMat:null};
+     Object.defineProperty(secure,'targetX',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.x:undefined;}});Object.defineProperty(secure,'targetY',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.y:undefined;}});
+     raid.objectives.push(secure);}
+   if((pin==='continent-campaign'&&o)||(pin==='continent-campaign-secure'&&secure))raid.pinnedObjectiveId=pin;}
  RS.ContinentCampaigns=Object.freeze({plans,get,check,checkpoint,restore,gate,begin,describe,onDeath,finish,finalize,status,syncHud,stripHud});
 })();
