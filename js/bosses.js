@@ -356,14 +356,30 @@
     ]),
   });
 
+  // Sunscar Scarab Sovereign (canonical 'sun-boss' lair): the exact inherited
+  // shared goblin_warlord kit plus ONE new phase-2 signature — SCARAB MIRROR
+  // WINGS — HOLD THE GAP. Sunlight fractures into two wing cones locked at
+  // cast-time angle ±0.62rad (halfArc .36 each — combined width identical to
+  // the ordinary .72 halfArc cleave) with a readable central shadow gap:
+  // the player reads and HOLDS/stepped inside the gap (or retreats beyond
+  // range) instead of reflexively sidestepping. minWindup 1.7 pins the fair
+  // warning floor under enrage; the shared Warlord kit and every other
+  // lair/dungeon fall-through remain untouched. No new reward/actor/stat.
+  BOSS_KITS.sun_scarab_mirror_wings = Object.assign({}, BOSS_KITS.goblin_warlord, {
+    patterns: BOSS_KITS.goblin_warlord.patterns.concat([
+      { kind: 'mirrorWings', minPhase: 2, name: 'SCARAB MIRROR WINGS — HOLD THE GAP', windup: 1.85, minWindup: 1.7, range: 265, halfArc: 0.36, wingOffset: 0.62, dmg: 30, color: '#ffc94c', cd: 6.5, hint: 'SCARAB MIRROR WINGS — HOLD THE GAP! Twin sunfire wings sweep in — hold the shadow gap between them!' },
+    ]),
+  });
+
   // Region lair signature map (owner-approved): authored lair id ->
   // unique kit name. The Verdant Marches Brambleheart lair, the Stormfang
   // Coast Stormwing Roc lair, the Tidemarch Isles Coral Leviathan lair, the
   // Frostveil Rime Warden lair, the Aurora Wilds Moonfang Colossus lair, the
-  // Starfall Astral Sentinel lair and the Ashfall Ash Titan lair are signed;
-  // every other lair, dungeon boss and archetype falls through to the shared
-  // kit below, so legacy behavior is untouched.
-  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture', 'aurora-boss': 'moonfang_northlight_lance', 'star-boss': 'starfall_astral_orbit', 'ash-boss': 'ash_titan_molten_cross' };
+  // Starfall Astral Sentinel lair, the Ashfall Ash Titan lair and the Sunscar
+  // Scarab Sovereign lair are signed; every other lair, dungeon boss and
+  // archetype falls through to the shared kit below, so legacy behavior is
+  // untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture', 'aurora-boss': 'moonfang_northlight_lance', 'star-boss': 'starfall_astral_orbit', 'ash-boss': 'ash_titan_molten_cross', 'sun-boss': 'sun_scarab_mirror_wings' };
 
   function getBossKit(e) {
     if (!e) return null;
@@ -1017,6 +1033,58 @@
         fixedCenter: true,
         orbit: { beat: 1, justCast: true, world: world, pat: pat, innerR: pat.beat2InnerR || 130, outerR: oOuter, dmg: oDmg, dur: dur },
       });
+      return;
+    }
+
+    // --- SCARAB MIRROR WINGS — HOLD THE GAP (Sunscar lair signature, phase 2+) ---
+    // Sunlight fractures into TWO fixed wing cones at cast-time angle ±0.62rad
+    // (halfArc .36 each — combined total width identical to the ordinary .72
+    // halfArc cleave), leaving a safe central shadow gap. Both wings reuse the
+    // existing native cone renderer/resolver unchanged and share the ordinary
+    // single-hit damage budget (disjoint arcs, no double hit). Fail closed:
+    // probe the REAL radius-aware cast-time corridor to the gap center and to
+    // both wing approaches (samples ≤12u at the player's real radius, world.
+    // isBlocked + native campfire boundary) BEFORE emitting any cue, float,
+    // hint or telegraph — a blocked center or either flank skips the whole
+    // signature silently (boss keeps normal attacks). No reaim, no random.
+    if (pat.kind === 'mirrorWings') {
+      if (!world || typeof world.isBlocked !== 'function') return;
+      const probeR = (p && p.r) || 12;
+      const wingAng = pat.wingOffset || 0.62;
+      const probeR0 = 205;
+      const segLegal = function (ax, ay, zx, zy) {
+        const steps = Math.max(1, Math.ceil(Math.hypot(zx - ax, zy - ay) / 12));
+        for (let s = 0; s <= steps; s++) {
+          const x = ax + (zx - ax) * s / steps, y = ay + (zy - ay) * s / steps;
+          if (world.isBlocked(x, y, probeR)) return false;
+          if (world.campfireAt && world.campfireAt(x, y, probeR)) return false;
+        }
+        return true;
+      };
+      const cx = e.x + Math.cos(ang) * probeR0, cy = e.y + Math.sin(ang) * probeR0;
+      const lx = e.x + Math.cos(ang - wingAng) * probeR0, ly = e.y + Math.sin(ang - wingAng) * probeR0;
+      const rx = e.x + Math.cos(ang + wingAng) * probeR0, ry = e.y + Math.sin(ang + wingAng) * probeR0;
+      // Clear radial paths can still leave a wing cut off from the gap.
+      if (!segLegal(e.x, e.y, cx, cy) ||
+          !segLegal(e.x, e.y, lx, ly) || !segLegal(e.x, e.y, rx, ry) ||
+          !segLegal(cx, cy, lx, ly) || !segLegal(cx, cy, rx, ry)) return;
+      const wingDmg = Math.round((pat.dmg || 30) * (e.dmgMul || 1));
+      e._activeCastLabel = '⚔ ' + pat.name;
+      e._activeCastT = dur + 0.35;
+      if (RS.Render && RS.Render.spawnFloat) {
+        const cue = RS.Render.spawnFloat(pat.name, e.x, e.y - (e.r || 24) - 26, col, 14);
+        // Discovery can replace the hint. Keep this float through the warning.
+        if (cue && typeof cue === 'object') cue.life = cue.maxLife = e._activeCastT;
+      }
+      if (RS.Audio && RS.Audio.charge) RS.Audio.charge();
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint(pat.hint || (pat.name + '! Hold the shadow gap between the wings!'), dur);
+      for (let wing = 0; wing < 2; wing++) {
+        state.telegraphs.push({
+          kind: 'cone', owner: e, x: e.x, y: e.y,
+          angle: ang + (wing === 0 ? -wingAng : wingAng), halfArc: pat.halfArc || 0.36,
+          range: pat.range || 265, t: 0, dur: dur, dmg: wingDmg, color: col, label: pat.name,
+        });
+      }
       return;
     }
 
