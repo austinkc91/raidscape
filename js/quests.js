@@ -1648,17 +1648,53 @@
   }
 
   function onSlayerEnemyDeath(enemy) {
-    if (!isSlayerTarget(enemy)) return;
+    if (!isSlayerTarget(enemy) || !txSlotFree()) return;
     const sl = slayerState();
     const t = sl.task;
     if (!t || t.progress >= t.goal) return;
-    t.progress = Math.min(t.goal, t.progress + 1);
     const focusMul = (sl.unlocks && sl.unlocks.slayer_focus) ? 1.15 : 1.0;
     const xp = Math.round((t.xpPerKill || 20) * focusMul);
-    if (RS.Skills && RS.Skills.addXp) RS.Skills.addXp('slayer', xp);
-    RS.Save.saveSlayer();
-    if (t.progress >= t.goal) {
-      notifyRaid('SLAYER TASK COMPLETE! Return to Vael at Haven Crossing for +' + t.points + ' Slayer Points!');
+    const completes = t.progress + 1 >= t.goal;
+
+    // Transactional atomic kill credit (Save.tx*): task progress, the real
+    // Skills-authoritative Slayer XP and the single durable write commit
+    // together or roll back together. addXp applies the live raid multiplier
+    // and diary perk itself, caps at level 99 and stores 0.1 granularity;
+    // its own level-up save auto-defers while the tx is open, so even a
+    // level-up or cap-straddling completion is exactly ONE storage write.
+    // On quota refusal, throw, or an incorrect delegated XP credit, txAbort
+    // restores the exact pre-kill profile — progress, XP, deferred session
+    // credit and feedback — so the next genuine kill re-earns the credit
+    // exactly once (no phantom session, no partial state, no re-minting).
+    RS.Save.txBegin();
+    try {
+      t.progress = Math.min(t.goal, t.progress + 1);
+      // Match addXp's order: scale the award, cap the total, then round
+      // to tenths. At the cap a successful kill grants exactly zero XP.
+      const skills = RS.Skills;
+      const scaled = xp * skills.xpMultiplier('slayer');
+      const total = Math.min(skills.xpForLevel(99), skills.xp('slayer') + scaled);
+      const expected = Math.round(total * 10) / 10;
+      skills.addXp('slayer', xp);
+      if (skills.xp('slayer') !== expected) throw new Error('slayer kill XP credit mismatch');
+      if (completes) {
+        // Completion hint rides the same transaction: released only after the
+        // commit write actually succeeds and dropped with the rolled-back
+        // profile on refusal/abort — once per task, never on a failed credit.
+        RS.Save.txDefer(function () {
+          notifyRaid('SLAYER TASK COMPLETE! Return to Vael at Haven Crossing for +' + t.points + ' Slayer Points!');
+        });
+      }
+    } catch (err) {
+      RS.Save.txAbort();
+      return;
+    }
+    if (!RS.Save.txCommit()) {
+      // Genuine storage refusal: restore the exact pre-kill counters and stay
+      // silent — the next genuine matching kill is an ordinary retry that
+      // writes, credits and announces exactly once.
+      RS.Save.txAbort();
+      return;
     }
   }
 
