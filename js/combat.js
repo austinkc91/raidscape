@@ -3911,9 +3911,17 @@
     if (!p || !p.alive) return;
     const reach = (Number(tr.r) || 0) + (Number(p.r) || 0);
     const dist = Math.hypot(p.x - tr.x, p.y - tr.y);
-    if (!Number.isFinite(dist) || dist <= reach) return; // inside footprint: native damage path
+    // The extra 24 units keep the trap armed, but cannot power the current.
+    if (!Number.isFinite(dist) || dist <= reach || !(dist <= tr.triggerR)) return;
     const world = this.world;
-    if (!world) return;
+    const gallery = world && world.roomAt && world.roomAt(tr.x, tr.y);
+    if (!gallery || gallery.id !== 'gallery' || !gallery.combat) return;
+    const bounds = gallery.combat;
+    if (world.roomAt(p.x, p.y) !== gallery ||
+        p.x - p.r < bounds.x0 || p.x + p.r > bounds.x1 ||
+        p.y - p.r < bounds.y0 || p.y + p.r > bounds.y1 ||
+        world.isBlocked(p.x, p.y, p.r) ||
+        !losClear(world, p.x, p.y, tr.x, tr.y)) return;
     const enemies = this.enemies;
     if (!enemies || !enemies.length) return;
     const dir = tr.x < 1200 ? -1 : 1; // mirror x outward: west −x, east +x
@@ -3932,6 +3940,7 @@
       if (!e.camp || e.camp.id !== campId) continue; // same-dungeon gallery camp only
       const gd = Math.hypot(e.x - tr.x, e.y - tr.y);
       if (gd > (Number(e.r) || 0) + (Number(tr.r) || 0)) continue; // body must overlap the plate ring
+      if (!losClear(world, p.x, p.y, e.x, e.y)) continue;
       // Radius-aware outward clearance before committing the shove: sample
       // the mirrored path inside the gallery body bounds in ≤8 px steps —
       // never through solid terrain or a campfire ring.
