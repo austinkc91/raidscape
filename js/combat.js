@@ -289,8 +289,10 @@
     }
     if (!clear(elite, home) || !clear(champion, home) || !clear(home, east) ||
         !clear(east, west) || !clear(west, home)) return;
-    elite.tempestWatch = [home, east, west];
-    champion.tempestWatch = [home, west, east];
+    elite.tempestHomeWaypoints = elite.waypoints;
+    champion.tempestHomeWaypoints = champion.waypoints;
+    elite.waypoints = [home, east, west];
+    champion.waypoints = [home, west, east];
   }
 
   // Scale a camp roster to a headcount multiplier. Boss entries (the Lich and
@@ -670,7 +672,7 @@
     if (d <= Math.max(40, camp.radius * 0.2)) {
       this.state = 'patrol';
       this.wpIdx = this.waypoints.length ? Math.floor(Math.random() * this.waypoints.length) : 0;
-      if (this.tempestWatch) this.wpIdx = 0;
+      if (this.tempestHomeWaypoints) this.wpIdx = 0;
       this.wpWait = 0.5 + Math.random() * 1.4;
       this.wpT = 0;
       this.stuckCount = 0;
@@ -871,7 +873,7 @@
       if (canSee) {
         this.alert(c, p.x, p.y);
       } else if (this.camp && !this._eventTarget && (Math.hypot(this.x - this.camp.x, this.y - this.camp.y) >
-          (this.tempestWatch ? this.camp.leash - this.r : this.camp.radius + 90) ||
+          (this.tempestHomeWaypoints ? this.camp.leash - this.r : this.camp.radius + 90) ||
           (this.camp.room && !inCampRoom(this.camp, this.x, this.y)))) {
         this.giveUpAndReturn();
       }
@@ -947,7 +949,7 @@
 
   Enemy.prototype.updatePatrol = function (dt, c) {
     const def = this.def;
-    const wps = this.tempestWatch || this.waypoints;
+    const wps = this.waypoints;
     if (!wps || wps.length === 0) { this.brake(dt, c); return; }
     const wp = wps[this.wpIdx % wps.length];
     const d = Math.hypot(wp.x - this.x, wp.y - this.y);
@@ -958,13 +960,14 @@
       return;
     }
     // Never skip a long leg and cut across unvalidated ground.
-    if (this.tempestWatch && (this.stuckCount > 2 || this.wpT > 15)) {
-      this.tempestWatch = null;
+    if (this.tempestHomeWaypoints && (this.stuckCount > 2 || this.wpT > 15)) {
+      this.waypoints = this.tempestHomeWaypoints;
+      this.tempestHomeWaypoints = null;
       this.giveUpAndReturn();
       return;
     }
     if (d < 26 || this.stuckCount > 2) {
-      if (this.tempestWatch) this.wpT = 0;
+      if (this.tempestHomeWaypoints) this.wpT = 0;
       this.stuckCount = 0;
       this.detourT = 0;
       this.wpIdx = (this.wpIdx + 1) % wps.length;
@@ -972,7 +975,7 @@
       return;
     }
     this.wpT += dt;
-    if (!this.tempestWatch && this.wpT > 9) { this.wpT = 0; this.wpIdx = (this.wpIdx + 1) % wps.length; return; }
+    if (!this.tempestHomeWaypoints && this.wpT > 9) { this.wpT = 0; this.wpIdx = (this.wpIdx + 1) % wps.length; return; }
     const sp = def.speed * (isHeavy(this.kind) ? 0.55 : 0.5);
     this.steer(dt, c, wp.x, wp.y, sp);
     this.face(Math.atan2(this.vy, this.vx));
@@ -2720,7 +2723,6 @@
       camp.members.push(en);
       this.enemies.push(en);
     }
-    assignTempestWatch(this.world, camp);
   };
 
   Combat.prototype.spawnSpecialEnemy = function (kind, x, y, opts) {
