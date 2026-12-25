@@ -937,6 +937,13 @@
         const hw = pat.halfWidth || 20;
         const ux = Math.cos(ang), uy = Math.sin(ang);
         const qx = -uy, qy = ux;
+        // Shared signature-group record: FRACTURE MASTERY is only evaluated
+        // when this COMPLETE group resolves (every lane), never per lane.
+        const grp = {
+          total: cnt, resolved: 0, awarded: false,
+          sx: p.x - ux * len / 2, sy: p.y - uy * len / 2,
+          angle: ang, spacing: spacing, len: len, hw: hw,
+        };
         for (let i = 0; i < cnt; i++) {
           const off = (i - (cnt - 1) / 2) * spacing;
           state.telegraphs.push({
@@ -945,6 +952,7 @@
             y: p.y + qy * off - uy * len / 2,
             angle: ang, length: len, halfWidth: hw,
             t: 0, dur: dur, dmg: dmg, color: col, label: i === 0 ? pat.name : '',
+            fracture: grp,
           });
         }
         if (RS.UI && RS.UI.showHint) RS.UI.showHint(pat.hint || (pat.name + '! Sidestep between the parallel fracture lanes!'), dur);
@@ -1092,6 +1100,42 @@
       const cx = tg.x + vx * proj, cy = tg.y + vy * proj;
       if (Math.hypot(p.x - cx, p.y - cy) <= tg.halfWidth + 12) {
         applyMechanicDamage(p, combat, tg.dmg, cx, cy, tg.owner);
+      }
+      // FRACTURE MASTERY (Rime Warden signature): when the COMPLETE parallel
+      // fracture group resolves, a live same-world player standing in the
+      // genuine physical gap between two adjacent actual lanes — inside the
+      // lanes' longitudinal bounds and outside every actual impact width —
+      // earns one bounded +2s on the boss's EXISTING next-special cooldown.
+      // Resolve runs once per telegraph (then splices), so cancels (owner
+      // dead/removed spliced above without resolving), partial/stale groups,
+      // retreat beyond the footprint, lane/shield survival and repeats never
+      // award. No HP/enrage/loot/XP/reward-budget side effects.
+      const fr = tg.fracture;
+      if (fr && !fr.awarded) {
+        fr.resolved += 1;
+        if (fr.resolved >= fr.total) {
+          const owner = tg.owner;
+          if (owner && owner.alive && !owner.removed) {
+            const aux = Math.cos(fr.angle), auy = Math.sin(fr.angle);
+            const along = (p.x - fr.sx) * aux + (p.y - fr.sy) * auy;
+            const across = -(p.x - fr.sx) * auy + (p.y - fr.sy) * aux;
+            const inSpan = along >= 0 && along <= fr.len;
+            let outsideAll = true, between = false;
+            for (let i = 0; i < fr.total; i++) {
+              const off = (i - (fr.total - 1) / 2) * fr.spacing;
+              if (Math.abs(across - off) <= fr.hw + 12) outsideAll = false;
+              if (i > 0) {
+                const lo = (i - 1 - (fr.total - 1) / 2) * fr.spacing;
+                if (across > lo && across < off) between = true;
+              }
+            }
+            if (inSpan && outsideAll && between) {
+              fr.awarded = true;
+              owner._mechCd = (owner._mechCd || 0) + 2;
+              if (RS.UI && RS.UI.showHint) RS.UI.showHint('FRACTURE MASTERY — 2s recovery', 3.0);
+            }
+          }
+        }
       }
     } else if (tg.kind === 'cataclysm') {
       if (RS.Render) {
