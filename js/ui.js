@@ -1194,8 +1194,19 @@
   const TRANSIT_SIGN_ARROWS = ['\u2192', '\u2198', '\u2193', '\u2199', '\u2190', '\u2196', '\u2191', '\u2197'];
 
   function transitSignVisible(node) {
-    return !!(node && !node.classList.contains('hidden') &&
-      node.style.display !== 'none' && node.offsetParent !== null);
+    // Fixed prompts can have a null offsetParent even while painted.
+    if (!node || node.classList.contains('hidden')) return false;
+    if (node.checkVisibility) {
+      if (!node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+    } else {
+      if (getComputedStyle(node).visibility !== 'visible') return false;
+      for (let n = node; n; n = n.parentElement) {
+        if (getComputedStyle(n).opacity === '0') return false;
+      }
+    }
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 &&
+      r.left < window.innerWidth && r.top < window.innerHeight;
   }
 
   function transitSignHide() {
@@ -1212,13 +1223,18 @@
       if (!raid || !player || !world) return hide();
       if (raid.state !== 'active') return hide();
       if (!(player.hp > 0)) return hide();
-      if (world.isDungeon) return hide();
+      const game = window.__game;
+      if (!document.body.classList.contains('playing') || !game ||
+          game.world !== world || game.raid !== raid || game.player !== player) return hide();
+      if (world.isDungeon || world.region?.id !== 'storm' || raid.region !== world.region ||
+          world.continentProfile?.id !== 'storm' ||
+          world.continentProfile !== world.region.continentProfile) return hide();
       // Exactly one native fork record, and the exposed polyline it pushed
       // into world.paths must be the identical object (not a lookalike copy).
       const routes = world.transitRoutes;
       if (!Array.isArray(routes) || routes.length !== 1) return hide();
       const rec = routes[0];
-      if (!rec || rec.id !== TRANSIT_SIGN_RECORD_ID) return hide();
+      if (!rec || rec.id !== TRANSIT_SIGN_RECORD_ID || rec.destinationPlaceId !== 'storm-extract') return hide();
       const jx = rec.junction && rec.junction[0], jy = rec.junction && rec.junction[1];
       if (!Number.isFinite(jx) || !Number.isFinite(jy)) return hide();
       if (Math.hypot(player.x - jx, player.y - jy) > TRANSIT_SIGN_RANGE) return hide();
@@ -1253,9 +1269,7 @@
       }
       // Native modals and competing prompts always win; suppress, never overlap.
       if (RS.LootUI && typeof RS.LootUI.isOpen === 'function' && RS.LootUI.isOpen()) return hide();
-      if (cache.promptShown === true) return hide();
-      if (el.prompt && !el.prompt.classList.contains('hidden') &&
-          el.prompt.offsetParent !== null) return hide();
+      if (transitSignVisible(el.prompt) || transitSignVisible(el.interactPrompt)) return hide();
       const blockers = ['shrine-prompt', 'travel-prompt', 'world-event-banner', 'levelup-banner'];
       for (let i = 0; i < blockers.length; i++) {
         if (transitSignVisible(document.getElementById(blockers[i]))) return hide();
@@ -1289,8 +1303,7 @@
       // with no spaces around the separator (reviewer disclosure in report).
       const text = arrowFor(shel.points) + ' SHELTERED\u00b7' + sM + 'm\n' +
         arrowFor(exp.points) + ' EXPOSED COAST\u00b7' + eM + 'm';
-      const key = text + '@' + Math.round(jp.x) + ',' + Math.round(jp.y);
-      if (cache.transitSignKey === key && transitSignVisible(cache.transitSign)) return;
+      // HUD obstacles and the hero can move even when the junction stays put.
       let node = cache.transitSign;
       if (!node) {
         node = document.createElement('div');
@@ -1318,15 +1331,18 @@
       const longest = Math.max(text.split('\n')[0].length, text.split('\n')[1].length);
       const w = Math.min(240, Math.round(longest * 7) + 20);
       const h = 40;
-      node.textContent = text;
-      node.style.width = w + 'px';
-      node.style.height = h + 'px';
+      if (cache.transitSignKey !== text) {
+        node.textContent = text;
+        node.style.width = w + 'px';
+        node.style.height = h + 'px';
+        cache.transitSignKey = text;
+      }
       const obstacles = [];
       const refs = [el.timerPanel, el.orbs, el.minimapWrap, el.pauseBtn, el.hudObjectives,
-        el.hudContract, el.attackBtn, el.pack, el.interactBtn, el.prompt, el.interactPrompt, el.hint];
+        el.hudContract, el.attackBtn, el.pack, el.interactBtn, el.hint];
       for (let i = 0; i < refs.length; i++) {
         const n = refs[i];
-        if (!n || n.classList.contains('hidden') || n.offsetParent === null) continue;
+        if (!transitSignVisible(n)) continue;
         const r = n.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) continue;
         obstacles.push({ x: r.left, x2: r.right, y: r.top, y2: r.bottom });
@@ -1363,7 +1379,6 @@
       node.style.top = placed.y + 'px';
       node.classList.remove('hidden');
       node.style.display = 'block';
-      cache.transitSignKey = key;
     } catch (err) {
       hide();
     }
@@ -1552,6 +1567,7 @@
     el.result.classList.toggle('hidden', name !== 'result');
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
+      transitSignHide();
       el.hint.classList.add('hidden');
       el.hint.classList.remove('fading', 'region', 'discover', 'guide');
       hintTimer = 0;
@@ -3440,7 +3456,7 @@
     // Keep the Wilderness badge / Dungeon Floor pill in sync with the live world
     // (entering or leaving an instanced dungeon swaps the world mid-raid).
     if (RS.Wilderness && RS.Wilderness.updateHudBadge) RS.Wilderness.updateHudBadge();
-    if (!raid || !player || !el.hud) return;
+    if (!raid || !player || !el.hud) return transitSignHide();
     lastPlayer = player;
     // Hybrid devices can flip into touch mode mid-raid; keep the layout synced.
     updateLayout(viewW, viewH);
