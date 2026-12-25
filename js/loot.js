@@ -5272,7 +5272,7 @@
   // original per-source atomic transaction (native persisted deletion and
   // rollback) — they are claimed whole at their visible position, never split.
   LootSystem.prototype.takeAllFromAreaDrops = function (list) {
-    let total = 0;
+    let ordinaryTotal = 0, specialTotal = 0;
     const supplied = list || this.nearbyAreaDrops();
     const srcs = [];
     for (let i = 0; i < supplied.length; i++) {
@@ -5294,14 +5294,14 @@
         return cmp(x.stack, y.stack, x.i, y.i, x.si, y.si);
       });
     }
-    const durableDone = [];
+    const specialDone = new Set();
     for (let k = 0; k < flat.length; k++) {
       const src = flat[k].src, stack = flat[k].stack;
-      if (src.wildernessPileId) {
-        // Original per-source atomic path, claimed once at its visible slot.
-        if (durableDone.indexOf(src) >= 0) continue;
-        durableDone.push(src);
-        total += this.takeAllFromAreaDrop(src);
+      if (src.wildernessPileId || src.verdantJournalVault) {
+        // Atomic claims handle their own state and feedback after commit.
+        if (specialDone.has(src)) continue;
+        specialDone.add(src);
+        specialTotal += this.takeAllFromAreaDrop(src);
         continue;
       }
       if (!this._areaDropEligible(src)) continue; // range/LOS/stale/alive/state
@@ -5316,15 +5316,12 @@
       if (added <= 0) continue;
       if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
       stack.count -= added;
-      total += added;
+      ordinaryTotal += added;
       if (stack.count <= 0) src.items.splice(idx, 1);
+      if (src.items.length === 0) src.state = 'empty';
     }
-    for (let s = 0; s < srcs.length; s++) {
-      const src = srcs[s];
-      if (src && !src.wildernessPileId && src.items && src.items.length === 0) src.state = 'empty';
-    }
-    if (total > 0) finishContainerTake(this);
-    return total;
+    if (ordinaryTotal > 0) finishContainerTake(this);
+    return ordinaryTotal + specialTotal;
   };
 
   // --- backpack management
