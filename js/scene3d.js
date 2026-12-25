@@ -15492,6 +15492,13 @@
       buildTownWalls(world, this);
       if (RS.WorldCities && RS.WorldCities.buildScene3D) RS.WorldCities.buildScene3D(world, this, { TILE: TILE, UV_TILE: UV_TILE });
       }
+      // P175 Venomreed Bog: only the exact native Sable profile carrying the
+      // scoped sable-venomreed-bog pool registration gets the existing native
+      // mud mesh; never enable modern mud for other regions.
+      if (world.continentProfile && world.continentProfile.id === 'sable' &&
+        (world.mudPools || []).some(z => z && z.id === 'sable-venomreed-bog')) {
+        buildMudMesh(world, this);
+      }
     }
     this._buildPropChunks(world);
     this._requestPropModels();
