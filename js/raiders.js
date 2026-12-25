@@ -1928,7 +1928,12 @@
       if (satchelOpportunity(r)) {
         ctx.font = '700 10px system-ui, -apple-system, sans-serif';
         const sw = ctx.measureText('SPILL SATCHEL').width + 12;
-        const sx = head.x - sw / 2, sy = py - 22;
+        // Share the nameplate row on the roomier side, leaving speech above
+        // and keeping the badge away from the outer HUD on landscape screens.
+        const sideX = head.x < W / 2 ? px + pw + 5 : px - sw - 5;
+        const fits = sideX >= 4 && sideX + sw <= W - 4;
+        const sx = fits ? sideX : clamp(head.x - sw / 2, 4, W - sw - 4);
+        const sy = fits ? py + (ph - 14) / 2 : py + ph + 12;
         ctx.fillStyle = 'rgba(14, 12, 18, 0.78)';
         ctx.strokeStyle = '#ffd166';
         ctx.lineWidth = 1;
@@ -1938,7 +1943,7 @@
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#ffd166';
-        ctx.fillText('SPILL SATCHEL', head.x, sy + 7.5);
+        ctx.fillText('SPILL SATCHEL', sx + sw / 2, sy + 7.5);
       }
 
       // Brief OSRS overhead speech bark
