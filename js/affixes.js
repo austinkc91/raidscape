@@ -664,13 +664,20 @@
         const targetDist = 88 + Math.random() * 48;
         let bx = p.x + Math.cos(baseAng) * targetDist;
         let by = p.y + Math.sin(baseAng) * targetDist;
-        let ok = world && !world.isBlocked(bx, by, enemy.r + 4);
+        // Campfires are safe spots: the same native boundary Enemy.steer
+        // honors — a blink destination may not sit inside any campfire safe
+        // rest radius expanded by this enemy's own radius, sheltered player
+        // or not. Check every primary and fallback destination, never just
+        // the first legal-looking one.
+        const spotOk = (sx, sy) => !!(world && !world.isBlocked(sx, sy, enemy.r + 4) &&
+          !(world.campfireAt && world.campfireAt(sx, sy, enemy.r)));
+        let ok = spotOk(bx, by);
         if (!ok && world) {
           for (let tries = 0; tries < 6; tries++) {
             const a = Math.random() * TAU;
             bx = p.x + Math.cos(a) * 100;
             by = p.y + Math.sin(a) * 100;
-            if (!world.isBlocked(bx, by, enemy.r + 4)) { ok = true; break; }
+            if (spotOk(bx, by)) { ok = true; break; }
           }
         }
         if (ok) {
