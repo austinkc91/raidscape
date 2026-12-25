@@ -44,7 +44,10 @@
   function noticeFree(kind) {
     // A real active warning (Siren Crosswind windup) owns the notice slot for
     // discovery/region banners: they queue instead of stacking over the cone.
-    if (kind === 'hint' && (suspendedHint || interruptedFade || isActionNoticeFocused())) return false;
+    // AdventureDirector retries a busy route stage. Reserve the slot until
+    // the interrupted banner finishes, even when only its fade remains.
+    if ((kind === 'hint' || kind === 'route') &&
+        (suspendedHint || interruptedFade || isActionNoticeFocused())) return false;
     if (kind !== 'hint' && hintBannerLive()) return false;
     if (kind !== 'event' && elShown('world-event-banner')) return false;
     if (kind !== 'levelup' && elShown('levelup-banner')) return false;
@@ -1721,6 +1724,12 @@
     layoutNotices();
   }
 
+  function canParkBanner() {
+    return hintCurrent && (hintCurrent.discover === true || hintCurrent.region === true) &&
+      !el.hint.classList.contains('guide') &&
+      (hintTimer > 0 || (hintFade > 0 && el.hint.classList.contains('fading')));
+  }
+
   function bannerAnimation() {
     // The discovery/region rule can win over .fading in the CSS cascade.
     return el.hint.getAnimations && el.hint.getAnimations().find(a =>
@@ -1731,8 +1740,10 @@
   // a new discovery request, so replay never recreates rewards or duration.
   function suspendParkedHint() {
     const node = el.hint;
-    if (suspendedHint || node.style.visibility !== 'hidden' || !hintCurrent ||
-        !(hintCurrent.region || hintCurrent.discover)) return;
+    if (suspendedHint || !canParkBanner()) return;
+    // Combat can issue a warning before tick has hidden the banner. A second
+    // warning may also interrupt the remaining fade after the guard ends.
+    if (node.style.visibility !== 'hidden' && !interruptedFade && !isActionNoticeFocused()) return;
     const animation = bannerAnimation();
     suspendedHint = {
       current: hintCurrent, next: hintNext, timer: hintTimer, fade: hintFade,
@@ -1970,12 +1981,8 @@
       if (liveToasts && liveToasts.children.length > 0) layoutNotices();
     }
     // Keep the same DOM and pause both clocks, including an in-flight CSS fade.
-    const fading = hintFade > 0 && el.hint.classList.contains('fading');
-    const park = noticeFocus && (hintTimer > 0 || fading) && hintCurrent &&
-      (hintCurrent.discover === true || hintCurrent.region === true) &&
-      !el.hint.classList.contains('guide');
-    if (park) {
-      if (fading) interruptedFade = true;
+    if (noticeFocus && canParkBanner()) {
+      if (hintFade > 0) interruptedFade = true;
       if (el.hint.style.visibility !== 'hidden') {
         el.hint.style.visibility = 'hidden';
         el.hint.style.animationPlayState = 'paused';
