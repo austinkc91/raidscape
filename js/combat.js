@@ -24,7 +24,7 @@
   // No cooldown, no stealth, no invisibility.
   const HUSHED_LAUNCH_NOISE = 104;
   function isHushedHunterBowDef(def) {
-    return !!def && def.id === 'hunter_bow' && def.kind === 'ranged';
+    return !!def && (def.base || def.id) === 'hunter_bow' && def.kind === 'ranged';
   }
   const AIM_ACC_BONUS = 0.06;   // aimed shot reads the target more accurately
 
@@ -2782,7 +2782,8 @@
   Combat.prototype._applyProjectileDamage = function (b, en, ang, skillId, hx, hy) {
     const token = b.hushed;
     b.hushed = null;
-    if (!token || token.world !== this.world || token.weapon !== this.player.weapon) {
+    if (!token || token.world !== this.world || token.weapon !== this.player.weapon ||
+        token.def !== this.player.weapon.def || token.revision !== this.player.weaponRevision) {
       return this._applyDamage(en, b.damage, ang, skillId, hx, hy);
     }
     const quiet = this._hushedShotQualifies(en);
@@ -2942,7 +2943,8 @@
     const aimedShot = def.kind === 'ranged' && this._aimReady();
     // 35verdant-hushed-hunter: only a genuinely aimed, fully paid, native
     // Hunter's Bow shot carries the one-shot hush credit to its bolts.
-    const hushedBow = aimedShot && isHushedHunterBowDef(def);
+    const hushedBow = aimedShot && isHushedHunterBowDef(def) &&
+      (!p.gearDefs || p.gearDefs.weapon === def);
     const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul
       * (aimedShot ? AIM_SPREAD_MUL : 1);
     const bolts = def.bolts || 1;
@@ -2958,7 +2960,7 @@
       // that sits behind the spawn point and the forward flight never touches it.
       if (bolt) {
         bolt.aimed = aimedShot;
-        if (hushedBow) bolt.hushed = { world: this.world, weapon: w };
+        if (hushedBow) bolt.hushed = { world: this.world, weapon: w, def: def, revision: p.weaponRevision };
         this._hitEnemiesBeforeMuzzle(bolt, p.x, p.y, mx, my);
       }
     }
