@@ -735,6 +735,118 @@
         });
       }
     }
+
+    // ---- East Haven: lost Belltower expedition (optional first-run clues) ----
+    // Legacy Isle Haven drop pocket only. Two world-local clue journals sit
+    // beside real landmark props along the East King's Highway toward the
+    // existing Sunken Belltower Reliquary. Every slot is preflighted against
+    // the fully dressed world BEFORE any mutation; any illegal slot, missing
+    // target/coffer or duplicate aborts entirely so the ordinary game, its
+    // loot, XP, encounters and discovery stay byte-for-byte intact. The
+    // journals are zero-XP lore only: no reward, no fake discovery.
+    if (world.spawnId === 'haven' && !world.belltowerTrail &&
+        world._addProp && world._addCollider && world.isBlocked) {
+      const btTarget = RS.WorldPois && RS.WorldPois.byId ? RS.WorldPois.byId('sunken_belltower_reliquary') : null;
+      let btCoffer = null;
+      if (btTarget && btTarget.chest) {
+        const bcons = world.containers || [];
+        for (let ci = 0; ci < bcons.length; ci++) {
+          const bc = bcons[ci];
+          if (bc && bc.poiId === btTarget.id && bc.name === btTarget.chest.name) { btCoffer = bc; break; }
+        }
+      }
+      if (btTarget && btCoffer) {
+        const btClues = [
+          {
+            id: 'haven_belltower_survey',
+            x: 12850, y: 7830,
+            propKey: 'landmarks/standing_stones', px: 12850, py: 7770, colR: 38, scale: 1.18, rot: 0.35,
+            seedOff: 0x51d7,
+            title: 'Surveyor\'s Belltower Notes',
+            source: 'East King\'s Highway verge',
+            text: 'Field notes of a Haven surveyor, weighted with a flat stone: "The old Belltower above the sunken ruin has been silent for years. From Haven follow the East King\'s Highway east, then turn north at the broken fork and climb toward the toppled tower stones. The parish bell is said to have fallen with them."'
+          },
+          {
+            id: 'haven_belltower_break',
+            x: 15860, y: 7340,
+            propKey: 'props/wild-ruin-tower', px: 15800, py: 7280, colR: 30, scale: 1.16, rot: -0.25,
+            seedOff: 0x62e3,
+            title: 'Warning at the Broken Tower',
+            source: 'Broken tower footing',
+            text: 'A warning nailed to a broken tower stone, written in a hurried hand: "The Parish Reliquary coffer in the sunken ruin to the north is locked fast, and the skeleton watch around it has never rusted away. Go armed, or not at all — the bell pays no one."'
+          }
+        ];
+        const btRoute = [
+          [11900, 8000], [12850, 7900], [13200, 7950], [14500, 7920],
+          [15800, 7980], [15900, 7350], [16150, 6800], [16300, 6410], [16400, 6200]
+        ];
+        // Preflight: no duplicate lore, clear journal slots, clear landmark
+        // pads, no near containers, and a body-clear authored route.
+        let btOk = true;
+        for (let di = 0; btOk && di < btClues.length; di++) {
+          const d = btClues[di];
+          const bcons = world.containers || [];
+          if (bcons.some(c => c && c.loreId === d.id)) { btOk = false; break; }
+          if (world.isBlocked(d.x, d.y, 25)) { btOk = false; break; }
+          if (world.isBlocked(d.px, d.py, d.colR)) { btOk = false; break; }
+          if (hasColliderNear(world, d.px, d.py, d.colR + 16)) { btOk = false; break; }
+          if (bcons.some(c => c && Math.hypot(c.x - d.x, c.y - d.y) < 70)) { btOk = false; break; }
+          const near = Math.hypot(d.x - d.px, d.y - d.py);
+          if (near < 20 || near > 100) { btOk = false; break; }
+        }
+        // Route preflight: every authored waypoint must be body-clear, except
+        // the final approach which lawfully reaches the ruin's own landmark
+        // footprint inside the target's clearR (interaction happens at its edge).
+        for (let ri = 0; btOk && ri < btRoute.length; ri++) {
+          const q = btRoute[ri];
+          if (world.isBlocked(q[0], q[1], 15)) {
+            const dT = Math.hypot(q[0] - btTarget.x, q[1] - btTarget.y);
+            if (dT > (btTarget.clearR || 0)) { btOk = false; break; }
+          }
+        }
+        if (btOk) {
+          const btProps = [];
+          for (let di = 0; di < btClues.length; di++) {
+            const d = btClues[di];
+            safeProp(world, d.propKey, d.px, d.py, d.scale, { rot: d.rot }, d.colR);
+            // Retain the actual native prop object just added.
+            const plist = world.props || [];
+            let ref = null;
+            for (let pi = plist.length - 1; pi >= 0; pi--) {
+              if (plist[pi] && plist[pi].key === d.propKey && plist[pi].x === d.px && plist[pi].y === d.py) { ref = plist[pi]; break; }
+            }
+            if (!ref) { btOk = false; break; }
+            btProps.push(ref);
+          }
+          if (btOk) {
+            const btJournals = [];
+            for (let di = 0; di < btClues.length; di++) {
+              const d = btClues[di];
+              btJournals.push(makePoiContainer(world, {
+                type: 'journal',
+                name: d.title,
+                x: d.x,
+                y: d.y,
+                tier: 1,
+                seed: (baseSeed ^ d.seedOff) >>> 0,
+                loreId: d.id,
+                loreNote: { id: d.id, title: d.title, source: d.source, text: d.text, xp: 0 },
+                source: d.source
+              }));
+            }
+            if (btJournals.every(c => c && world.containers.indexOf(c) >= 0)) {
+              world.belltowerTrail = {
+                target: btTarget,
+                coffer: btCoffer,
+                clues: btJournals,
+                props: btProps,
+                route: btRoute
+              };
+            }
+          }
+        }
+      }
+    }
   }
 
   // ---- Bespoke 3D Storytelling Geometry for Scene3D ----
