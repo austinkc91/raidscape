@@ -1378,7 +1378,7 @@
     id: 'ring_tide', name: 'Ring of Tides', short: 'RING OF TIDES', cat: 'armor', slot: 'ring',
     tier: 'lunar', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { magic: 18 },
     unique: true, stats: { manaBonus: 20, manaRegenBonus: 1.2, magicDamageMul: 0.08, manaCostReduction: 0.10 },
-    desc: 'A moonwater band that pools mana like the tide. +20 mana pool, +1.2 mana regen, +8% magic damage, -10% mana cost. Requires Magic 18.',
+    desc: 'A moonwater band that pools mana like the tide. +20 mana pool, +1.2 mana regen, +8% magic damage, -10% mana cost. With prayer off, 30% of incoming HP damage is turned to mana at 2 mana per HP absorbed, and a crystal ward soaks first. Requires Magic 18.',
   });
   addGear({
     id: 'ring_hunt', name: 'Ring of the Hunt', short: 'RING OF THE HUNT', cat: 'armor', slot: 'ring',

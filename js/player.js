@@ -389,6 +389,18 @@
     return true;
   };
 
+  // Ring of Tides mana ward (#35): eligibility is the exact ring-unique
+  // identity (paid socketed variants keep .base) actually worn at the ring
+  // slot with its Magic 18 requirement genuinely earned, so no other ring
+  // and no unearned copy can borrow the ward.
+  Player.prototype._hasTideWardGear = function () {
+    const ring = this.gearDefs && this.gearDefs.ring;
+    if (!ring) return false;
+    if ((ring.base || ring.id) !== 'ring_tide') return false;
+    if (RS.Equipment && RS.Equipment.meetsReq && !RS.Equipment.meetsReq(ring)) return false;
+    return true;
+  };
+
   // Roots only answer a deliberately planted hero: 0.75s of continuous
   // stillness, off cooldown and able to pay the stamina cost. Anything else
   // (moving, brief pauses, empty stamina) keeps true normal knockback.
@@ -458,9 +470,11 @@
     let hpDamage = final;
     let rootedGuard = false;
     let wardFullyConsumed = false;
+    let wardTookHit = false;
     if (this.buff && this.buff.kind === 'shield' && this.buff.shield > 0) {
       const absorbed = Math.min(this.buff.shield, final);
       this.buff.shield -= absorbed;
+      wardTookHit = absorbed > 0;
       hpDamage = final - absorbed;
       if (hpDamage <= 0) {
         RS.Render.spawnSparks(this.x, this.y - 10, 5, '#8fe6ff');
@@ -476,6 +490,23 @@
         this.buff = null;
         wardFullyConsumed = true;
         RS.Render.spawnFloat('WARD BROKEN', this.x, this.y - 46, '#c9b48a', 13);
+      }
+    }
+
+    // Ring of Tides mana ward (#35): a genuine ring-unique wearer with prayer
+    // genuinely off, no crystal ward absorption on this hit and a real raw hit
+    // converts up to 30% of the post-native-DR damage at exactly 2 mana per
+    // whole HP absorbed, paying only what the current mana pool affords. The
+    // remaining HP damage then flows through every native consequence -
+    // defence XP, knockback, audio, death - from the post-conversion value.
+    // A ward-soaked hit, active prayer, a zero raw hit, unmet Magic 18 or any
+    // other ring never spends mana; the cap keeps absorption below full.
+    if (amount > 0 && !this.prayerOn && !wardTookHit && this._hasTideWardGear()) {
+      const tideAbsorbed = Math.min(Math.floor(final * 0.30), Math.floor(this.mana / 2));
+      if (tideAbsorbed > 0) {
+        this.mana -= tideAbsorbed * 2;
+        hpDamage = final - tideAbsorbed;
+        RS.Render.spawnFloat('TIDE WARD -' + tideAbsorbed, this.x, this.y - 46, '#59c7e8', 13);
       }
     }
 
