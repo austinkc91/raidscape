@@ -2326,7 +2326,12 @@
   // No changes to world height/collision, POI positions, or weather state.
   const CONTINENT_SURFACES = {
     verdant:[TILE.moss,TILE.dirt,'#31563d','#75814c','#a69b72',0x8aa88b,.85],
-    storm:[TILE.stone,TILE.sand,'#596e70','#929780','#b4a181',0x90a9bc,.92],
+    // Storm flagship off-road is natural coastal ground, not flagstone: muted
+    // wet earth/mud base with moss and sand patches (8th slot = patch tiles).
+    // Wet-rock character comes from the gray earth tint + real rocks, never
+    // from the flagstone atlas cell. Trail recipe and atmosphere unchanged.
+    storm:[TILE.mud,TILE.mud,'#5a584e','#6e7a50','#b4a181',0x90a9bc,.92,
+      [TILE.mud,TILE.dirt,TILE.moss,TILE.sand]],
     frost:[TILE.plaster,TILE.dirt,'#dcebf1','#a5becd','#9cb1bf',0xb7d6e9,1.04],
     aurora:[TILE.slate,TILE.plaster,'#506575','#9ab5c2','#9fb0b9',0x83b8ce,.91],
     star:[TILE.slate,TILE.stone,'#3f4056','#777b94','#8f879e',0x8582ab,.86],
@@ -2383,7 +2388,14 @@
       _tn.r=((a[0]*(1-patch)+b[0]*patch)*(1-road)+c[0]*road)*v;
       _tn.g=((a[1]*(1-patch)+b[1]*patch)*(1-road)+c[1]*road)*v;
       _tn.b=((a[2]*(1-patch)+b[2]*patch)*(1-road)+c[2]*road)*v;
-      _tn.tile=style[0];_tn.tile2=road>.22?trail[1]:style[1];
+      if(style[7]){
+        // Natural patch recipe (Storm): low-frequency noise selects coherent
+        // mud/dirt/moss/sand ground patches. Same scratch object and two-tile
+        // model, so no per-node allocation and no extra draw calls.
+        const pick=style[7],sel=noise(x,y,660,91);
+        _tn.tile=pick[clamp((sel*pick.length)|0,0,pick.length-1)];
+      } else _tn.tile=style[0];
+      _tn.tile2=road>.22?trail[1]:style[1];
       _tn.altW=road>.22?Math.max(.4,road):patch*.75;
       return _tn;
     }
