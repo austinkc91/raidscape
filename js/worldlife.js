@@ -833,7 +833,7 @@
       (!w.campfireAt || !w.campfireAt(x, y, rad)));
   }
   function prismPathClear(w, x0, y0, x1, y1, rad) {
-    if (!w) return false;
+    if (!w || ![x0, y0, x1, y1, rad].every(Number.isFinite)) return false;
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 16);
     for (let j = 0; j <= n; j++) {
       const t = n ? j / n : 0;
@@ -841,27 +841,24 @@
     }
     return true;
   }
-  function prismEligibleDraws(combat) {
-    const out = [];
-    if (!combat || !combat.enemies) return out;
-    for (let i = 0; i < combat.enemies.length; i++) {
-      const en = combat.enemies[i];
-      if (!en || !en.alive || en.removed) continue;
-      if ((en.def && en.def.boss) || en.isWorldBoss || en.isRareSpawn ||
-          en.isSuperunique || en.isRivalRaider) continue;
-      // Only this event's genuinely attracted, still-patrolling ordinary actors.
-      if (en.state !== 'patrol' || !en._eventTarget) continue;
-      out.push({ actor: en, orig: en._eventTarget });
-    }
-    return out;
+  function prismOwnsTarget(actor, target, roster) {
+    return actor.alive && !actor.dead && !actor.removed && !actor._supplyDrop &&
+      actor._eventTarget === target && roster && roster.includes(actor);
   }
-  function placeAuroraPrism(ev) {
+  function prismEligibleDraw(entry) {
+    const a = entry.actor;
+    return prismOwnsTarget(a, entry.orig, state.combat.enemies) &&
+      a.state === 'patrol' && !(a.def && a.def.boss) && a.rank !== 'boss' &&
+      !a.isBoss && !a.isWorldBoss && !a.isRareSpawn && !a.isSuperunique && !a.isRivalRaider;
+  }
+  function placeAuroraPrism(ev, draws) {
     if (prismDiv) endPrismDiversion();
     const world = state.world, player = state.player;
     if (!ev || ev.type !== 'meteor' || !player || !world || world.isDungeon) return;
     if (!world.region || world.region.id !== 'aurora') return;
     if (!(world.w === 48000 && world.h === 32000)) return;
-    const cand = prismEligibleDraws(state.combat);
+    if (!ev.chest) return;
+    const cand = draws.filter(prismEligibleDraw);
     if (!cand.length) return;
     const pr = player.r || 16;
     // Deterministic bearing perpendicular to the mean draw direction — never
@@ -887,9 +884,9 @@
         if (!routeOk) continue;
         ev.prism = { x: x, y: y };
         prismDiv = {
-          ev: ev, world: world, phase: 'offered',
+          ev: ev, world: world, combat: state.combat, point: ev.prism, phase: 'offered',
           channelT: 0, windowT: 0,
-          entries: cand.map(function (c) { return { actor: c.actor, orig: c.orig, div: null }; }),
+          entries: cand,
         };
         return;
       }
@@ -898,19 +895,24 @@
   function updateAuroraPrism(dt, ev) {
     const pd = prismDiv;
     if (!pd) return;
-    if (pd.ev !== ev || !ev.prism) { endPrismDiversion(); return; }
+    if (pd.ev !== ev || ev.prism !== pd.point || ev.type !== 'meteor') { endPrismDiversion(); return; }
     const world = state.world, player = state.player;
     const indoor = !!(world && world.isDungeon);
     const stale = !state.active || !player || !player.alive || indoor ||
-      world !== pd.world || state.activeEvent !== ev ||
+      world !== pd.world || state.combat !== pd.combat || !ev.chest ||
+      ev.chest.state === 'empty' || ev.timer + dt >= ev.duration ||
       (state.raid && state.raid.state && state.raid.state !== 'active');
     if (stale) { endPrismDiversion(); return; }
     if (pd.phase === 'offered' || pd.phase === 'channeling') {
+      if (!pd.entries.some(e => e.orig.until > state.elapsed + dt && prismEligibleDraw(e))) {
+        endPrismDiversion();
+        return;
+      }
       const near = Math.hypot(player.x - ev.prism.x, player.y - ev.prism.y) <= 90;
       if (!near) { pd.channelT = 0; pd.phase = 'offered'; return; }
       pd.channelT += dt;
       pd.phase = 'channeling';
-      if (pd.channelT >= PRISM_CHANNEL) completePrismDiversion(ev);
+      if (pd.channelT >= PRISM_CHANNEL) completePrismDiversion(ev, dt);
       return;
     }
     if (pd.phase === 'diverting') {
@@ -918,18 +920,18 @@
       if (pd.windowT <= 0) endPrismDiversion();
     }
   }
-  function completePrismDiversion(ev) {
+  function completePrismDiversion(ev, dt) {
     const pd = prismDiv;
-    // Re-verify at completion: same exact drawn target object, alive, current
-    // combat roster, still patrolling. Engaged/foreign/dead actors stay put.
-    const live = [];
-    for (let i = 0; i < pd.entries.length; i++) {
-      const en = pd.entries[i], a = en.actor;
-      if (!a || !a.alive || a.removed || a.state !== 'patrol') continue;
-      if (a._eventTarget !== en.orig) continue;
-      if (!state.combat || !state.combat.enemies || state.combat.enemies.indexOf(a) < 0) continue;
-      live.push(en);
-    }
+    const pr = state.player.r || 16;
+    const { x, y } = pd.point;
+    // The patrol can move or lose its meteor target during attunement.
+    // Check both legs again, individually for every actor we redirect.
+    if (!prismPathClear(pd.world, ev.x, ev.y, x, y, pr)) { endPrismDiversion(); return; }
+    const live = pd.entries.filter(function (entry) {
+      const a = entry.actor;
+      return prismEligibleDraw(entry) && entry.orig.until > state.elapsed + dt &&
+        prismPathClear(pd.world, a.x, a.y, x, y, a.r || pr);
+    });
     pd.channelT = 0;
     if (!live.length) { endPrismDiversion(); return; }
     for (let i = 0; i < live.length; i++) {
@@ -947,15 +949,19 @@
   function endPrismDiversion() {
     const pd = prismDiv;
     if (!pd) return;
-    if (pd.phase === 'diverting') {
+    if (pd.phase === 'diverting' && state.combat === pd.combat) {
+      // Dungeon entry parks the live overworld roster on Combat._outer.
+      const outer = pd.combat._outer;
+      const roster = state.world === pd.world ? pd.combat.enemies :
+        (outer && outer.world === pd.world ? outer.enemies : null);
       for (let i = 0; i < pd.entries.length; i++) {
         const en = pd.entries[i], a = en.actor;
         // Restore the exact prior target only while this diversion still owns
         // the override — never clobber a distinct subsequent target.
-        if (a && !a.removed && en.div && a._eventTarget === en.div) a._eventTarget = en.orig;
+        if (en.div && prismOwnsTarget(a, en.div, roster)) a._eventTarget = en.orig;
       }
     }
-    if (pd.ev) pd.ev.prism = null;
+    if (pd.ev.prism === pd.point) pd.ev.prism = null;
     prismDiv = null;
   }
 
@@ -1069,7 +1075,9 @@
         chest = state.lootSys.spawnEventChest(spot.x, spot.y, 'Fallen Starfall Cache', 3);
       }
       // Draw nearby camp enemies (never spawn monsters out of thin air around the player!)
-      let drawn = 0;
+      // Record only targets assigned by this strike. Supply crates share
+      // _eventTarget and can refresh their own assignments independently.
+      const draws = [];
       if (state.combat && state.combat.enemies) {
         const list = state.combat.enemies;
         for (let i = 0; i < list.length; i++) {
@@ -1077,13 +1085,14 @@
           if (!en || !en.alive || en.isWorldBoss || en.isRareSpawn) continue;
           const d = Math.hypot(en.x - spot.x, en.y - spot.y);
           if (d <= 1850) {
+            if (en._supplyDrop && state.world.region?.id === 'aurora') continue;
             const ang = Math.atan2(en.y - spot.y, en.x - spot.x);
             en._eventTarget = {
               x: spot.x + Math.cos(ang) * (75 + (i % 5) * 26),
               y: spot.y + Math.sin(ang) * (75 + (i % 5) * 26),
               until: state.elapsed + 85,
             };
-            drawn++;
+            draws.push({ actor: en, orig: en._eventTarget, div: null });
           }
         }
       }
@@ -1097,11 +1106,11 @@
         duration: 95,
         chest: chest,
         color: '#ffbe4d',
-        drawn: drawn,
+        drawn: draws.length,
       };
       // 35aurora: optional Aurora-only side prism for this real cache (never
       // a fake beacon: requires verified geometry plus a legal drawn actor).
-      placeAuroraPrism(state.activeEvent);
+      placeAuroraPrism(state.activeEvent, draws);
       if (RS.Render) {
         RS.Render.spawnExplosion(spot.x, spot.y, 130, true);
         RS.Render.burstEmbers(spot.x, spot.y, 28);
@@ -1521,6 +1530,7 @@
   }
 
   function startRaid(opts) {
+    endPrismDiversion();
     ensureWeatherParticles();
     state.active = true;
     state.world = opts.world || null;
