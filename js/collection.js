@@ -2695,7 +2695,9 @@
         actHtml = '<div class="clue-active-box" style="--cc:' + meta.color + '">' +
           '<div class="cab-head"><strong>ACTIVE ' + meta.name.toUpperCase() + ' CLUE</strong><span>Step ' + ((act.step || 0) + 1) + ' of ' + act.steps.length + ' · ' + st.name + '</span></div>' +
           '<div class="cab-riddle">"' + st.riddle + '"</div>' +
-          '<div class="cab-foot">Deploy into a raid and follow the golden X on your minimap, then press DIG (G).</div>' +
+          '<div class="cab-foot">' +
+            (act.trailKind === 'ordinary-regional' && act.regionId === 'storm' ? 'Deploy to Stormfang Coast' : 'Deploy into a raid') +
+            ' and follow the golden X on your minimap, then press DIG (G).</div>' +
         '</div>';
       }
 
