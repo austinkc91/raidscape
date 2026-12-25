@@ -4330,7 +4330,22 @@
       if (!readJournal._seen[note.id]) { readJournal._seen[note.id] = true; first = true; }
     }
     const xpAwarded = first ? (note.xp || 0) : 0;
-    if (first && xpAwarded > 0 && RS.Skills) RS.Skills.addXp('scavenging', xpAwarded);
+    // The real Scavenging credited delta (after the native region/diary
+    // multipliers, the level cap clamp and the stored 0.1 rounding) is the
+    // only amount the float and the journal modal may ever report. addXp
+    // returns the level delta, not the XP, so measure the stored skill xp
+    // before/after the grant instead.
+    let creditedXp = 0;
+    if (first && xpAwarded > 0 && RS.Skills) {
+      if (typeof RS.Skills.xp === 'function') {
+        const xpBefore = RS.Skills.xp('scavenging');
+        RS.Skills.addXp('scavenging', xpAwarded);
+        creditedXp = Math.round((RS.Skills.xp('scavenging') - xpBefore) * 10) / 10;
+      } else {
+        RS.Skills.addXp('scavenging', xpAwarded);
+        creditedXp = xpAwarded; // no observable delta source: keep nominal
+      }
+    }
     if (first && RS.Collection && RS.Collection.onLootContainer) RS.Collection.onLootContainer();
     // Lore rewards are once per profile. Retry the trail on reread if a
     // previous read was blocked by another clue. startRegionalClue guards
@@ -4353,11 +4368,14 @@
     RS.Audio.loreRead(first);
     RS.Render.spawnGlint(c.x, c.y - 30, '#ffd166');
     RS.Render.spawnSparks(c.x, c.y - 24, first ? 8 : 4, first ? '#ffe08a' : '#c9b48a');
-    if (first && xpAwarded > 0) RS.Render.spawnFloat('+' + xpAwarded + ' XP', c.x, c.y - 54, '#ffe066', 13);
+    if (first && creditedXp > 0) RS.Render.spawnFloat('+' + creditedXp + ' XP', c.x, c.y - 54, '#ffe066', 13);
+    // info.xp keeps the nominal note XP (the consumer uses it to tell a
+    // genuine clue-only note from a zero-credited XP-bearing note); the
+    // third argument is the actual credited delta shown to the player.
     RS.LootUI.openLore({
       id: note.id, title: note.title, text: note.text,
       source: c.source || note.source || '', xp: note.xp || 0,
-    }, first, xpAwarded);
+    }, first, creditedXp);
   };
 
   // Does the pack hold at least one Iron Key?
