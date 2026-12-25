@@ -659,7 +659,8 @@
     // 3. Teleporter: blink to a clear flanking spot near the player every ~5.5s.
     if (hasAffix(enemy, 'teleporter')) {
       enemy._blinkCd -= dt;
-      if (enemy._blinkCd <= 0 && dist > 110 && dist < 540 && enemy.windup < 0) {
+      if (enemy._blinkCd <= 0 && dist > 110 && dist < 540 && enemy.windup < 0 &&
+          !(world && world.campfireAt && world.campfireAt(p.x, p.y))) {
         const baseAng = Math.atan2(dy, dx) + Math.PI + (Math.random() - 0.5) * 1.4;
         const targetDist = 88 + Math.random() * 48;
         let bx = p.x + Math.cos(baseAng) * targetDist;
