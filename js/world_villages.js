@@ -592,6 +592,14 @@
       return { x: f.x + lx * cs - ly * sn, y: f.y + lx * sn + ly * cs };
     };
     const FENCE_SPAN = 114;
+    // Redrock Supply Garden: a deliberate second southwest field gateway gives
+    // the garden a second walkable direction - a short forage detour toward
+    // the nearby Ranarr patch and a retreat line if chased. Only the exact
+    // intended southwest fence segment is omitted; every other fence side, the
+    // existing north opening and the southeast block stay untouched.
+    const extraOpenings = f.id === 'redrock_herb_plot'
+      ? [{ x: -65, y: ry, r: 62 }]
+      : [];
     function addFenceSide(sx, sy, dx, dy, len, sideRot, hasGate) {
       const n = Math.max(1, Math.round(len / FENCE_SPAN));
       const step = len / n;
@@ -602,6 +610,12 @@
           const ddx = lx - gx, ddy = ly - gy;
           if (ddx * ddx + ddy * ddy < 86 * 86) continue;
         }
+        let skip = false;
+        for (let g = 0; g < extraOpenings.length && !skip; g++) {
+          const odx = lx - extraOpenings[g].x, ody = ly - extraOpenings[g].y;
+          if (odx * odx + ody * ody < extraOpenings[g].r * extraOpenings[g].r) skip = true;
+        }
+        if (skip) continue;
         const wp = toW(lx, ly);
         const fcs = Math.abs(Math.cos(sideRot)), fsn = Math.abs(Math.sin(sideRot));
         const hw = 48 * fcs + 11 * fsn;
@@ -619,6 +633,15 @@
     addFenceSide(-rx,  ry, 1, 0, rx * 2, rot, gate === 'north' || gate === 'south');
     addFenceSide( rx, -ry, 0, 1, ry * 2, rot + Math.PI / 2, gate === 'east' || gate === 'west');
     addFenceSide(-rx, -ry, 0, 1, ry * 2, rot + Math.PI / 2, gate === 'east' || gate === 'west');
+    if (extraOpenings.length) {
+      // Modest native gateway marker beside the new southwest opening, set
+      // well clear of the lane so it never obstructs the route.
+      const mp = toW(-108, ry + 18);
+      safeAddPropWithCollider(world, 'props/town-lamppost', mp.x, mp.y, 1.0, {
+        rot: 0,
+        shadow: { rx: 16, ry: 9, ox: 2, oy: 4, alpha: 0.26 },
+      }, { x: mp.x, y: mp.y, r: 12 }, 6);
+    }
   }
 
   function faceToRot(face) {
