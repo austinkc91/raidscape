@@ -749,13 +749,18 @@
       if (!northlightSegmentClear(world, joins[i], near, 75)) return false;
       approaches.push([joins[i], near]);
     }
-    // Non-solid resources and containers bypass isBlocked. Measure their
-    // live centers against the entire ring and each near arm, including joins.
+    // Non-solid resources and containers bypass isBlocked. Keep their
+    // physical edges at least 69 units from the ring and near arms.
     for (const items of [world.nodes, world.containers]) {
       if (!Array.isArray(items)) return false;
       for (const item of items) {
-        if (!Number.isFinite(item?.x) || !Number.isFinite(item.y) ||
-            runtime.localDistanceToPath(approaches, item.x, item.y) <= 69) return false;
+        if (!Number.isFinite(item?.x) || !Number.isFinite(item.y)) return false;
+        const distance = runtime.localDistanceToPath(approaches, item.x, item.y);
+        if (item.solid) {
+          if (distance <= 69) return false;
+        } else if (!Number.isFinite(item.r) || item.r < 0 || distance - item.r < 69) {
+          return false;
+        }
       }
     }
     // Clip only the final 165u endpoints to the exact joins, retain every
