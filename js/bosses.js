@@ -940,7 +940,7 @@
         // Shared signature-group record: FRACTURE MASTERY is only evaluated
         // when this COMPLETE group resolves (every lane), never per lane.
         const grp = {
-          total: cnt, resolved: 0, awarded: false,
+          total: cnt, resolved: 0, awarded: false, world: world,
           sx: p.x - ux * len / 2, sy: p.y - uy * len / 2,
           angle: ang, spacing: spacing, len: len, hw: hw,
         };
@@ -1115,7 +1115,10 @@
         fr.resolved += 1;
         if (fr.resolved >= fr.total) {
           const owner = tg.owner;
-          if (owner && owner.alive && !owner.removed) {
+          const world = fr.world;
+          if (owner && owner.alive && !owner.removed && combat.enemies.includes(owner) &&
+              world && world === ctx.world && world === combat.world &&
+              !(world.campfireAt && world.campfireAt(p.x, p.y))) {
             const aux = Math.cos(fr.angle), auy = Math.sin(fr.angle);
             const along = (p.x - fr.sx) * aux + (p.y - fr.sy) * auy;
             const across = -(p.x - fr.sx) * auy + (p.y - fr.sy) * aux;
