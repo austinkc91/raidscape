@@ -1050,48 +1050,85 @@
   // already-running curse and never spawns anything new.
   function stormCoastalForkSpot(world, player) {
     if (!world || world.isDungeon || !world.region || world.region.id !== 'storm') return null;
-    if (!player || typeof player.x !== 'number' || typeof player.y !== 'number') return null;
+    if (!player || !Number.isFinite(player.x) || !Number.isFinite(player.y) || player.alive === false) return null;
     if (typeof player.hp === 'number' && player.hp <= 0) return null;
     const R = typeof RS !== 'undefined' ? RS : null;
-    if (!R || !R.ContinentRuntime || typeof R.ContinentRuntime.localDistanceToPath !== 'function' ||
+    const runtime = R && R.ContinentRuntime;
+    if (!runtime || typeof runtime.localDistanceToPath !== 'function' || typeof runtime.getProfile !== 'function' ||
         !R.DangerZones || typeof R.DangerZones.resolve !== 'function') return null;
-    const routes = Array.isArray(world.transitRoutes) ? world.transitRoutes : [];
-    const fork = routes.find(function (r) { return r && r.id === 'storm-siren-salt-lantern-fork'; });
-    if (!fork || !Array.isArray(fork.junction) || fork.junction.length < 2) return null;
-    const jx = fork.junction[0], jy = fork.junction[1];
-    if (!isFinite(jx) || !isFinite(jy)) return null;
+    const profile = world.continentProfile;
+    if (!profile || profile !== runtime.getProfile('storm') || profile !== world.region.continentProfile) return null;
+    const unique = (items, id) => {
+      const matches = Array.isArray(items) && items.filter(item => item && item.id === id);
+      return matches && matches.length === 1 ? matches[0] : null;
+    };
+    const authored = unique(profile.transitRoutes, 'storm-siren-salt-lantern-fork');
+    const fork = authored && unique(world.transitRoutes, authored.id);
+    if (!fork || authored.fromLandmarkId !== 'storm-landmark' || authored.destinationPlaceId !== 'storm-extract' ||
+        fork.fromLandmarkId !== authored.fromLandmarkId || fork.destinationPlaceId !== authored.destinationPlaceId) return null;
+
+    // Validate whole polylines (including sparse slots) before measuring clearance.
+    const point = q => Array.isArray(q) && q.length === 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]);
+    const same = (a, b) => point(a) && point(b) && a[0] === b[0] && a[1] === b[1];
+    const path = pts => Array.isArray(pts) && pts.length >= 2 && Array.from(pts).every(point);
+    if (!same(fork.junction, authored.junction)) return null;
+    const [jx, jy] = authored.junction;
     if (Math.hypot(player.x - jx, player.y - jy) > 450) return null;
-    const exposed = fork.exposed && Array.isArray(fork.exposed.points) ? fork.exposed.points : null;
-    const sheltered = fork.sheltered && Array.isArray(fork.sheltered.points) ? fork.sheltered.points : null;
-    if (!exposed || exposed.length < 2 || !sheltered || sheltered.length < 2) return null;
-    // Re-check the authoritative resolved fork membership: both legs must
-    // really start at the junction, and the exposed leg must really be
-    // mounted in the live world's path network.
-    const e0 = exposed[0], s0 = sheltered[0];
-    if (!Array.isArray(e0) || !Array.isArray(s0) || e0.length < 2 || s0.length < 2) return null;
-    if (e0[0] !== jx || e0[1] !== jy || s0[0] !== jx || s0[1] !== jy) return null;
-    const paths = Array.isArray(world.paths) ? world.paths : [];
-    const mounted = paths.some(function (p) {
-      return Array.isArray(p) && p.length === exposed.length &&
-        exposed.every(function (q, i) { return Array.isArray(p[i]) && p[i][0] === q[0] && p[i][1] === q[1]; });
-    });
-    if (!mounted) return null;
-    const zones = Array.isArray(world.zones) ? world.zones : [];
+    const exposed = fork.exposed?.points, sheltered = fork.sheltered?.points;
+    const nominal = authored.nominalPoints, inland = authored.shelteredPoints;
+    const legs = [exposed, sheltered, nominal, inland];
+    if (!legs.every(leg => path(leg) && same(leg[0], authored.junction)) ||
+        sheltered.length !== inland.length || !sheltered.every((q, i) => same(q, inland[i]))) return null;
+
+    const zones = world.zones;
+    const end = nominal[nominal.length - 1];
+    const at = (item, q) => item && item.x === q[0] && item.y === q[1];
+    if (!same(exposed[exposed.length - 1], end) || !same(sheltered[sheltered.length - 1], end) ||
+        ![profile.places, profile.zones, zones].every(items => at(unique(items, fork.destinationPlaceId), end))) return null;
+    const origin = unique(profile.places, fork.fromLandmarkId);
+    if (!origin || !point([origin.x, origin.y])) return null;
+    const start = [origin.x, origin.y];
+    // The builder mounts the resolved coastal array itself. Inland segments
+    // and the approach may span several authored roads in either direction.
+    if (!Array.isArray(world.paths) || !world.paths.includes(exposed)) return null;
+    const approach = [start, ...inland];
+    const hasSegment = (roads, a, b) => roads.some(road =>
+      road !== exposed && Array.isArray(road) && road.some((q, j) =>
+        same(q, a) && (same(road[j - 1], b) || same(road[j + 1], b))));
+    for (const source of [profile, world]) {
+      if (!at(unique(source.landmarks, fork.fromLandmarkId), start) || !Array.isArray(source.paths)) return null;
+      for (let i = 1; i < approach.length; i++) {
+        if (!hasSegment(source.paths, approach[i - 1], approach[i])) return null;
+      }
+    }
+    // Reject in-place edits to the shared coastal geometry using the
+    // resolver's recorded length and nominal corridor.
+    let length = 0;
+    for (let i = 1; i < exposed.length; i++) {
+      const a = exposed[i - 1], b = exposed[i];
+      const segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const offset = runtime.localDistanceToPath([nominal], b[0], b[1]);
+      if (!Number.isFinite(segment) || !segment || !Number.isFinite(offset) || offset > 330.1) return null;
+      length += segment;
+    }
+    if (!Number.isFinite(length) || length !== fork.exposed.length) return null;
+
     const portals = Array.isArray(world.containers) ? world.containers.filter(function (c) { return c && c.portal; }) : [];
     let best = null, bestDelta = Infinity;
     for (let i = 0; i < exposed.length; i++) {
       const q = exposed[i];
-      if (!Array.isArray(q) || q.length < 2 || !isFinite(q[0]) || !isFinite(q[1])) continue;
       const d = Math.hypot(q[0] - player.x, q[1] - player.y);
       if (d < 1500 || d > 3400) continue;
-      if (R.ContinentRuntime.localDistanceToPath([sheltered], q[0], q[1]) < 1150) continue;
+      const clearance = runtime.localDistanceToPath([sheltered], q[0], q[1]);
+      if (!Number.isFinite(clearance) || clearance < 1150) continue;
       if (typeof world.isBlocked === 'function' && world.isBlocked(q[0], q[1], 44)) continue;
       if (typeof world.campfireAt === 'function' && world.campfireAt(q[0], q[1], 160)) continue;
       const tier = R.DangerZones.resolve(q[0], q[1], world.dangerZones);
       if (!tier || tier.name !== 'mid') continue;
       let ok = true;
       for (const z of zones) {
-        if (Math.hypot(q[0] - z.x, q[1] - z.y) <= z.radius + 1060) { ok = false; break; }
+        if (!z || !Number.isFinite(z.x) || !Number.isFinite(z.y) || !Number.isFinite(z.radius) ||
+            Math.hypot(q[0] - z.x, q[1] - z.y) <= z.radius + 1060) { ok = false; break; }
       }
       if (ok) for (const c of portals) {
         if (Math.hypot(q[0] - c.x, q[1] - c.y) <= 1060) { ok = false; break; }
