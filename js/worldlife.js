@@ -2635,18 +2635,47 @@
       }
     }
 
-    // 2c. 35storm Crosswind Guard: the fixed flank-or-wait warning pinned
-    // above the bound storm relic guardian while its opening winds up.
+    // 2c. Project the locked cast onto the ground, even if its label is offscreen.
     const cwGuard = sirenCrosswind;
     if (cwGuard && cwGuard.guardian && cwGuard.guardian.alive) {
+      const cwpulse = 0.5 + 0.5 * Math.sin(time * 6.4);
+      const origin = proj(cwGuard.x, cwGuard.y, 0);
+      if (origin) {
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        // Sample both flanks as well as the arc to follow terrain in 3D.
+        // Consume each projection immediately because screenAt reuses its output.
+        const left = cwGuard.yaw - CROSSWIND.halfAngle;
+        const right = cwGuard.yaw + CROSSWIND.halfAngle;
+        function edgePoint(angle, radius) {
+          const pt = proj(cwGuard.x + Math.cos(angle) * radius,
+                          cwGuard.y + Math.sin(angle) * radius, 0);
+          if (!pt) return false;
+          ctx.lineTo(pt.x, pt.y);
+          return true;
+        }
+        const steps = use3D ? 12 : 1;
+        let valid = true;
+        for (let i = 1; valid && i <= steps; i++) valid = edgePoint(left, CROSSWIND.range * i / steps);
+        for (let i = 1; valid && i <= 24; i++) valid = edgePoint(left + (right - left) * i / 24, CROSSWIND.range);
+        for (let i = steps - 1; valid && i > 0; i--) valid = edgePoint(right, CROSSWIND.range * i / steps);
+        if (valid) {
+          ctx.closePath();
+          ctx.save();
+          ctx.lineJoin = 'round';
+          ctx.fillStyle = 'rgba(41, 177, 255, ' + (0.22 + cwpulse * 0.1).toFixed(3) + ')';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(4, 25, 48, 0.9)';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          ctx.strokeStyle = '#a5f5ff';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
       const cwp = proj(cwGuard.x, cwGuard.y, 46);
       if (cwp && cwp.x >= -80 && cwp.x <= W + 80 && cwp.y >= -80 && cwp.y <= H + 80) {
-        const cwpulse = 0.5 + 0.5 * Math.sin(time * 6.4);
-        ctx.strokeStyle = 'rgba(127, 212, 255, ' + (0.55 + cwpulse * 0.35).toFixed(3) + ')';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(cwp.x, cwp.y + 10, 30 + cwpulse * 6, 14 + cwpulse * 4, 0, 0, TAU);
-        ctx.stroke();
         ctx.font = '700 11px Georgia, serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#eaffff';
