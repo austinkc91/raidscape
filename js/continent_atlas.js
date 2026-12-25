@@ -326,11 +326,14 @@
       if(selected===startId){routeRow.textContent='No travel needed — '+here.name+' is this map\u2019s starting region.';routeRow.dataset.state='here';return;}
       const plan=G.routePlan(startId,selected);
       if(plan.ok&&plan.steps.length){
-        const first=plan.steps[0];
-        const link=G.travelLinks(startId).find(l=>l.routeId===first.routeId&&l.destination===first.destination);
-        const name=link?link.name:(first.kind==='ferry'?'Ferry':'Trail');
-        const more=plan.steps.length-1;
-        routeRow.textContent='Route: '+name+(more>0?' \u00b7 then '+more+' more step'+(more>1?'s':''):' \u00b7 direct');
+        // Complete compact ordered itinerary: every real BFS leg, labelled by
+        // its native authored gate from live travelLinks (labels already carry
+        // each destination, so names are never duplicated). Never invented.
+        const legs=plan.steps.map(step=>{
+          const link=G.travelLinks(step.source).find(l=>l.routeId===step.routeId&&l.destination===step.destination);
+          return link?link.name:(step.kind==='ferry'?'Ferry':'Trail');
+        });
+        routeRow.textContent='Route: '+legs.join(' \u2192 ')+(legs.length===1?' \u00b7 direct':'');
         routeRow.dataset.state='route';
       }else if(plan.blocked){
         routeRow.textContent='Blocked \u2014 '+plan.blocked.reason;
