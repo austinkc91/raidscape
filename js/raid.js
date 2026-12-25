@@ -224,10 +224,44 @@
     if (!same(fork.junction, authored.junction)) return null;
     const exposed = fork.exposed && fork.exposed.points;
     const sheltered = fork.sheltered && fork.sheltered.points;
-    if (!path(exposed) || !path(sheltered) || !same(exposed[0], authored.junction) || !same(sheltered[0], authored.junction)) return null;
-    const end = exposed[exposed.length - 1];
-    if (!same(sheltered[sheltered.length - 1], end)) return null;
-    if (!Array.isArray(world.paths) || !world.paths.includes(exposed) || !world.paths.includes(sheltered)) return null;
+    const nominal = authored.nominalPoints, inland = authored.shelteredPoints;
+    const legs = [exposed, sheltered, nominal, inland];
+    if (!legs.every(leg => path(leg) && same(leg[0], authored.junction)) ||
+        sheltered.length !== inland.length || !sheltered.every((q, i) => same(q, inland[i]))) return null;
+
+    const zones = world.zones;
+    const end = nominal[nominal.length - 1];
+    const at = (item, q) => item && item.x === q[0] && item.y === q[1];
+    if (!same(exposed[exposed.length - 1], end) || !same(sheltered[sheltered.length - 1], end) ||
+        ![profile.places, profile.zones, zones].every(items => at(unique(items, fork.destinationPlaceId), end))) return null;
+    const origin = unique(profile.places, fork.fromLandmarkId);
+    if (!origin || !point([origin.x, origin.y])) return null;
+    const start = [origin.x, origin.y];
+    // The builder mounts the resolved coastal array itself. Inland segments
+    // and the approach may span several authored roads in either direction.
+    if (!Array.isArray(world.paths) || !world.paths.includes(exposed)) return null;
+    const approach = [start, ...inland];
+    const hasSegment = (roads, a, b) => roads.some(road =>
+      road !== exposed && Array.isArray(road) && road.some((q, j) =>
+        same(q, a) && (same(road[j - 1], b) || same(road[j + 1], b))));
+    for (const source of [profile, world]) {
+      if (!at(unique(source.landmarks, fork.fromLandmarkId), start) || !Array.isArray(source.paths)) return null;
+      for (let i = 1; i < approach.length; i++) {
+        if (!hasSegment(source.paths, approach[i - 1], approach[i])) return null;
+      }
+    }
+    // Reject in-place edits to the shared coastal geometry using the
+    // resolver's recorded length and nominal corridor.
+    let length = 0;
+    for (let i = 1; i < exposed.length; i++) {
+      const a = exposed[i - 1], b = exposed[i];
+      const segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const offset = runtime.localDistanceToPath([nominal], b[0], b[1]);
+      if (!Number.isFinite(segment) || !segment || !Number.isFinite(offset) || offset > 330.1) return null;
+      length += segment;
+    }
+    if (!Number.isFinite(length) || length !== fork.exposed.length) return null;
+
     return { runtime, exposed, sheltered };
   }
 
@@ -297,35 +331,50 @@
     return null;
   }
 
-  // Translate one native wave foe onto the relocated venue: the wave itself
-  // was constructed at the original logical origin (exact native draws), so
-  // only the physical body, home and patrol waypoints move, contracting
-  // deterministically toward the new legal home when terrain objects.
-  function relocateShrineFoe(world, enc, en) {
-    const dx = enc.x - enc._originX, dy = enc.y - enc._originY;
-    const r = en.r || 24;
-    let x = en.x + dx, y = en.y + dy;
-    for (let t = 0; t < 24 && world.isBlocked(x, y, r); t++) { x += (enc.x - x) * 0.2; y += (enc.y - y) * 0.2; }
-    en.x = x; en.y = y;
-    en.homeX = x; en.homeY = y;
-    const wps = en.waypoints;
-    if (wps && wps.length) {
-      const out = [];
-      for (let i = 0; i < wps.length; i++) {
-        let wx = wps[i].x + dx, wy = wps[i].y + dy;
-        for (let t = 0; t < 24; t++) {
-          if (!world.isBlocked(wx, wy, r + 12) && segClearR(world, x, y, wx, wy, r + 12)) break;
-          wx += (x - wx) * 0.25; wy += (y - wy) * 0.25;
-        }
-        if (world.isBlocked(wx, wy, r + 12) || !segClearR(world, x, y, wx, wy, r + 12)) {
-          // Deterministic ring fallback inside the radius-170 cleared venue.
-          const ang = i * 2.4;
-          wx = x + Math.cos(ang) * (r + 60); wy = y + Math.sin(ang) * (r + 60);
-        }
-        out.push({ x: wx, y: wy });
+  // Keep the original roll, then try nearby offsets without drawing again.
+  // Check the live terrain even inside the initially clear shrine footprint.
+  function shrineSpot(world, enc, spot, radius) {
+    const dx = spot.x - enc._originX, dy = spot.y - enc._originY;
+    const clear = (x, y) => !world.isBlocked(x, y, Math.max(48, radius)) &&
+      !(world.campfireAt && world.campfireAt(x, y, 160)) &&
+      segClearR(world, enc.x, enc.y, x, y, radius);
+    const x = enc.x + dx, y = enc.y + dy;
+    if (clear(x, y)) return { x, y };
+    const start = Math.atan2(dy, dx);
+    for (const distance of [72, 96, 56]) {
+      for (let i = 0; i < 16; i++) {
+        const angle = start + i * Math.PI / 8;
+        const px = enc.x + distance * Math.cos(angle), py = enc.y + distance * Math.sin(angle);
+        if (clear(px, py)) return { x: px, y: py };
       }
-      en.waypoints = out;
     }
+    // Only use the shrine center if it still passes the same live checks.
+    return clear(enc.x, enc.y) ? { x: enc.x, y: enc.y } : null;
+  }
+
+  function relocateShrineFoe(world, enc, en) {
+    const r = en.r || 24;
+    const home = shrineSpot(world, enc, en, r + 12);
+    if (!home) return false;
+    en.x = en.homeX = en.lastSeenX = en.windupX = home.x;
+    en.y = en.homeY = en.lastSeenY = en.windupY = home.y;
+    for (const wp of en.waypoints || []) {
+      let x = enc.x + (wp.x - enc._originX), y = enc.y + (wp.y - enc._originY);
+      // Home is already clear at patrol radius, including the segment start.
+      wp.x = home.x;
+      wp.y = home.y;
+      for (let i = 0; i < 24; i++) {
+        if (!(world.campfireAt && world.campfireAt(x, y, r + 20)) &&
+            segClearR(world, home.x, home.y, x, y, r + 12)) {
+          wp.x = x;
+          wp.y = y;
+          break;
+        }
+        x += (home.x - x) * 0.25;
+        y += (home.y - y) * 0.25;
+      }
+    }
+    return true;
   }
 
   function spawnEncounterEnemy(world, combat, kind, x, y, rng, rank, extra) {
@@ -357,6 +406,7 @@
         en.hp = en.maxHp;
       }
     }
+    if (extra?.shrine?._originX != null && !relocateShrineFoe(world, extra.shrine, en)) return null;
     combat.enemies.push(en);
     return en;
   }
@@ -851,11 +901,10 @@
     const shrineTheme = shrineThemeFor(world, nativeX, nativeY);
     const wave1Kinds = shrineTheme.kinds;
     for (let i = 0; i < 3; i++) {
-      const en = spawnEncounterEnemy(world, combat, wave1Kinds[i % wave1Kinds.length], nativeX, nativeY, rng, null, { encounterId: enc.id, wave: 1 });
+      const en = spawnEncounterEnemy(world, combat, wave1Kinds[i % wave1Kinds.length], nativeX, nativeY, rng, null, { encounterId: enc.id, wave: 1, shrine: enc });
       if (en) {
         en.state = 'combat';
         if (player) { en.lastSeenX = player.x; en.lastSeenY = player.y; }
-        if (enc._originX != null) relocateShrineFoe(world, enc, en);
         enc.waveEnemies.push(en);
       }
     }
@@ -1000,11 +1049,10 @@
               const wave2Theme = shrineThemeFor(world, wave2NativeX, wave2NativeY);
               const wave2Kinds = wave2Theme.finalKinds;
               for (let k = 0; k < 3; k++) {
-                const en = spawnEncounterEnemy(world, combat, wave2Kinds[k % wave2Kinds.length], wave2NativeX, wave2NativeY, rng, k === 0 ? 'elite' : null, { encounterId: enc.id, wave: 2 });
+                const en = spawnEncounterEnemy(world, combat, wave2Kinds[k % wave2Kinds.length], wave2NativeX, wave2NativeY, rng, k === 0 ? 'elite' : null, { encounterId: enc.id, wave: 2, shrine: enc });
                 if (en) {
                   en.state = 'combat';
                   if (player) { en.lastSeenX = player.x; en.lastSeenY = player.y; }
-                  if (enc._originX != null) relocateShrineFoe(world, enc, en);
                   enc.waveEnemies.push(en);
                 }
               }
@@ -1020,17 +1068,6 @@
                 const chestNativeX = enc._originX != null ? enc._originX : enc.x;
                 const chestNativeY = enc._originY != null ? enc._originY : enc.y;
                 const spot = findOpenSpotNear(world, chestNativeX, chestNativeY, 44, 96, rng);
-                if (enc._originX != null) {
-                  // Native chest draw happened at the original origin; move the
-                  // physical chest onto the venue, contracting deterministically
-                  // until it is body-clear and reachable from the shrine.
-                  const cdx = enc.x - enc._originX, cdy = enc.y - enc._originY;
-                  let ccx = spot.x + cdx, ccy = spot.y + cdy;
-                  for (let t = 0; t < 24 && (world.isBlocked(ccx, ccy, 26) || !segClearR(world, enc.x, enc.y, ccx, ccy, 25)); t++) {
-                    ccx += (enc.x - ccx) * 0.2; ccy += (enc.y - ccy) * 0.2;
-                  }
-                  spot.x = ccx; spot.y = ccy;
-                }
                 const chest = makeEncounterContainer(world, {
                   id: 'shrine_reward_' + Date.now(),
                   type: 'locker',
@@ -1047,8 +1084,14 @@
                     { id: 'ore', count: 2 },
                   ],
                 });
-                lootSys.containers.push(chest);
-                enc.rewardChest = chest;
+                // Roll contents at the native origin before moving the reward.
+                const venue = enc._originX != null ? shrineSpot(world, enc, spot, 25) : spot;
+                if (venue) {
+                  chest.x = venue.x;
+                  chest.y = venue.y;
+                  lootSys.containers.push(chest);
+                  enc.rewardChest = chest;
+                }
               }
               if (RS.Render) {
                 RS.Render.burstEmbers(enc.x, enc.y, 24);
