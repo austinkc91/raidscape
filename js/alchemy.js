@@ -660,7 +660,86 @@
         }
       }
     }
-    return { monsters: monsters, chests: chests, recipes: recipes };
+    return { monsters: monsters, chests: chests, recipes: recipes, gathering: getGatheringSources(itemId) };
+  }
+
+  // ---------------------------------------------------- Native Gathering Sources
+  // Truthful "where does this item actually come from" view for the Item Wiki.
+  // The ONLY authorities are the live native harvest definitions
+  // (RS.Loot.NODE_TYPES), the legacy biome list (RS.Biomes.list) and the
+  // currently installed continent profiles (RS.Regions.list +
+  // RS.ContinentRuntime.gate). There is deliberately no item registry here:
+  // every row is derived from whatever the running build actually defines, so
+  // a new gatherable item appears the moment its native definition does.
+  // Gate state is re-evaluated on every read — nothing is cached — and no
+  // region, gate, save or node is mutated here.
+  //
+  // Every location is availability:'possible'. Real world generation seeds
+  // nodes per run, so a listed source is a place the item CAN be gathered
+  // from, never a guarantee and never coordinates. Level/tool requirements
+  // are separate from region access: meeting a skill requirement does not
+  // open a locked continent, and vice versa.
+  function getGatheringSources(itemId) {
+    if (typeof itemId !== 'string' || !itemId) return [];
+    const NODE_TYPES = (RS.Loot && RS.Loot.NODE_TYPES) || {};
+    let row = null;
+    // Exact itemId match against every native harvest tier. Affixed/forged
+    // variants (e.g. "logs~unknown") never match and correctly get no rows.
+    for (const nt of Object.keys(NODE_TYPES)) {
+      const d = NODE_TYPES[nt];
+      if (!d) continue;
+      const tiers = Array.isArray(d.tiers) && d.tiers.length ? d.tiers : [null];
+      for (let i = 0; i < tiers.length; i++) {
+        const t = tiers[i] || {};
+        const item = t.item !== undefined ? t.item : d.item;
+        if (item !== itemId) continue;
+        row = {
+          nodeType: nt,
+          itemId: itemId,
+          nodeName: t.name !== undefined ? t.name : d.name,
+          skill: d.skill || 'salvaging',
+          tier: t.tier !== undefined ? t.tier : 1,
+          reqLevel: t.reqLevel !== undefined ? t.reqLevel : 1,
+          reqToolTier: t.reqToolTier !== undefined ? t.reqToolTier : 0,
+          reqToolName: t.reqToolName !== undefined ? t.reqToolName : '',
+          locations: [],
+        };
+        break;
+      }
+      if (row) break;
+    }
+    if (!row) return [];
+
+    // Primary legacy habitat: the legacy biome(s) whose native harvest is
+    // exactly this node type. Legacy biomes always exist, so this is one row.
+    const biomes = (RS.Biomes && RS.Biomes.list) || [];
+    for (let i = 0; i < biomes.length; i++) {
+      const b = biomes[i];
+      if (b && b.harvest === row.nodeType) {
+        row.locations.push({ kind: 'legacy-biome', id: b.id, name: b.name, availability: 'possible' });
+      }
+    }
+
+    // loot.js tries herbs in ring slots 0 and 5 and the biome harvest
+    // elsewhere. Spawn, town and ordinary trail nodes are tier 1. Only the
+    // resource ring tries tier 2, and any slot can fail its placement check.
+    if (row.tier > 2) return row.locations.length ? [row] : [];
+    const regions = (RS.Regions && RS.Regions.list) || [];
+    const runtimeOk = RS.ContinentRuntime && typeof RS.ContinentRuntime.gate === 'function';
+    for (let i = 0; i < regions.length; i++) {
+      const r = regions[i];
+      if (!r || !r.id || !r.continentProfile || !runtimeOk) continue;
+      const profile = r.continentProfile;
+      const harvest = profile.biome && profile.biome.harvest;
+      if (!harvest || !NODE_TYPES[harvest]) continue;
+      if (row.tier === 2 && !profile.resource) continue;
+      if (row.nodeType !== harvest && row.nodeType !== 'herb') continue;
+      let gate = null;
+      try { gate = RS.ContinentRuntime.gate(r.id); } catch (e) { gate = null; }
+      if (!gate || !gate.ok) continue;
+      row.locations.push({ kind: 'native-region', id: r.id, name: r.name, availability: 'possible' });
+    }
+    return row.locations.length ? [row] : [];
   }
 
   // ---------------------------------------------------- Regional Extra Rolls
@@ -971,6 +1050,40 @@
         '</div>';
       }
       h += '</div>';
+    }
+
+    // Native gathering sources — derived live from the actual node/biome/
+    // region definitions; possible only, never guaranteed, gates re-read now.
+    const gathering = src.gathering || [];
+    if (gathering.length) {
+      for (let gi = 0; gi < gathering.length; gi++) {
+        const gs = gathering[gi];
+        const skillName = gs.skill ? gs.skill.charAt(0).toUpperCase() + gs.skill.slice(1) : 'Gathering';
+        const toolTxt = gs.reqToolName
+          ? 'Lv ' + gs.reqLevel + ' · requires ' + gs.reqToolName
+          : 'Lv ' + gs.reqLevel + ' · no tool required';
+        h += '<div class="bst-sec-head"><span>GATHERING SOURCES</span><span>' + escHtml(skillName) + ' · TIER ' + gs.tier + '</span></div>';
+        h += '<div class="bst-drops">';
+        h += '<div class="bst-drop-row" data-gathering-source="' + escHtml(gs.itemId) + '">' +
+          '<div class="bst-drop-info">' +
+            '<div class="bst-drop-name">' + escHtml(gs.nodeName) + ' <span class="bst-mtag">NODE</span></div>' +
+            '<div class="bst-drop-sub">' + escHtml(skillName) + ' — ' + escHtml(toolTxt) + '</div>' +
+          '</div>' +
+          '<div class="bst-drop-odds"><strong>possible</strong><span>AVAILABILITY</span></div>' +
+        '</div>';
+        h += '<div class="bst-other-srcs">';
+        for (let li = 0; li < gs.locations.length; li++) {
+          const loc = gs.locations[li];
+          h += '<span class="bst-pill" data-gathering-location="' + escHtml(loc.id) + '" data-gathering-availability="' + escHtml(loc.availability) + '">' +
+            escHtml(loc.name) + ' · ' + escHtml(loc.availability) + '</span>';
+        }
+        h += '</div>';
+        if (gs.tier === 2 && gs.locations.some(loc => loc.kind === 'native-region')) {
+          h += '<div class="bst-empty-sub">On these continents, tier 2 nodes can appear around the resource site. Ordinary trail nodes are tier 1.</div>';
+        }
+        h += '<div class="bst-empty-sub">Availability varies by world seed and by which continents your save has unlocked — a listed source is a possible place to gather this item, never a guarantee. Skill level and tool requirements are separate from region access; no coordinates are shown.</div>';
+        h += '</div>';
+      }
     }
 
     // Chests & Crafting
