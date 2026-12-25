@@ -12,6 +12,8 @@
   let mmCtx = null;
   let hintTimer = 0;
   let hintFade = 0;
+  // Keep incoming banners queued until the interrupted fade has finished.
+  let interruptedFade = false;
   let hintVisible = false;
   let hintNext = null;
   let hintQueue = [];
@@ -41,7 +43,7 @@
   function noticeFree(kind) {
     // A real active warning (Siren Crosswind windup) owns the notice slot for
     // discovery/region banners: they queue instead of stacking over the cone.
-    if (kind === 'hint' && isActionNoticeFocused()) return false;
+    if (kind === 'hint' && (interruptedFade || isActionNoticeFocused())) return false;
     if (kind !== 'hint' && hintBannerLive()) return false;
     if (kind !== 'event' && elShown('world-event-banner')) return false;
     if (kind !== 'levelup' && elShown('levelup-banner')) return false;
@@ -1698,6 +1700,7 @@
     el.result.classList.toggle('hidden', name !== 'result');
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
+      resetHintParking();
       transitSignHide();
       el.hint.classList.add('hidden');
       el.hint.classList.remove('fading', 'region', 'discover', 'guide');
@@ -1720,6 +1723,7 @@
     hintNext = null;
     // A plain hint replaces any stale first-raid guide card still queued.
     if (hintQueue.length) hintQueue = hintQueue.filter(function (q) { return !q.guide; });
+    resetHintParking();
     hintCurrent = { text: text, seconds: seconds };
     el.hint.textContent = text;
     el.hint.classList.remove('hidden', 'fading', 'region', 'discover', 'guide');
@@ -1756,6 +1760,7 @@
 
   function showQueuedHint(entry) {
     if (!el.hint || !entry) return;
+    resetHintParking();
     if (entry.html) el.hint.innerHTML = entry.html;
     else el.hint.textContent = entry.text || '';
     el.hint.classList.remove('hidden', 'fading', 'region');
@@ -1825,6 +1830,7 @@
       noticeDeferred.push({ kind: 'region', args: [b, thenText, thenSeconds, discover, thenEntry] });
       return;
     }
+    resetHintParking();
     const tInfo = (RS.Biomes && RS.Biomes.tierInfo && b.tier) ? RS.Biomes.tierInfo(b.tier) : null;
     if (discover) {
       el.hint.innerHTML = discoveryBannerHtml({
@@ -1890,6 +1896,14 @@
     if (hintVisible) fadeHint();
   }
 
+  function resetHintParking() {
+    interruptedFade = false;
+    if (el.hint.style.visibility === 'hidden') {
+      el.hint.style.visibility = '';
+      el.hint.style.animationPlayState = '';
+    }
+  }
+
   function flushNoticeDeferred() {
     if (!noticeDeferred.length || !noticeFree('hint')) return;
     if (hintVisible && hintTimer > 0) return;
@@ -1907,22 +1921,27 @@
       const liveToasts = document.getElementById('rs-prog-toasts');
       if (liveToasts && liveToasts.children.length > 0) layoutNotices();
     }
-    if (hintTimer > 0) {
-      // Real active warning: park noncritical discovery/region banners in place
-      // WITHOUT burning their display time; plain urgent hints and guide cards
-      // keep running. The parked banner resumes once with exact remaining time.
-      const noticePark = noticeFocus && hintCurrent &&
-        (hintCurrent.discover === true || hintCurrent.region === true) &&
-        !el.hint.classList.contains('guide');
-      const noticeParked = el.hint.style.visibility === 'hidden';
-      if (noticePark && !noticeParked) {
+    // Keep the same DOM and pause both clocks, including an in-flight CSS fade.
+    const fading = hintFade > 0 && el.hint.classList.contains('fading');
+    const park = noticeFocus && (hintTimer > 0 || fading) && hintCurrent &&
+      (hintCurrent.discover === true || hintCurrent.region === true) &&
+      !el.hint.classList.contains('guide');
+    if (park) {
+      if (fading) interruptedFade = true;
+      if (el.hint.style.visibility !== 'hidden') {
         el.hint.style.visibility = 'hidden';
-        layoutNotices();
-      } else if (!noticePark && noticeParked) {
-        el.hint.style.visibility = '';
+        el.hint.style.animationPlayState = 'paused';
         layoutNotices();
       }
-      if (!noticePark) hintTimer -= dt;
+      return;
+    }
+    if (el.hint && el.hint.style.visibility === 'hidden') {
+      el.hint.style.visibility = '';
+      el.hint.style.animationPlayState = '';
+      layoutNotices();
+    }
+    if (hintTimer > 0) {
+      hintTimer -= dt;
       if (hintTimer <= 0) {
         if (hintNext) {
           const nx = hintNext;
@@ -1939,6 +1958,7 @@
       hintFade -= dt;
       if (hintFade <= 0) {
         hintFade = 0;
+        interruptedFade = false;
         el.hint.classList.add('hidden');
         el.hint.classList.remove('fading', 'discover', 'guide');
         hintCurrent = null;
@@ -3915,6 +3935,7 @@
       const parked = hintCurrent && (hintCurrent.html || hintCurrent.discover)
         ? hintCurrent
         : { html: el.hint.innerHTML, discover: el.hint.classList.contains('discover'), seconds: Math.max(1.5, hintTimer) };
+      resetHintParking();
       hintQueue.unshift(parked);
       hintNext = null;
       hintVisible = false;
