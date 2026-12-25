@@ -635,6 +635,39 @@
         items: [{ id: 'xp_lamp_large', count: 1 }],
       },
     },
+    {
+      // Frostveil — Two Roads to the Lost Signal. An OPTIONAL expedition
+      // choice, never an oath: no `requiresQuest`, no fork, no charge to
+      // accept. Either native hot Frostveil site is enough — the shorter
+      // western Aurora Monastery or the longer eastern Frostsilver Veins
+      // (useful for mining loot on the same adventure) — and neither is
+      // safe. The `reach_place_any` witness is transient (raidVisits) and
+      // banks through the SAME onQuestExtract same-raid survival authority
+      // as the Greenwarden saga: one extraction from that same Frostveil
+      // raid deposits it; MIA, death, a foreign world or an active-raid API
+      // call never pay. One turn-in pays once — no bonus for both roads.
+      id: 'frost_lost_signal',
+      regionId: 'frost',
+      title: 'Two Roads to the Lost Signal',
+      difficulty: 'Intermediate',
+      points: 1,
+      giverId: 'smith',
+      giverName: 'Smith Thoren',
+      summary: 'Choose one road into Frostveil — the shorter Aurora Monastery or the longer Frostsilver Veins — stand witness at either, and extract from that same raid.',
+      dialogue: {
+        intro: "A lost signal keeps blinking out of the Frostveil crown, and two roads reach it. The west road is shorter — Aurora Monastery, old bell-tower on the ridge. The east runs longer past the Frostsilver Veins, so miners bring ore home on the same trip. Either witness is enough; I ask for neither both nor a sworn oath. But hear this: both roads are hot country. Stand where the signal broke, then extract from that same raid — a witness carried home alive is the only proof I can forge with.",
+        inProgress: "The signal still stutters beyond the ice. Either monastery bell or miner's vein will do — walk one, stand witness, and bring yourself out of that same raid alive. The Frostveil keeps the rest.",
+        complete: "You stood where the signal broke and walked out of the Frostveil with it in your pack. Good steel, raider. Coins for the road and a lamp to stoke — the anvil remembers a witness who came home.",
+      },
+      steps: [
+        { id: 'signal_witness', bankOn: 'signal_return', kind: 'reach_place_any', placeIds: ['frost-landmark', 'frost-resource'], r: 480, goal: 1, label: 'Witness the lost signal at Aurora Monastery or the Frostsilver Veins' },
+        { id: 'signal_return', kind: 'extract_any', requires: 'signal_witness', label: 'Extract alive from Frostveil in the same raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 240,
+        items: [{ id: 'xp_lamp_small', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
@@ -727,13 +760,15 @@
   // A visit belongs to the live raid until extraction banks both steps.
   // Ignore unpaired visit counters left by earlier saves after a loss.
   const raidVisits = new WeakMap();
-  function witnessPlace(q, step, player) {
+  // `siteName` is optional: multi-site steps (reach_place_any) announce the
+  // place actually visited; every legacy caller keeps the step's own locName.
+  function witnessPlace(q, step, player, siteName) {
     const game = window.__game;
     const raid = game?.raid;
     if (!raid || raid.state !== 'active' || raid.outcome || raid.region?.id !== q.regionId ||
         game.world?.region !== raid.region || game.player !== player || !player?.alive) return;
     raidVisits.set(raid, step);
-    notifyRaid('Quest location reached: ' + step.locName + ' (' + q.title + ')');
+    notifyRaid('Quest location reached: ' + (siteName || step.locName) + ' (' + q.title + ')');
   }
 
   function onSecretVaultEntry() {
@@ -1253,6 +1288,26 @@
     return place;
   }
 
+  // Nearest actual candidate for a reach_place_any step, resolved ONLY from
+  // the live world's own continent profile (place.regionId must match the
+  // quest region, coordinates must be finite). Returns {place, distance} or
+  // null away from the quest's own continent — no fake arrow abroad.
+  function nearestPlaceAnySpot(q, step, player) {
+    if (!step || !Array.isArray(step.placeIds) || !player ||
+        !Number.isFinite(player.x) || !Number.isFinite(player.y)) return null;
+    const profile = liveContinentProfile();
+    if (!profile || profile.id !== q.regionId || !Array.isArray(profile.places)) return null;
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < profile.places.length; i++) {
+      const p = profile.places[i];
+      if (!p || p.regionId !== q.regionId || !step.placeIds.includes(p.id)) continue;
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      const d = Math.hypot(player.x - p.x, player.y - p.y);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best ? { place: best, distance: bestD } : null;
+  }
+
   // Foreign-world HUD look-ahead target: an extraction step that can genuinely
   // progress on a foreign continent world (extraction credits do not depend on
   // legacy location authority) and passes its real `requires` gate. Look-ahead
@@ -1304,6 +1359,14 @@
         if (legacy) {
           if (s.kind !== 'reach_loc') continue;
           target = { x: s.x, y: s.y, r: s.r || 450, name: s.locName || s.label };
+        } else if (s.kind === 'reach_place_any') {
+          // Two-roads choice: the nearest ACTUAL candidate from the live own
+          // region profile decides — never copied coordinates, never a foreign
+          // world. Same step object reference banks later via raidVisits.
+          if (q.regionId !== profile.id) continue;
+          const near = nearestPlaceAnySpot(q, s, player);
+          if (!near) continue;
+          target = { x: near.place.x, y: near.place.y, r: s.r || 480, name: near.place.name };
         } else {
           if (s.kind !== 'reach_place' || q.regionId !== profile.id) continue;
           const place = Array.isArray(profile.places) ? profile.places.find(p => p && p.id === s.placeId) : null;
@@ -1314,7 +1377,7 @@
         const d = Math.hypot(player.x - target.x, player.y - target.y);
         if (d <= target.r) {
           if (s.bankOn) {
-            witnessPlace(q, s, player);
+            witnessPlace(q, s, player, s.kind === 'reach_place_any' ? target.name : undefined);
             continue;
           }
           undo.push({ qSt, key: s.id, had: qSt.steps[s.id] });
@@ -2103,6 +2166,7 @@
       if (shown) {
         const s = shown;
         const p = stepProgress(q, qSt, s);
+        let shortText = s.label;
         let meta = s.goal > 1 ? (p + '/' + s.goal) : '';
         if (s.kind === 'reach_loc' && player && RS.CFG) {
           if (foreignWorld) {
@@ -2122,8 +2186,11 @@
           // Saga places resolve only from the standing continent profile;
           // anywhere else the tracker admits the site is unreachable rather
           // than drawing an arrow at coordinates the world does not contain.
-          const spot = livePlaceSpot(s);
+          // reach_place_any names the nearest ACTUAL candidate site instead.
+          const anySpot = s.kind === 'reach_place_any' ? nearestPlaceAnySpot(q, s, player) : null;
+          const spot = s.kind === 'reach_place_any' ? (anySpot ? anySpot.place : null) : livePlaceSpot(s);
           if (spot) {
+            if (s.kind === 'reach_place_any') shortText = spot.name;
             const dM = Math.max(0, Math.round(Math.hypot(spot.x - player.x, spot.y - player.y) * RS.CFG.metersPerPx));
             const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
             const ang = Math.atan2(spot.y - player.y, spot.x - player.x);
@@ -2131,6 +2198,10 @@
             meta = dir + ' ' + dM + 'm';
           } else if (s.kind === 'enter_vault' && window.__game?.dungeon === s.placeId) {
             meta = window.__game.world.runePuzzle?.solved ? 'ENTER ROOT DOOR' : 'LIGHT BOTH RUNES';
+          } else if (s.kind === 'reach_place_any') {
+            // Honest foreign guidance: no fake direction toward sites the
+            // current world does not contain.
+            meta = 'TRAVEL TO FROSTVEIL';
           } else {
             meta = 'TRAVEL TO VERDANT';
           }
@@ -2138,7 +2209,7 @@
         rows.push({
           id: 'quest_' + q.id + '_' + s.id,
           tag: 'QUEST',
-          short: s.label,
+          short: shortText,
           done: false,
           meta: meta || 'ACTIVE',
         });
