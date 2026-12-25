@@ -1672,6 +1672,20 @@
           RS.Icons.svg(q.ok ? 'check' : 'lock') +
           q.name.toUpperCase() + ' LV ' + q.need + '</span>';
       }
+      // Honest equip gate, scoped to the Runed Mace output only (ordinary
+      // and spare-reforge recipes). Crafting stays craft-eligible while the
+      // true native gear requirement is higher; the number/label below are
+      // read live from Equipment.requirements on the canonical output item
+      // (Items markGear), never duplicated here, and stay visible even when
+      // the craft button is locked.
+      if (def.id === 'mace' && RS.Equipment && RS.Equipment.requirements) {
+        const eqRows = RS.Equipment.requirements(def, RS.Skills.level);
+        for (let i = 0; i < eqRows.length; i++) {
+          h += '<span class="rc-req rc-equip" style="color:#ffd27a;border-color:rgba(255,205,112,.45);background:rgba(255,196,92,.08)"' +
+            ' aria-label="Equip requires ' + eqRows[i].label + ' level ' + eqRows[i].req + '">EQUIP: ' +
+            eqRows[i].label.toUpperCase() + ' ' + eqRows[i].req + '</span>';
+        }
+      }
       h += '</div>';
     }
 
