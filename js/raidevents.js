@@ -63,7 +63,15 @@
       if (world.campfireAt && world.campfireAt(x, y, 200)) continue;
       let nearDrop = false;
       for (let i = 0; i < state.drops.length; i++) {
-        if (Math.hypot(state.drops[i].x - x, state.drops[i].y - y) < 1800) { nearDrop = true; break; }
+        const drop = state.drops[i];
+        // The seeded spot reserves space for the entire raid, even after
+        // expiry. A relocated crate also needs clearance while it is live.
+        const spacing = drop.originalSpot || drop;
+        if (Math.hypot(spacing.x - x, spacing.y - y) < 1800 ||
+            (drop.originalSpot && !drop.done && Math.hypot(drop.x - x, drop.y - y) < 1800)) {
+          nearDrop = true;
+          break;
+        }
       }
       if (nearDrop) continue;
       return { x: x, y: y };
@@ -123,12 +131,8 @@
     const origTier = tierAt(world, origSpot.x, origSpot.y);
     const raw = eventStreamRawProposals(world);
     if (!raw) return null;
-    // Legacy second = first raw proposal the native finder would accept
-    // against the ORIGINAL first (>=1800 spacing anchor). The moved first can
-    // never veto any proposal (all are >=1800 away, checked below), so the
-    // candidate second drops only that anchor veto. Relocate only when both
-    // selections are the exact same legal proposal — geometry veto changes
-    // (blocked proposals included) are protected conservatively.
+    // Keep the conservative relocation gate: the first clear proposal
+    // must already clear the original anchor, which remains reserved.
     let legacySecond = null, candSecond = null;
     for (let i = 0; i < raw.length; i++) {
       const p = raw[i];
@@ -426,7 +430,7 @@
   }
 
   // ------------------------------------------------------------ drops
-  function spawnDrop(spot, indoor) {
+  function spawnDrop(spot, indoor, originalSpot) {
     state.seq++;
     const drop = {
       id: state.seq, x: spot.x, y: spot.y,
@@ -434,6 +438,7 @@
       tier: clamp(Math.max(3, tierAt(state.world, spot.x, spot.y) + 1), 3, 4),
       chest: null, model: null, beacon: null, landedT: 0, done: false,
     };
+    if (originalSpot && originalSpot !== spot) drop.originalSpot = originalSpot;
     state.drops.push(drop);
     state.dropCount++;
     // Deterministic alternation on the LOCAL raid dropCount plus seed parity:
@@ -642,7 +647,7 @@
         const alt = contestedFirstSpot(ow, found);
         if (alt) spot = alt;
       }
-      if (spot) spawnDrop(spot, indoor);
+      if (spot) spawnDrop(spot, indoor, found);
       state.nextDropAt = state.elapsed + GAP_MIN + state.rng() * (GAP_MAX - GAP_MIN);
     }
 
