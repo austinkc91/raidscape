@@ -2282,7 +2282,7 @@
     // pair, the first tier-1 herb pair and — roadmap #28 existing-mine
     // activity parity — the first two actual tier-1 ore nodes (only when a
     // real pair exists, never a lone styled node) become named Quick (fast,
-    // loud) and Quiet (slow, silent) variants of the ordinary node — a real
+    // loud) and Quiet (slow, quieter) variants of the ordinary node — a real
     // timing/noise trade for the player. Pure in-place relabel of
     // already-placed nodes: zero RNG draws, identical coordinates/seed/
     // tier/tool gates/stock/yield/XP/drop tables, and the quick+quiet
@@ -2294,16 +2294,6 @@
       { style: 'quick', label: 'Quick', timeMul: 0.75, noiseMul: 1.4 },
       { style: 'quiet', label: 'Quiet', timeMul: 1.25, noiseMul: 0.6 },
     ];
-    // Roadmap #28 ore parity keeps the same native 0.75/1.25 harvest-time
-    // trade, with the 1.4/0.6 noise pair applied in the quiet-first order:
-    // the fast Quick vein is the quieter pick and the slow Quiet vein the
-    // louder one. Aggregate is still exactly 2x the ordinary node's noise
-    // (round(0.6n) + round(1.4n) === 2n for every integer n), so no value
-    // is created; wood/herb keep their original quick-loud mapping.
-    const ORE_ACTIVITY_STYLES = [
-      { style: 'quick', label: 'Quick', timeMul: 0.75, noiseMul: 0.6 },
-      { style: 'quiet', label: 'Quiet', timeMul: 1.25, noiseMul: 1.4 },
-    ];
     const activitySeen = { wood: 0, herb: 0 };
     let tier1OreCount = 0;
     for (const n of world.nodes) if (n && n.isNode && n.type === 'ore' && n.nodeTier === 1) tier1OreCount++;
@@ -2311,7 +2301,7 @@
     for (const n of world.nodes) {
       const slot = (n && n.isNode && n.nodeTier === 1) ? activitySeen[n.type] : -1;
       if (!(slot >= 0) || slot > 1) continue;
-      const v = (n.type === 'ore') ? ORE_ACTIVITY_STYLES[slot] : ACTIVITY_STYLES[slot];
+      const v = ACTIVITY_STYLES[slot];
       n.gatherStyle = v.style;
       n.name = n.name + ' (' + v.label + ')';
       n.harvestTime = n.harvestTime * v.timeMul;
