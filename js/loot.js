@@ -5120,9 +5120,27 @@
     return 1;
   }
 
-  function finishContainerTake(loot) {
+  function finishContainerTake(loot, container, credited) {
     RS.Audio.pickup();
-    if (loot.onLoot) loot.onLoot('take');
+    if (loot.onLoot) loot.onLoot('take', container, credited);
+  }
+
+  // 34storm — actual net pack credit across every physical container the
+  // inventory owns. Reported inv.add returns are never trusted on their own:
+  // the take callback only ever carries units that genuinely landed in the
+  // pack, so a silent no-op add can never masquerade as real uptake.
+  function _netPackUnits(inv) {
+    let n = 0;
+    const groups = [inv && inv.items, inv && inv.consumables];
+    for (let g = 0; g < 2; g++) {
+      const arr = groups[g];
+      if (!Array.isArray(arr)) continue;
+      for (let i = 0; i < arr.length; i++) {
+        const q = arr[i];
+        if (q && q.count > 0) n += q.count;
+      }
+    }
+    return n;
   }
 
   LootSystem.prototype.takeFromContainer = function (c, index) {
@@ -5147,13 +5165,15 @@
     // unchanged and fresh same-ID piles plus per-pile `_pc` provenance are
     // untouched (a dropped pile is a fresh stack object and never carries `_pc`).
     const pre = c.playerDropped ? fit : Math.min(stack._pc || 0, fit);
+    const packBefore = _netPackUnits(this.inv);
     const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
     if (added <= 0) return 0;
+    const credited = _netPackUnits(this.inv) - packBefore;
     if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
     stack.count -= added;
     if (stack.count <= 0) c.items.splice(index, 1);
     if (c.items.length === 0) c.state = 'empty';
-    finishContainerTake(this);
+    finishContainerTake(this, c, credited > 0 ? credited : 0);
     return added;
   };
 
@@ -5167,6 +5187,7 @@
       return this._durableTakeAll(c);
     }
     let total = 0;
+    const packBeforeAll = _netPackUnits(this.inv);
     for (let i = c.items.length - 1; i >= 0; i--) {
       const stack = c.items[i];
       const fit = this.inv.maxFit(stack.id, stack.count);
@@ -5186,7 +5207,8 @@
       }
     }
     if (total > 0) {
-      finishContainerTake(this);
+      const creditedAll = _netPackUnits(this.inv) - packBeforeAll;
+      finishContainerTake(this, c, creditedAll > 0 ? creditedAll : 0);
     }
     if (c.items.length === 0) c.state = 'empty';
     return total;

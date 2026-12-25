@@ -11,9 +11,17 @@
   const REGIONAL_VAULT_REGIONS = ['verdant'];
   // 34adv: regions with authored persistent earned-story chains. Mirrors the
   // regional clue whitelist today; kept separate so story stays its own store.
-  const STORY_REGIONS = ['verdant'];
+  const STORY_REGIONS = ['verdant', 'storm'];
   const LEDGER = 'verdant_lantern_vault_journal';
   const VAULT_UNLOCK = 'verdant_lantern_vault_unlocked';
+  // 34storm — strict per-region checkpoint whitelist. Only authored IDs
+  // survive a load round trip; the storm key is exclusive to the Siren's
+  // Tide Chart terminal settlement proof.
+  const SIREN_TIDE_CHART = 'storm_siren_tide_chart';
+  const STORY_CHECKPOINT_IDS = {
+    verdant: [LEDGER, VAULT_UNLOCK],
+    storm: [SIREN_TIDE_CHART],
+  };
   function freshOnboarding() {
     return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
   }
@@ -1006,6 +1014,28 @@
           };
         }
         out.clues.regional = reg;
+      }
+    }
+
+    // 34storm — earned story checkpoints persist per region, but only
+    // authored IDs survive a round trip: strict per-region whitelist,
+    // duplicates collapsed, and a malformed (non-array) container refuses
+    // its whole list instead of coercing keys out of it.
+    const storySrc = raw.story && typeof raw.story === 'object' && !Array.isArray(raw.story) &&
+      raw.story.checkpoints && typeof raw.story.checkpoints === 'object' && !Array.isArray(raw.story.checkpoints)
+      ? raw.story.checkpoints : null;
+    if (storySrc) {
+      for (let sri = 0; sri < STORY_REGIONS.length; sri++) {
+        const rid = STORY_REGIONS[sri];
+        const list = Object.prototype.hasOwnProperty.call(storySrc, rid) ? storySrc[rid] : null;
+        if (!Array.isArray(list)) continue;
+        const allow = STORY_CHECKPOINT_IDS[rid] || [];
+        const kept = [];
+        for (let li = 0; li < list.length; li++) {
+          const id = list[li];
+          if (typeof id === 'string' && allow.indexOf(id) >= 0 && kept.indexOf(id) < 0) kept.push(id);
+        }
+        if (kept.length) out.story.checkpoints[rid] = kept;
       }
     }
 
@@ -2458,6 +2488,9 @@
   function recordStoryCheckpoint(regionId, checkpointId, skipSave) {
     if (STORY_REGIONS.indexOf(regionId) < 0) return null;
     if (typeof checkpointId !== 'string' || !checkpointId) return null;
+    // 34storm — the storm store is a strict single-key whitelist; nothing
+    // else may ever be banked under it.
+    if (regionId === 'storm' && STORY_CHECKPOINT_IDS.storm.indexOf(checkpointId) < 0) return null;
     const list = ensureStoryList(regionId);
     if (list.indexOf(checkpointId) === -1) list.push(checkpointId);
     if (!skipSave) save();
@@ -2518,6 +2551,7 @@
     getStoryCheckpoints,
     recordStoryCheckpoint,
     isStoryCheckpointEarned,
+    SIREN_TIDE_CHART,
     getCombatStance,
     setCombatStance,
     getQuests,

@@ -374,6 +374,9 @@
     };
     lootSys.onLoot = function () {
       if (RS.Onboarding) RS.Onboarding.markStep('loot');
+      // 34storm — forward the native loot receipt so the WorldLife pact can
+      // authenticate a genuine bound-cache uptake (kind/container/credit).
+      if (RS.WorldLife && RS.WorldLife.onLootEvent) RS.WorldLife.onLootEvent.apply(null, arguments);
     };
     lootSys.onEnterDungeon = function (con) { if(con && con.continentTravel)travelRegion(con); else if(con?.continentCampaign){if(state.screen!=='raid'||state.insideDungeon)return;const r=RS.ContinentCampaigns.begin(raid,world,player,con);RS.UI.showHint(r.reason,5);if(r.ok)RS.ContinentCampaigns.syncHud(raid,world);} else enterDungeon(con); };
     lootSys.onExitDungeon = function (con) { exitDungeon(con); };
@@ -1184,8 +1187,16 @@
     finishRaid();
   }
 
+  // 34storm — the one persistent banked story reward of the Stormfang coast.
+  const SIREN_TIDE_CHART_ID = (RS.Save && RS.Save.SIREN_TIDE_CHART) || 'storm_siren_tide_chart';
   function finishRaid() {
     const outcome = raid.state;
+    // 34storm — authenticate and retain the Siren's Tide Chart terminal proof
+    // BEFORE WorldLife tears the raid/pact down; retention survives a refused
+    // settlement so the same raid can retry and still bank exactly once.
+    if (outcome === 'extracted' && RS.WorldLife && RS.WorldLife.captureSirenChartProof) {
+      RS.WorldLife.captureSirenChartProof(raid);
+    }
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
     if (RS.Bosses && RS.Bosses.stopRaid) RS.Bosses.stopRaid();
@@ -1442,6 +1453,20 @@
       campaignResult = RS.ContinentCampaigns.finish(raid, outcome, { join: true });
     }
 
+    // 34storm — the Siren's Tide Chart checkpoint is staged inside this SAME
+    // outer transaction, after native pack banking: a deferred profile write
+    // plus readback, so it becomes durable with — or fails with — the single
+    // commit below. A replay that already banked it never re-credits.
+    let sirenChartStage = null;
+    if (txSettlement && outcome === 'extracted' && RS.WorldLife && RS.WorldLife.getSirenChartProof &&
+        RS.WorldLife.getSirenChartProof(raid) && RS.Save.isStoryCheckpointEarned &&
+        !RS.Save.isStoryCheckpointEarned('storm', SIREN_TIDE_CHART_ID)) {
+      RS.Save.recordStoryCheckpoint('storm', SIREN_TIDE_CHART_ID);
+      const readback = RS.Save.getStoryCheckpoints('storm');
+      if (Array.isArray(readback) && readback.indexOf(SIREN_TIDE_CHART_ID) >= 0) sirenChartStage = 'new';
+      else sirenChartStage = 'fail'; // fail closed: the whole settle rolls back
+    }
+
     // ── the atomic gate ── one durable write for the whole settlement. A
     // refusal aborts back to the pre-settle snapshot: nothing is published,
     // no result screen, no success feedback, no throw. The raid reservation,
@@ -1449,8 +1474,8 @@
     // retry after storage recovery settles exactly once.
     let settled = true;
     if (txSettlement) {
-      if (campaignResult && campaignResult.ok === false) {
-        // A staged campaign failure fails the whole settlement closed.
+      if ((campaignResult && campaignResult.ok === false) || sirenChartStage === 'fail') {
+        // A staged campaign/chart failure fails the whole settlement closed.
         RS.Save.txAbort();
         settled = false;
       } else {
@@ -1471,6 +1496,13 @@
       return;
     }
     if (raid) raid._settlePending = false;
+
+    // 34storm — the debrief line is published only after the real durable
+    // commit, and only when this settlement newly banked the chart. A replay
+    // or a refused-then-retried settle never shows a duplicate credit.
+    if (settled && sirenChartStage === 'new' && summary.bonusLines) {
+      summary.bonusLines.push({ label: 'Siren’s Tide Chart', value: 'Stormfang clue banked', tone: 'accent' });
+    }
 
     // The session XP summary is only truthful AFTER the real commit: Skills
     // defers session credit onto the outer transaction.

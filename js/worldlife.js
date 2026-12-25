@@ -1154,6 +1154,10 @@
   };
   // Keep one binding across round trips, even when the raid starts elsewhere.
   let pactWorld, pactRaid, pactRng;
+  // 34storm — terminal Siren's Tide Chart proof. Captured while the pact is
+  // still live (before stopRaid wipes it) and retained per-raid so a refused
+  // settlement can retry the exact same raid; cleared only by a new raid.
+  let chartProof = null;
   function buildObeliskPact(world) {
     if (!world || !world.continentProfile) return null;
     const regionId = world.continentProfile.id;
@@ -1180,6 +1184,63 @@
     const pact = getObeliskPact();
     return pact && !pact.chosen && !state.teleChannel &&
       Math.hypot(state.player.x - pact.x, state.player.y - pact.y) <= 150 ? pact : null;
+  }
+
+  // 34storm — Siren's Tide Chart credit. Only an authenticated take of the
+  // EXACT bound Runic Obelisk Cache of the live storm pact counts: same raid,
+  // same world, same loot system, living player, genuinely searched cache and
+  // a positive verified pack credit. Every other source (foreign or renamed
+  // chests, unopened caches, silent no-op adds, NPC-only kills) stays out.
+  function onLootEvent(kind, container, credited) {
+    if (kind !== 'take' || !state.active || !state.raid) return;
+    const pact = state.obeliskPact;
+    if (!pact || pact.regionId !== 'storm' || pact.chosen !== 'relic' || !pact.chartCache) return;
+    if (container !== pact.chartCache) return;
+    if (pact.chartRaid !== state.raid || pact.chartWorld !== state.world || pact.chartLoot !== state.lootSys) return;
+    if (!state.player || !state.player.alive) return;
+    if (typeof credited !== 'number' || !isFinite(credited) || credited <= 0) return;
+    if (container.state !== 'opened' && container.state !== 'empty') return;
+    const ws = state.world.containers;
+    if (!Array.isArray(ws) || ws.indexOf(container) < 0) return;
+    pact.chartCredit = Math.max(pact.chartCredit || 0, credited);
+  }
+
+  // Terminal authentication for the chart, run while the raid simulation is
+  // still live (finishRaid calls this before WorldLife.stopRaid). Accepts
+  // only a genuine successful local Storm extraction — real extracted state
+  // and outcome, the actual zone object from this raid's own zone list with a
+  // real Salt Lantern / Galehaven Return Gate identity, a living player, and
+  // either the actual Sanctuary choice or the personally-defeated Relic
+  // guardian with an authenticated positive bound-cache uptake. The proof is
+  // retained per raid so a refused settlement retries identically.
+  function captureSirenChartProof(raid) {
+    const pact = state.obeliskPact;
+    let proof = null;
+    if (raid && state.active && state.raid === raid && raid === pactRaid &&
+        raid.state === 'extracted' && raid.outcome === 'extracted' &&
+        state.world && state.world === pactWorld && !state.world.isDungeon &&
+        state.world.region && state.world.region.id === 'storm' &&
+        state.world.continentProfile && state.world.continentProfile.id === 'storm' &&
+        state.player && state.player.alive &&
+        pact && pact.regionId === 'storm' &&
+        (!raid.region || raid.region.id === 'storm') &&
+        Array.isArray(raid.zones) && raid.zone && raid.zone.open !== false &&
+        raid.zones.indexOf(raid.zone) >= 0 &&
+        (raid.zone.id === 'storm-extract' || raid.zone.id === 'storm-town-exit')) {
+      let via = null;
+      if (pact.chosen === 'sanctuary') via = 'sanctuary';
+      else if (pact.chosen === 'relic' && pact.defeated === true && pact.chartCache &&
+               pact.chartRaid === raid && pact.chartWorld === state.world &&
+               pact.chartLoot === state.lootSys &&
+               typeof pact.chartCredit === 'number' && pact.chartCredit > 0) via = 'relic';
+      if (via) proof = { chart: 'storm_siren_tide_chart', via: via, raid: raid, regionId: 'storm' };
+    }
+    if (proof) chartProof = proof;
+    return proof;
+  }
+
+  function getSirenChartProof(raid) {
+    return chartProof && raid && chartProof.raid === raid ? chartProof : null;
   }
 
   // Combat sets dropLoot immediately before dispatching onEnemyDeath.
@@ -1354,6 +1415,8 @@
     pactRaid = state.raid;
     pactRng = U.mulberry32(seed ^ 0x70616374);
     state.obeliskPact = buildObeliskPact(state.world);
+    // 34storm — a new raid never inherits a previous raid's chart proof.
+    chartProof = null;
     bindShrineClicks();
     // Roadmap #14: seed the pacing director from the genuine live context so
     // the first frames already label real actor states (pure label, no timers).
@@ -1691,7 +1754,15 @@
         const spot = findPactCacheSpot(world, gx, gy, player);
         if (spot) {
           opact.rewarded = true;
-          lootSys.spawnEventChest(spot.x, spot.y, 'Runic Obelisk Cache', 3);
+          const boundCache = lootSys.spawnEventChest(spot.x, spot.y, 'Runic Obelisk Cache', 3);
+          // 34storm — bind the chart credit to the EXACT spawned cache object
+          // and this raid/world/loot binding; no other cache can ever count.
+          if (boundCache) {
+            opact.chartCache = boundCache;
+            opact.chartRaid = state.raid;
+            opact.chartWorld = state.world;
+            opact.chartLoot = lootSys;
+          }
           if (RS.Render) {
             RS.Render.spawnShockwave(gx, gy, 120);
             RS.Render.spawnSparks(gx, gy, 28, opact.color);
@@ -2640,6 +2711,9 @@
     getShrines: function () { return state.shrines; },
     getObeliskPact: getObeliskPact,
     chooseObeliskPact: chooseObeliskPact,
+    onLootEvent: onLootEvent,
+    captureSirenChartProof: captureSirenChartProof,
+    getSirenChartProof: getSirenChartProof,
     isShrineUnlocked: isShrineUnlocked,
     isSpawnUnlocked: isSpawnUnlocked,
     spawnUnlockHint: spawnUnlockHint,
