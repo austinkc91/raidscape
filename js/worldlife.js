@@ -1129,7 +1129,22 @@
   // One path per raid, no reward inflation; choices refuse while the player
   // is dead, away from the obelisk, or once the pact is resolved.
   const PACT_OBELISKS = {
-    verdant: { name: 'Crown Pact Obelisk', color: '#9be8a4' },
+    verdant: {
+      name: 'Crown Pact Obelisk', color: '#9be8a4',
+      guardianKind: 'elder_treant', guardianName: 'Crown Guardian',
+      relicBlurb: 'The Crown Guardian stirs from the roots — fell it to claim the cache.',
+      revealHint: 'A pact obelisk hums beneath the roots... choose your blessing.',
+      rewardTitle: 'CROWN GUARDIAN FELLED',
+    },
+    // Stormfang "Siren's Teeth" regional pact: identical machinery, but the
+    // bound guardian is drawn from the authored Storm nonboss roster.
+    storm: {
+      name: "Siren's Teeth Pact Obelisk", color: '#7fd4ff',
+      guardianKind: 'raider', guardianName: 'Siren-Bound Storm Reaver',
+      relicBlurb: 'A siren-bound reaver climbs from the surf — fell it to claim the cache.',
+      revealHint: 'A pact obelisk hums above the breakers... choose your blessing.',
+      rewardTitle: "SIREN'S GUARDIAN FELLED",
+    },
   };
   // Keep one binding across round trips, even when the raid starts elsewhere.
   let pactWorld, pactRaid, pactRng;
@@ -1142,7 +1157,8 @@
     const spot = findOpenSpot(world, (lm ? lm.x : world.w / 2) + 170, (lm ? lm.y : world.h / 2) + 110, 120, 260, pactRng);
     if (!Number.isFinite(spot.x) || !Number.isFinite(spot.y) || world.isBlocked?.(spot.x, spot.y, 22)) return null;
     pactWorld = world;
-    return { regionId: regionId, name: spec.name, color: spec.color, x: spot.x, y: spot.y, chosen: null, guardian: null, rewarded: false, revealed: false };
+    return { regionId: regionId, name: spec.name, color: spec.color, x: spot.x, y: spot.y, chosen: null, guardian: null, rewarded: false, revealed: false,
+      guardianKind: spec.guardianKind, guardianName: spec.guardianName, relicBlurb: spec.relicBlurb, revealHint: spec.revealHint, rewardTitle: spec.rewardTitle };
   }
   function getObeliskPact() {
     const pact = state.obeliskPact;
@@ -1173,8 +1189,11 @@
       combat.onEnemyDeath = function (enemy) {
         if (enemy === guardian) {
           enemy.dropLoot = null;
+          // 31unassisted-rival-credit: an unassisted NPC-only kill (zero
+          // player/follower damage) never keeps the pact — same suppression
+          // as personal kill credit on this exact flag.
           pact.defeated = getObeliskPact() === pact && combat === state.combat &&
-            combat.enemies.includes(guardian);
+            combat.enemies.includes(guardian) && !enemy._unassistedNpcKill;
         }
         if (onDeath) return onDeath.call(this, enemy);
       };
@@ -1210,8 +1229,8 @@
       if (!combat || !combat.spawnSpecialEnemy || !state.lootSys?.spawnEventChest) return false;
       const spot = findOpenSpot(state.world, pact.x + 150, pact.y + 60, 60, 200, pactRng);
       if (state.world.isBlocked?.(spot.x, spot.y, 44)) return false;
-      const g = combat.spawnSpecialEnemy('elder_treant', spot.x, spot.y, {
-        name: 'Crown Guardian', rank: 'champion', lootTier: 3, hpMul: 1.15, dmgMul: 0.8,
+      const g = combat.spawnSpecialEnemy(pact.guardianKind, spot.x, spot.y, {
+        name: pact.guardianName, rank: 'champion', lootTier: 3, hpMul: 1.15, dmgMul: 0.8,
         rareKind: 'pact_guardian',
       });
       if (!g) return false;
@@ -1220,14 +1239,14 @@
       pact.guardian = g;
       if (RS.Render) RS.Render.spawnShockwave(pact.x, pact.y, 90);
       if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
-      showBanner('PACT: RELIC', 'The Crown Guardian stirs from the roots — fell it to claim the cache.', pact.color, 4.6);
+      showBanner('PACT: RELIC', pact.relicBlurb, pact.color, 4.6);
       return true;
     }
     return false;
   }
 
   // ------------------------------------------------- pact cache clear placement
-  // The earned Crown Guardian cache must land on real, clear, reachable
+  // The earned pact-guardian cache must land on real, clear, reachable
   // ground. The historical (+38,+24) offset is kept verbatim whenever it is
   // genuinely legal: chest body fully clear of native solids AND a near,
   // collision-clear, visible interaction approach from the actual player.
@@ -1608,7 +1627,7 @@
       if (opact && !opact.chosen && !opact.rewarded) {
         if (!opact.revealed && Math.hypot(player.x - opact.x, player.y - opact.y) <= 920) {
           opact.revealed = true;
-          if (RS.UI && RS.UI.showHint) RS.UI.showHint('A pact obelisk hums beneath the roots... choose your blessing.', 3.2);
+          if (RS.UI && RS.UI.showHint) RS.UI.showHint(opact.revealHint || 'A pact obelisk hums nearby... choose your blessing.', 3.2);
         }
       } else if (opact && opact.chosen === 'relic' && opact.defeated && !opact.rewarded && lootSys?.spawnEventChest) {
         // Earned cache goes on real clear reachable ground (findPactCacheSpot):
@@ -1627,7 +1646,7 @@
             RS.Render.spawnFloat('THE PACT IS KEPT!', gx, gy - 36, opact.color, 18);
           }
           if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
-          showBanner('CROWN GUARDIAN FELLED', 'The Runic Obelisk Cache opens for you alone.', opact.color, 4.6);
+          showBanner(opact.rewardTitle || 'PACT GUARDIAN FELLED', 'The Runic Obelisk Cache opens for you alone.', opact.color, 4.6);
         }
       }
 
