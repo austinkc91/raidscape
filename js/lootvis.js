@@ -788,6 +788,10 @@
       if (!g || !g.state || g.state.screen !== 'raid') return;
       const canvas = document.getElementById('game');
       if (!canvas) return;
+      // Only actual game-canvas targets may be captured here. Real HUD targets
+      // (e.g. the Attack button) must keep propagating to their native control
+      // even when a stale label rectangle overlaps them.
+      if (e.target !== canvas) return;
       const cr = canvas.getBoundingClientRect();
       const x = e.clientX - cr.left, y = e.clientY - cr.top;
       const con = lootLabelAt(x, y, 6);
@@ -797,6 +801,21 @@
       e.stopPropagation();
       if (e.cancelable) e.preventDefault();
     }, { capture: true, passive: false });
+    window.addEventListener('pointermove', function (e) {
+      if (!cand || cand.id !== e.pointerId) return;
+      if (e.pointerType !== 'touch') return;
+      if (Math.hypot(e.clientX - cand.x, e.clientY - cand.y) <= 14) return;
+      // Dragged past the tap threshold: cancel the pending loot tap and hand
+      // the same pointer ID and original screen origin to the native stick.
+      // This event keeps propagating so the existing native onMove drives the
+      // stick from here on; no synthetic events or direct state writes.
+      const c = cand; cand = null;
+      const g = window.__game;
+      const input = g && g.input;
+      if (input && typeof input._handoffLabelDrag === 'function') {
+        input._handoffLabelDrag(c.id, c.x, c.y);
+      }
+    }, { capture: true, passive: true });
     window.addEventListener('pointerup', function (e) {
       if (!cand || cand.id !== e.pointerId) return;
       const c = cand; cand = null;
@@ -806,6 +825,8 @@
     window.addEventListener('pointercancel', function (e) {
       if (cand && cand.id === e.pointerId) cand = null;
     }, true);
+    // A blurred/ended session must not keep a pending label tap alive.
+    window.addEventListener('blur', function () { cand = null; }, true);
   })();
 
   // ------------------------------------------------------------------ 3D/2D world beams, gravestone & pings
