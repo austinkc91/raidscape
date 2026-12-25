@@ -2595,6 +2595,18 @@
           '<div style="margin-top:5px;">' + statusHtml + '</div>' +
         '</div>';
       }
+      // 34storm — Siren's Tide Chart: a read-only earned checkpoint row. It
+      // appears only once the terminal settlement proof is durably banked, and
+      // the clue is the exact authored hint — rendering never mutates the save.
+      if (RS.Save && RS.Save.isStoryCheckpointEarned &&
+          RS.Save.isStoryCheckpointEarned('storm', 'storm_siren_tide_chart')) {
+        const sirenClue = "The old cliff road climbs north-east from Siren's Teeth to Galehold Grotto. Follow the winding ridge from Galehold toward the Tomb of the Tempest.";
+        chronHtml += '<div class="siren-tide-chart" data-siren-chart-state="earned" data-siren-chart-clue="' +
+          sirenClue + '" style="margin:10px 0;padding:12px;border:1px solid var(--gold,#c9a227);border-radius:8px;background:rgba(201,162,39,0.08)">' +
+          '<strong>Siren\u2019s Tide Chart</strong> — EARNED' +
+          '<div style="margin-top:6px">' + sirenClue + '</div>' +
+        '</div>';
+      }
       // Journey record: read-only chapter/oath status derived from the real
       // quest definitions and saved quest states (see journeyHtml).
       chronHtml += journeyHtml();

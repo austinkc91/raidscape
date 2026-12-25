@@ -11,9 +11,10 @@
   const REGIONAL_VAULT_REGIONS = ['verdant'];
   // 34adv: regions with authored persistent earned-story chains. Mirrors the
   // regional clue whitelist today; kept separate so story stays its own store.
-  const STORY_REGIONS = ['verdant'];
+  const STORY_REGIONS = ['verdant', 'storm'];
   const LEDGER = 'verdant_lantern_vault_journal';
   const VAULT_UNLOCK = 'verdant_lantern_vault_unlocked';
+  const SIREN_TIDE_CHART = 'storm_siren_tide_chart';
   function freshOnboarding() {
     return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
   }
@@ -1007,6 +1008,13 @@
         }
         out.clues.regional = reg;
       }
+    }
+
+    // Only Storm persists a standalone flag. Verdant requires native proof below.
+    const checkpoints = raw.story && !Array.isArray(raw.story) && raw.story.checkpoints;
+    if (checkpoints && !Array.isArray(checkpoints) && Array.isArray(checkpoints.storm) &&
+        checkpoints.storm.includes(SIREN_TIDE_CHART)) {
+      out.story.checkpoints.storm = [SIREN_TIDE_CHART];
     }
 
     // Rebuild the two milestones from native proof, including for saves
@@ -2458,6 +2466,9 @@
   function recordStoryCheckpoint(regionId, checkpointId, skipSave) {
     if (STORY_REGIONS.indexOf(regionId) < 0) return null;
     if (typeof checkpointId !== 'string' || !checkpointId) return null;
+    // 34storm — the storm store is a strict single-key whitelist; nothing
+    // else may ever be banked under it.
+    if (regionId === 'storm' && checkpointId !== SIREN_TIDE_CHART) return null;
     const list = ensureStoryList(regionId);
     if (list.indexOf(checkpointId) === -1) list.push(checkpointId);
     if (!skipSave) save();
@@ -2518,6 +2529,7 @@
     getStoryCheckpoints,
     recordStoryCheckpoint,
     isStoryCheckpointEarned,
+    SIREN_TIDE_CHART,
     getCombatStance,
     setCombatStance,
     getQuests,
