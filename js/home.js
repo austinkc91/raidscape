@@ -1550,6 +1550,60 @@
     }
   }
 
+  // Mk II effective comparison (read-only presentation only): for an exact
+  // ready Mk II recipe whose base copy is worn in the real slot with a native
+  // spare available, show what the crafted output will actually do versus the
+  // worn effective base, using the real EQ.compare authority. Crafting consumes
+  // only the spare copy; the equipped base stays and its paid investment does
+  // not transfer (existing investment on the output ID is honored). Never
+  // mutates Save or storage.
+  function mk2EffectiveCompareHtml(r, c, def) {
+    const C = RS.Crafting, EQ = RS.Equipment, S = RS.Save;
+    if (!r || !r.base || !c || !c.ok || !def) return '';
+    if (!C || !EQ || !S || !RS.Skills) return '';
+    if (typeof EQ.slotOf !== 'function' || typeof EQ.compare !== 'function') return '';
+    if (typeof S.spareCount !== 'function' || typeof S.validateLoadout !== 'function') return '';
+    const slot = EQ.slotOf(def);
+    if (!slot) return '';
+    if ((S.spareCount(r.base) || 0) < 1) return '';
+    const cur = S.validateLoadout(false);
+    if (!cur || !cur.gear || cur.gear[slot] !== r.base) return '';
+    const cmp = EQ.compare(def, slot, cur.gear, RS.Skills.level, { ammoCount: cur.ammoCount });
+    if (!cmp || !cmp.rows) return '';
+    const keep = { damage: 1, fireRate: 1, manaCost: 1, manaPool: 1, reach: 1 };
+    const rows = [];
+    for (let i = 0; i < cmp.rows.length; i++) {
+      if (keep[cmp.rows[i].key]) rows.push(cmp.rows[i]);
+    }
+    if (!rows.length) return '';
+    const baseName = (RS.ITEMS[r.base] && RS.ITEMS[r.base].name) || r.base;
+    let h = '<section class="rc-mk2" style="grid-area:compare;min-width:0;margin:6px 0" data-mk2-compare="' + r.id + '">';
+    h += '<div class="rc-mk2-h" style="font:700 12px/1.3 var(--mono);letter-spacing:.05em;color:#ffe0a1;text-transform:uppercase">Effective output vs worn ' + baseName + '</div>';
+    h += '<div class="ds-compare-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px">';
+    for (let i = 0; i < rows.length; i++) {
+      const x = rows[i];
+      h += '<div class="ds-cmp ' + x.tone + '" data-mk2-stat="' + x.key + '">' +
+        '<span class="ds-cmp-lbl" style="font:600 12px/1.35 var(--sans);color:#ffe0a1;white-space:normal;overflow-wrap:anywhere">' + x.label + '</span>' +
+        '<span class="ds-cmp-ba" style="font-size:12px;color:#fff2d6;white-space:normal">' + x.before + ' → ' + x.after + '</span>' +
+        '<strong class="ds-cmp-d" style="font-size:12px">' + x.deltaStr + '</strong>' +
+      '</div>';
+    }
+    h += '</div>';
+    let t = 0, e = 0;
+    if (typeof S.getTemper === 'function') t = S.getTemper(r.out) || 0;
+    if (typeof S.getEnchantLevel === 'function') e = S.getEnchantLevel(r.out) || 0;
+    let outCtx = '';
+    if (t > 0 || e > 0) {
+      const parts = [];
+      if (t > 0) parts.push('Temper +' + t);
+      if (e > 0) parts.push('Enchant +' + e);
+      outCtx = ' Output already invested: ' + parts.join(' · ') + ' — honored on the new output.';
+    }
+    h += '<div class="rc-mk2-note" style="margin-top:4px;font:600 12px/1.4 var(--sans);color:#e1eaf4">Uses a spare copy — the equipped base stays worn and its investment does not transfer.' + outCtx + '</div>';
+    h += '</section>';
+    return h;
+  }
+
   function recipeCardHtml(r) {
     const C = RS.Crafting;
     const def = C.outDef(r);
@@ -1563,7 +1617,14 @@
     if (isCrafted) cls += ' crafted';
 
     const kicker = Items.catLabel(def).toUpperCase() + ' · ' + rc.name.toUpperCase() + (r.base ? ' · MK II UPGRADE' : '');
-    let h = '<article class="' + cls + '" data-recipe="' + r.id + '">' +
+    // Landscape assigns the footer to the top right. Give the comparison
+    // and action consecutive full-width rows, matching normal block flow.
+    const mk2Cmp = mk2EffectiveCompareHtml(r, c, def);
+    const layout = mk2Cmp
+      ? ` style="grid-template-areas:'head ings ings' 'head reqs reqs' 'head stats stats'
+          'compare compare compare' 'foot foot foot' 'reason reason reason' 'done done done'"`
+      : '';
+    let h = '<article class="' + cls + '" data-recipe="' + r.id + '"' + layout + '>' +
       '<div class="rc-head">' +
         '<div class="rc-ico">' + Items.icon(def.id) + '</div>' +
         '<div class="rc-title">' +
@@ -1610,6 +1671,8 @@
       '</span>';
     }
     h += '</div>';
+
+    h += mk2Cmp;
 
     // Craft buttons (1x + quick-repeat / batch for consumables, runes, bars)
     const prim = C.primarySkill ? C.primarySkill(r) : (r.skill || 'crafting');
