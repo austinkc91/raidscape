@@ -61,6 +61,27 @@
     });
   }
 
+  // ---- Siren's Road (storm only) ---------------------------------------
+  // Seeded conditional route invitation pointing at the real authored
+  // "Siren's Teeth" pact landmark. Pure text: it never promises the obelisk
+  // stands, never forces a lead, and always names the opposite lead as the
+  // alternate so both paths stay optional. Seed parity picks which lead the
+  // invitation offers first; the seed itself never changes the caravan.
+  function stormRoadInvite(sanctuaryFirst) {
+    const head = " If the Siren's Road pact obelisk by Siren's Teeth still stands, " +
+      "the Siren's Road offers one conditional path: ";
+    const blessing = "take the obelisk's Runic Blessing (45s of +25% damage and speed, " +
+      "plus 95 Runecrafting XP), then retreat and extract";
+    const relic = "fell the Siren-Bound guardian to claim the one Runic Obelisk Cache " +
+      "it guards";
+    return head + (sanctuaryFirst
+      ? "sanctuary first — " + blessing + "; if you turn back instead, the guardian " +
+        "still leads the relic path and its Runic Obelisk Cache."
+      : "the guardian lead first — " + relic + "; if you answer the obelisk instead, " +
+        "the sanctuary's Runic Blessing (45s of +25% damage and speed, plus 95 " +
+        "Runecrafting XP) still waits before you retreat and extract.");
+  }
+
   // ---- Roadmap #11: seeded opening rumor & opportunity ----------------
   // The caravan always spawns, but terrain-dependent rolls can put the
   // shrine on the objective list instead. Never predict a marker or route.
@@ -77,11 +98,15 @@
     const guards = guardKinds.map(kind => RS.ENEMY_TYPES[kind]);
     if (cargo.concat(guards).some(def => !def || !def.name)) return null;
     const escort = guards.map((guard, i) => (i === 0 ? 'Elite ' : '') + guard.name);
+    const base = escort.join(' · ') + ' — defeat all three guards to unlock the coffer.';
+    // Storm-only conditional Siren's Road intent; every other region keeps
+    // the exact legacy opportunity string, byte for byte.
+    const opportunity = regionId === 'storm' ? base + stormRoadInvite(seed % 2 === 0) : base;
     return Object.freeze({
       regionId, seed,
       title: 'Word from ' + region.name + ' — the ' + caravan + ' carries ' +
         cargo[0].name + ' and ' + cargo[1].name + '.',
-      opportunity: escort.join(' · ') + ' — defeat all three guards to unlock the coffer.',
+      opportunity,
     });
   }
 
@@ -339,7 +364,129 @@
   let pacingPhase = 'explore';
   let pacingRecover = 0;
 
+  // ---- Siren's Road: live ephemeral route-intent hints -----------------
+  // Short once-per-stage notices for the storm pact route, pushed through
+  // the existing hint channel only while it is genuinely free. They read the
+  // live pact, raid zones and player only: no state, persistence or gameplay
+  // mutation, no queued stale banner — a stage blocked by a busy UI retries
+  // on a later sync, and a new raid identity starts fresh stage memory.
+  const ROUTE_HINT_SECONDS = 6;
+  const ROUTE_TRAIL_FACTOR = 2;   // straight-line distance is only a lower bound
+  const ROUTE_TIME_RESERVE = 75;  // generous detour / guardian-fight reserve, seconds
+  let routeRaid = null;
+  let routeStages = null;         // once-only per raid; null when no raid is bound
+
+  function routeHintFree() {
+    return !!(RS.UI && typeof RS.UI.noticeFree === 'function' &&
+      RS.UI.noticeFree('route') && typeof RS.UI.showHint === 'function');
+  }
+
+  // The live authored storm landmark name; the authored fallback only keeps
+  // the wording stable if a profile ever lacks it.
+  function routeRoadName(world) {
+    const places = world && world.continentProfile && world.continentProfile.places;
+    if (Array.isArray(places)) {
+      for (const place of places) {
+        if (place && place.role === 'landmark' && /siren/i.test(place.name || '')) return place.name;
+      }
+    }
+    return "Siren's Teeth";
+  }
+
+  function routeCombatEngaged(ctx) {
+    const list = ctx.combat && ctx.combat.enemies;
+    if (!Array.isArray(list)) return false;
+    const p = ctx.player;
+    for (const e of list) {
+      if (!e || !e.alive || e.removed) continue;
+      const fighting = e.isRivalRaider ? e.aiState === 'fight_player' : e.state === 'combat';
+      if (fighting && Math.hypot(e.x - p.x, e.y - p.y) <= ENGAGE_RADIUS) return true;
+    }
+    return false;
+  }
+
+  // Nearest genuinely open exit, screened conservatively: twice the
+  // straight-line walk plus extraction plus a large reserve must fit the
+  // live raid clock, or no detour is promised at all (sealed/invalid/short
+  // clocks all yield null).
+  function routeExit(ctx) {
+    const zones = ctx.raid.zones;
+    if (!Array.isArray(zones)) return null;
+    const p = ctx.player;
+    let best = null, bestDist = Infinity;
+    for (const z of zones) {
+      if (!z || !z.open || !Number.isFinite(z.x) || !Number.isFinite(z.y)) continue;
+      const d = Math.hypot(z.x - p.x, z.y - p.y);
+      if (d < bestDist) { bestDist = d; best = z; }
+    }
+    if (!best) return null;
+    const cfg = RS.CFG;
+    const speed = cfg && cfg.player && cfg.player.speed;
+    const extract = cfg && cfg.extractTime;
+    const left = ctx.raid.timeLeft;
+    if (!Number.isFinite(speed) || speed <= 0 || !Number.isFinite(extract) || extract < 0 ||
+        !Number.isFinite(left) || left <= 0) return null;
+    if (left < (bestDist / speed) * ROUTE_TRAIL_FACTOR + extract + ROUTE_TIME_RESERVE) return null;
+    return best;
+  }
+
+  function routeSync(ctx) {
+    const raid = (ctx && ctx.raid) || null;
+    if (raid !== routeRaid) {
+      // Stop, new raid, or identity change: stage memory follows the raid.
+      routeRaid = raid;
+      routeStages = raid ? { initial: false, choice: false, earned: false } : null;
+      if (!raid) return;
+    }
+    if (!routeStages) return;
+    const world = (ctx && ctx.world) || null;
+    const WL = RS.WorldLife;
+    // The native getter already rejects stops, sealed outcomes, dead players,
+    // dungeon worlds and foreign region swaps for the live binding.
+    const pact = WL && typeof WL.getObeliskPact === 'function' ? WL.getObeliskPact() : null;
+    if (!pact || pact.regionId !== 'storm' || !world || world.isDungeon) return;
+    if (raid.state !== 'active' || raid.outcome) return;
+    if (routeCombatEngaged(ctx)) return;
+    if (!routeHintFree()) return; // UI busy: retry the same stage later, never queue
+    const exit = routeExit(ctx);
+    if (!exit) return;
+    const seed = ((world.seed >>> 0) || 1) >>> 0;
+    const road = routeRoadName(world);
+    const zoneName = String(exit.name || '');
+    let stage = null, text = '';
+    if (!pact.chosen) {
+      stage = 'initial';
+      text = seed % 2 === 0
+        ? "Siren's Road: the pact obelisk by " + road + ' still stands — sanctuary first: ' +
+          'the Runic Blessing (45s, +25% damage and speed, 95 Runecrafting XP), then ' +
+          'retreat and extract via ' + zoneName + '. The guardian relic lead stays the alternate.'
+        : "Siren's Road: the pact obelisk by " + road + ' still stands — guardian lead ' +
+          'first: fell the Siren-Bound guardian for a conditional Runic Obelisk Cache; ' +
+          'the sanctuary blessing stays the alternate. Nearest open exit: ' + zoneName + '.';
+    } else if (pact.chosen === 'sanctuary') {
+      stage = 'choice';
+      text = "Siren's Road: the sanctuary's Runic Blessing is claimed — return and " +
+        'extract via ' + zoneName + ' while the blessing holds.';
+    } else if (pact.chosen === 'relic') {
+      if (pact.rewarded) {
+        stage = 'earned';
+        text = "Siren's Road: the pact is kept — the Runic Obelisk Cache is earned. " +
+          'Return and extract via ' + zoneName + ' with it.';
+      } else if (!pact.guardian || pact.guardian.alive) {
+        stage = 'choice';
+        text = "Siren's Road: the pact guardian rises — defeat the Siren-Bound " +
+          'guardian; the Runic Obelisk Cache opens only if it falls. ' + zoneName +
+          ' stays your nearest open exit.';
+      }
+    }
+    if (stage && !routeStages[stage]) {
+      RS.UI.showHint(text, ROUTE_HINT_SECONDS);
+      routeStages[stage] = true;
+    }
+  }
+
   function sync(dt, ctx) {
+    routeSync(ctx);
     const list = ctx?.combat?.enemies;
     const raid = ctx?.raid || null;
     const world = ctx?.world || ctx?.combat?.world || null;
