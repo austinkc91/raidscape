@@ -39,7 +39,8 @@
   // --------------------------------------------------------------- recipes
   // Every recipe: id, cat (station), skill (primary XP skill), out (item id),
   // count (default 1), xp, req (actual skill levels), inputs ([{id, n}]),
-  // optional batch (true for consumables/runes/bars) and base (for Mk II upgrades).
+  // optional batch (true for consumables/runes/bars), base (for Mk II upgrades
+  // and one-way spare reforges) and reforge/masteryExempt exact-cost flags.
   const RECIPES = RS.RECIPES = [
     // ==================== SMITHING ====================
     { id: 'alloy_plate', cat: 'smithing', skill: 'smithing', out: 'alloy_plate', count: 1, xp: 18, batch: true,
@@ -75,6 +76,13 @@
     { id: 'mace', cat: 'smithing', skill: 'smithing', out: 'mace', count: 1, xp: 420,
       req: { smithing: 15, attack: 12 },
       inputs: [{ id: 'alloy_plate', n: 3 }, { id: 'circuit', n: 2 }, { id: 'coolant', n: 1 }] },
+    // One-way spare-gear reforge: consumes exactly one spare unmodified War
+    // Axe (native `base` spare authority — equipped or affixed copies are
+    // never touched) into the actual ordinary Runed Mace. masteryExempt keeps
+    // the 870gp debit exact so native smith mastery can never discount it.
+    { id: 'reforge_axe_mace', cat: 'smithing', skill: 'smithing', out: 'mace', count: 1, xp: 150, base: 'axe', reforge: true, masteryExempt: true,
+      req: { smithing: 15, attack: 12 },
+      inputs: [{ id: 'axe', n: 1 }, { id: 'alloy_plate', n: 1 }, { id: 'circuit', n: 2 }, { id: 'coolant', n: 2 }] },
     { id: 'plates', cat: 'smithing', skill: 'smithing', out: 'plates', count: 1, xp: 650,
       req: { smithing: 15 },
       inputs: [{ id: 'alloy_plate', n: 3 }, { id: 'circuit', n: 3 }, { id: 'coolant', n: 2 }] },
@@ -367,8 +375,8 @@
   function outDef(r) { return r ? RS.ITEMS[r.out] || null : null; }
   function skillLevel(id) { return RS.Skills ? RS.Skills.level(id) : 1; }
   function have(id) { return RS.Save ? RS.Save.stashCountAny(id) : 0; }
-  // Gear base inputs of Mk II upgrade recipes only consume spare, non-affixed
-  // copies so equipped or affixed gear is never eaten.
+  // Gear base inputs of Mk II upgrade and spare reforge recipes only consume
+  // spare, non-affixed copies so equipped or affixed gear is never eaten.
   function isBaseGearInput(r, inp) { return !!(r && r.base && inp && inp.id === r.base); }
   function haveFor(r, inp) {
     if (isBaseGearInput(r, inp) && RS.Save && RS.Save.spareCount) return RS.Save.spareCount(inp.id);
