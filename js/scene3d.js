@@ -2460,19 +2460,12 @@
         return _tn;
       }
       if(world.continentProfile.id==='star'){
-        // Common dusty charcoal-indigo mineral soil with coherent darker mud
-        // patches; the pale flagstone ribbon keeps its own stone material and
-        // the localized mineral dust fades smoothly into the surrounding soil.
-        if(road>.22){_tn.tile2=trail[1];_tn.altW=Math.max(.4,road);return _tn;}
+        // The stone ribbon already fades to dirt. Keep its shoulders on
+        // that same base and fade mud through bare dirt before dust takes over.
         const dw=starMineralDustWeight(x,y);
-        const mw=.18+.55*patch;
-        if(dw>0){
-          // Mud yields smoothly to the pale dust; weights stay continuous
-          // across the contour so there is no categorical hard seam.
-          const g=smoothstep(clamp(dw/.12,0,1));
-          _tn.tile2=g>.5?TILE.sand:TILE.mud;
-          _tn.altW=g>.5?dw:Math.max(dw,mw*(1-g));
-        }else{_tn.tile2=TILE.mud;_tn.altW=mw;}
+        const dusty=dw>.10;
+        _tn.tile2=dusty?TILE.sand:TILE.mud;
+        _tn.altW=(1-road)*(dusty?dw:(.18+.55*patch)*(1-smoothstep(dw/.10)));
         return _tn;
       }
       _tn.tile2=road>.22?trail[1]:style[1];
@@ -2716,7 +2709,7 @@
         domTileGrid[ni] = tn.tile;
       }
     }
-    if (world.continentProfile?.id === 'storm') {
+    if (world.continentProfile?.id === 'storm' || world.continentProfile?.id === 'star') {
       // Resolve competing overlays once per shared node. On steep noise
       // gradients an edge can straddle two patches even with the fades above.
       // Check each mesh edge once, including the diagonal, so each triangle
