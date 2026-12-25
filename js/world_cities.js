@@ -130,7 +130,11 @@
         { key: 'props/village-hut-red',   x: 575,  y: -585, face: 'south' },
       ],
       stalls: [
-        { key: 'props/town-stall-produce', x: -290, y: -95, face: 'east' },
+        // Produce stall stood at x -290: only a 52u seam to the market locker
+        // left a 2u r25 centre span and 0u buffered r30 span at y 3055 —
+        // technically passable but not a comfortable wide-body corridor.
+        // Shifted 24u west (x -314); gap is now 76u with a 26u r25 span.
+        { key: 'props/town-stall-produce', x: -314, y: -95, face: 'east' },
         { key: 'props/town-stall-goods',   x: -290, y: 115, face: 'east' },
         { key: 'props/town-stall-cloth',   x: 290,  y: -95, face: 'west' },
         { key: 'props/town-stall-produce', x: 290,  y: 115, face: 'west' },
