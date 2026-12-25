@@ -986,12 +986,13 @@
     // lanes; with too few, the whole signature is skipped — no float, hint,
     // telegraph or damage. Per-beat damage is clamped to the inherited 38.
     if (pat.kind === 'astralOrbit') {
+      if (!world || typeof world.isBlocked !== 'function') return;
       const probeR = (p && p.r) || 12;
       const segLegal = function (ax, ay, zx, zy) {
         for (let s = 0; s <= 40; s++) {
           const x = ax + (zx - ax) * s / 40, y = ay + (zy - ay) * s / 40;
-          if (!world.isBlocked(x, y, probeR)) return false;
-          if (world.campfireAt && world.campfireAt(x, y)) return false;
+          if (world.isBlocked(x, y, probeR)) return false;
+          if (world.campfireAt && world.campfireAt(x, y, probeR)) return false;
         }
         return true;
       };
@@ -1004,7 +1005,7 @@
       if (lanes < 2) return; // no genuinely pathable in→eye→out route: skip
       const oInner = pat.innerR || 120, oOuter = pat.outerR || 340;
       const oDmg = Math.min(38, Math.round((pat.dmg || 34) * (e.dmgMul || 1)));
-      e._activeCastLabel = '⚔ ' + pat.name;
+      e._activeCastLabel = '⚔ ASTRAL ORBIT — IN!';
       e._activeCastT = dur + 0.35;
       if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat(pat.name, e.x, e.y - (e.r || 24) - 26, col, 14);
       if (RS.Audio && RS.Audio.charge) RS.Audio.charge();
@@ -1014,7 +1015,7 @@
         innerR: oInner, outerR: oOuter, safeInner: true,
         t: 0, dur: dur, dmg: oDmg, color: col, label: pat.name,
         fixedCenter: true,
-        orbit: { beat: 1, world: world, pat: pat, innerR: pat.beat2InnerR || 130, outerR: oOuter, dmg: oDmg, dur: dur },
+        orbit: { beat: 1, justCast: true, world: world, pat: pat, innerR: pat.beat2InnerR || 130, outerR: oOuter, dmg: oDmg, dur: dur },
       });
       return;
     }
@@ -1351,6 +1352,20 @@
         state.telegraphs.splice(i, 1);
         continue;
       }
+      if (tg.orbit) {
+        if (ctx.world !== tg.orbit.world || !ctx.player || !ctx.player.alive) {
+          tg.owner._activeCastT = 0;
+          tg.owner._activeCastLabel = '';
+          state.telegraphs.splice(i, 1);
+          continue;
+        }
+        // updateBoss queued beat one this frame. Its warning starts now,
+        // just like beat two, which is queued after resolution below.
+        if (tg.orbit.justCast) {
+          tg.orbit.justCast = false;
+          continue;
+        }
+      }
       // Keep donut/cataclysm anchored to a moving boss during the warning —
       // EXCEPT the drifting Storm Eye, whose endpoint was locked at cast time
       // from real lair terrain. It eases out sideways and settles by 75% of
@@ -1379,6 +1394,8 @@
         const ob = tg.orbit;
         if (ob && ob.beat === 1 && tg.owner && tg.owner.alive && !tg.owner.removed &&
             ctx.player && ctx.player.alive && ctx.world && ctx.world === ob.world) {
+          tg.owner._activeCastLabel = '⚔ ASTRAL ORBIT — OUT!';
+          tg.owner._activeCastT = ob.dur + 0.35;
           state.telegraphs.push({
             kind: 'donut', owner: tg.owner, x: tg.x, y: tg.y,
             innerR: ob.innerR, outerR: ob.outerR, safeInner: false,
