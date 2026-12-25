@@ -1312,7 +1312,8 @@
         node.style.position = 'fixed';
         node.style.pointerEvents = 'none';
         node.style.zIndex = '12';
-        node.style.whiteSpace = 'pre-line';
+        node.style.whiteSpace = 'pre';
+        node.style.width = 'max-content';
         node.style.font = '600 11px/1.35 system-ui, sans-serif';
         node.style.textAlign = 'center';
         node.style.letterSpacing = '0.4px';
@@ -1326,17 +1327,16 @@
         document.body.appendChild(node);
         cache.transitSign = node;
       }
-      // Estimate the bubble box from the text so placement never covers the
-      // hero, the fork or any HUD/control hit target; no clear slot -> hide.
-      const longest = Math.max(text.split('\n')[0].length, text.split('\n')[1].length);
-      const w = Math.min(240, Math.round(longest * 7) + 20);
-      const h = 40;
+      // Keep one line per choice and measure the full border box with the
+      // current font before placing it. A failed placement hides it this tick.
       if (cache.transitSignKey !== text) {
         node.textContent = text;
-        node.style.width = w + 'px';
-        node.style.height = h + 'px';
         cache.transitSignKey = text;
       }
+      node.classList.remove('hidden');
+      node.style.display = 'block';
+      const { width: w, height: h } = node.getBoundingClientRect();
+      if (!(w > 0 && h > 0) || w > viewW - 16 || h > viewH - 16) return hide();
       const obstacles = [];
       const refs = [el.timerPanel, el.orbs, el.minimapWrap, el.pauseBtn, el.hudObjectives,
         el.hudContract, el.attackBtn, el.pack, el.interactBtn, el.hint];
@@ -1377,8 +1377,6 @@
       if (!placed) return hide();
       node.style.left = placed.x + 'px';
       node.style.top = placed.y + 'px';
-      node.classList.remove('hidden');
-      node.style.display = 'block';
     } catch (err) {
       hide();
     }
