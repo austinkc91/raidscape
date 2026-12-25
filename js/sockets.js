@@ -1210,6 +1210,56 @@
     return { archetype: archetype, socketBand: omenSocketBand(hiddenDef) };
   }
 
+  // ---- Field omen at a real Wayfarer rest (raid-side, pure & fail-closed) ----
+  // The shelter route may glance a sealed relic beside the #657 stone ring, but
+  // only where the whole chain is genuine: this raid's own LootSystem stack, a
+  // living player standing at an actual storm-region campfire inside an active
+  // timed raid. Every guard runs BEFORE any lookup, and the field path never
+  // materialises defs (no ensureItemDef, no cache writes) — it reads only the
+  // already-registered RS.ITEMS entries, so a forged pack entry can never teach
+  // the registry a fake identity. Band text comes from omenSocketBand alone.
+  function omenRaidContext(loot, packIndex, expectedVeilId) {
+    if (!loot || !loot.inv || !Array.isArray(loot.inv.items)) return null;
+    const player = loot.player, world = loot.world, raid = loot.raid;
+    if (!player || !world || !raid) return null;
+    if (loot.inv.player !== player || loot.inv.world !== world) return null;
+    if (!raid.region || raid.region.id !== 'storm') return null;
+    if (!world.region || world.region.id !== 'storm') return null;
+    if (world.isDungeon) return null;
+    if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) return null;
+    if (!player.alive) return null;
+    if (raid.state !== 'active') return null;
+    if (!(raid.timeLeft > 0)) return null;
+    if (typeof world.campfireAt !== 'function') return null;
+    if (!world.campfireAt(player.x, player.y)) return null;
+    if (!Number.isInteger(packIndex) || packIndex < 0 || packIndex >= loot.inv.items.length) return null;
+    const stack = loot.inv.items[packIndex];
+    if (!stack || typeof stack.id !== 'string') return null;
+    if (!Number.isFinite(stack.count) || !(stack.count > 0)) return null;
+    if (typeof expectedVeilId !== 'string' || !isUnidentifiedId(expectedVeilId)) return null;
+    if (stack.id !== expectedVeilId) return null;
+    const def = RS.ITEMS ? RS.ITEMS[stack.id] : null;
+    if (!def || !def.unidentified || !def.hiddenId) return null;
+    if (isUnidentifiedId(def.hiddenId)) return null;
+    const hiddenDef = RS.ITEMS[def.hiddenId];
+    if (!hiddenDef || hiddenDef.unidentified) return null;
+    return hiddenDef;
+  }
+
+  // Offer-side boolean for the pack sheet: true only when a genuine rest makes
+  // this exact stack eligible. Never reveals the hidden identity.
+  function canReadOmenInRaid(loot, packIndex, expectedVeilId) {
+    return !!omenRaidContext(loot, packIndex, expectedVeilId);
+  }
+
+  // The glance itself: EXACT { socketBand } or null. Read-only — no archetype,
+  // no scroll, no charge, no save, no stats, no RNG.
+  function readOmenInRaid(loot, packIndex, expectedVeilId) {
+    const hiddenDef = omenRaidContext(loot, packIndex, expectedVeilId);
+    if (!hiddenDef) return null;
+    return { socketBand: omenSocketBand(hiddenDef) };
+  }
+
   function omenFlavour(omen) {
     const archText = {
       melee: 'A warlike edge hums beneath the veil — this relic hungers for close battle.',
@@ -1606,6 +1656,8 @@
     listUnidentifiedInStash: listUnidentifiedInStash,
     npcCostFor: npcCostFor,
     readOmen: readOmen,
+    canReadOmenInRaid: canReadOmenInRaid,
+    readOmenInRaid: readOmenInRaid,
     socketGem: socketGem,
     unsocketGem: unsocketGem,
     availableSocketablesInStash: availableSocketablesInStash,

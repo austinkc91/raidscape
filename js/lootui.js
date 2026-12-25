@@ -5,6 +5,19 @@
 
   const el = {};
   const state = { loot: null, container: null, tab: 'container', lore: null, area: false, areaRows: null };
+  // Transient field-omen selection (Wayfarer rest only): the chosen row's band
+  // text, re-validated every render. Never persisted, never an identity.
+  let omenSel = null;
+  // Per-render map of pack index to the stack and raid context captured
+  // at render time, so a click re-checks the exact row it was offered on.
+  let omenOffers = null;
+  const OMEN_CUE_TEXT = { 'none': 'NO SOCKETS', 'one-or-two': 'ONE OR TWO', 'three-plus': 'THREE OR MORE' };
+
+  function matchesOmenOffer(cap, loot, i) {
+    return cap && loot && cap.loot === loot && cap.world === loot.world &&
+      cap.seed === loot.world.seed && cap.player === loot.player && cap.raid === loot.raid &&
+      loot.inv && loot.inv.items[i] === cap.stack && cap.stack.id === cap.id;
+  }
 
   // Stable key for an area source row: real containers carry no ids, so fall
   // back to the source's position in the freshly-derived eligible list.
@@ -170,6 +183,34 @@
       return;
     }
     if (!isFinite(i)) return;
+    if (a === 'read-omen') {
+      // The glance is re-validated at click time against the row captured at
+      // render: same LootSystem, world, player and the same stack object at
+      // the same index. Anything that moved, identified or dropped simply shows
+      // nothing. No hidden identity is read here beyond the coarse band.
+      const cap = omenOffers ? omenOffers[i] : null;
+      const loot = state.loot;
+      let band = null;
+      if (matchesOmenOffer(cap, loot, i) && RS.Sockets && RS.Sockets.readOmenInRaid) {
+        const res = RS.Sockets.readOmenInRaid(loot, i, cap.id);
+        if (res) band = res.socketBand;
+      }
+      omenSel = band ? { offer: cap, band: band } : null;
+      render();
+      // Only a deliberate read may scroll the pack. A partially visible
+      // button can be tapped even when its result is outside the list.
+      const cue = omenSel && el.list.querySelector('.lr-omen-cue');
+      if (cue) {
+        const view = el.list.getBoundingClientRect();
+        const result = cue.getBoundingClientRect();
+        const actions = cue.closest('.loot-row').querySelector('.lr-actions').getBoundingClientRect();
+        const bottom = Math.max(result.bottom + 3, actions.bottom);
+        const top = Math.min(result.top - 3, actions.top);
+        if (bottom > view.bottom) el.list.scrollTop += Math.ceil(bottom - view.bottom);
+        else if (top < view.top) el.list.scrollTop -= Math.ceil(view.top - top);
+      }
+      return;
+    }
     if (a === 'take') {
       takeOne(i);
       return;
@@ -407,6 +448,8 @@
     state.loot = null;
     state.container = null;
     state.area = false;
+    omenSel = null;
+    omenOffers = null;
     RS.Audio.uiClose();
     if (RS.LootUI.onClose) RS.LootUI.onClose();
   }
@@ -582,6 +625,17 @@
     if (!loot) return;
     const inv = loot.inv;
     const con = state.container;
+    // Field-omen offers are rebuilt fresh every render, so walking off the
+    // fire, closing the sheet or any eligibility loss strips them at once.
+    omenOffers = {};
+    // A stack may move within the pack. Its exact veil and raid must still
+    // match, even when another tab is showing or the row no longer renders.
+    if (omenSel) {
+      const cap = omenSel.offer;
+      const i = inv.items.indexOf(cap.stack);
+      if (!matchesOmenOffer(cap, loot, i) || !RS.Sockets || !RS.Sockets.canReadOmenInRaid ||
+          !RS.Sockets.canReadOmenInRaid(loot, i, cap.id)) omenSel = null;
+    }
 
     // Area mode re-derives its source list fresh on every render, so emptied,
     // walked-away or stale piles drop out of the sheet by themselves.
@@ -768,6 +822,13 @@
           if (def.unidentified && RS.Sockets) {
             const hasScroll = RS.Sockets.countRaidScrolls(inv) > 0;
             btns += '<button class="lr-btn gold" type="button" data-act="identify" data-i="' + i + '"' + (hasScroll ? '' : ' disabled title="Need Scroll of Identify"') + '>IDENTIFY</button>';
+            // Field omen: only offered at a genuine current Wayfarer rest, and
+            // the button carries the pack index only — never the hidden id.
+            if (RS.Sockets.canReadOmenInRaid && RS.Sockets.canReadOmenInRaid(loot, i, st.id)) {
+              omenOffers[i] = { stack: st, id: st.id, loot: loot, world: loot.world,
+                seed: loot.world.seed, player: loot.player, raid: loot.raid };
+              btns += '<button class="lr-btn ghost" type="button" data-act="read-omen" data-i="' + i + '" title="Glance the veil\u2019s socket omen beside the Wayfarer fire">READ OMEN</button>';
+            }
           }
           if (def.cat === 'consumable' && (def.heal || def.restoreMana || def.restorePrayer || def.restoreStamina || def.teleport)) {
             const canUse = loot.canUse('pack', i);
@@ -801,8 +862,16 @@
             btns += '<button class="lr-btn ' + (rChk.ok ? 'gold' : 'locked') + '" type="button" data-act="reclaim" data-i="' + i + '" data-id="' + st.id + '"' + rTitle + '>RECLAIM</button>';
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
+          let meta = '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '');
+          // Use the hidden-stats summary line for the reading, keeping the
+          // ordinary stack details and the action buttons in place.
+          if (omenSel && omenSel.offer.stack === st) {
+            meta = '<span class="lr-omen-cue" role="status" style="display:block;font-size:10px;line-height:11.7px;color:var(--rs-ui-accent,#ffd166)">SOCKET OMEN · ' + OMEN_CUE_TEXT[omenSel.band] + '</span>' + meta;
+          } else {
+            meta += ' · ' + Items.summary(def);
+          }
           html += rowHtml(def, st.count, {
-            meta: '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '') + ' · ' + Items.summary(def),
+            meta: meta,
             buttons: btns,
             showLock: true,
           });
