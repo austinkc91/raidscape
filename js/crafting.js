@@ -282,6 +282,30 @@
     { id: 'super_restore', cat: 'provisions', skill: 'herblore', out: 'super_restore', count: 1, xp: 175, batch: true,
       req: { herblore: 25 },
       inputs: [{ id: 'torstol_herb', n: 2 }, { id: 'ranarr_herb', n: 1 }, { id: 'ether', n: 2 }] },
+    // Northlight field triage: one-slot expedition supply compression. Gated
+    // on the real earned discovery of The Northlight Spire (aurora-landmark)
+    // and Herblore 25, this deliberately lossy exchange packs TWO spare
+    // ordinary Spirit Salves + TWO spare ordinary Prayer Potions + ONE Torstol
+    // Herb (595gp of real supply value) into a single Super Restore (260gp
+    // value) so all three restorative categories fit one existing loadout med
+    // slot and one native use. It intentionally loses item value AND raw
+    // resource capacity for that logistical gain: no yield, value or XP
+    // inflation, no reverse recipe, no new item or stat. The ordinary Super
+    // Restore recipe above is untouched.
+    // spareInputs: medkit and prayer_potion are opt-in and only ever draw from
+    // actual Save.spareCount — never the total bank count or affix variants —
+    // so reserved selected loadout medicine can never be consumed. Debits go
+    // through the exact native Save.removeFromStash inside the existing
+    // checked txBegin/txCommit transaction with the same no-op/short/throw/
+    // failed-write rollback. masteryExempt: the 595gp→260gp lossy exchange is
+    // defined exactly; no herblore mastery saving may ever shrink the cost.
+    { id: 'northlight_triage_compression', cat: 'provisions', skill: 'herblore', out: 'super_restore', count: 1, xp: 60, batch: true, masteryExempt: true,
+      req: { herblore: 25 },
+      discovery: 'landmark:aurora-landmark',
+      discoverHint: 'Discover the Northlight Spire landmark in the Aurora Wilds to unlock',
+      lackHint: 'Spare Spirit Salves, Prayer Potions and Torstol Herb are costly field supplies — compression trades 595gp of stock to free one loadout slot',
+      inputs: [{ id: 'medkit', n: 2 }, { id: 'prayer_potion', n: 2 }, { id: 'torstol_herb', n: 1 }],
+      spareInputs: ['medkit', 'prayer_potion'] },
     // Discovery-gated provision: unlocks only after the Verdant Marches icon
     // landmark (The Verdant Crown) is actually discovered in the field.
     { id: 'veil_draught', cat: 'provisions', skill: 'herblore', out: 'veil_draught', count: 1, xp: 55, batch: true,
@@ -390,8 +414,15 @@
   // Gear base inputs of Mk II upgrade and spare reforge recipes only consume
   // spare, non-affixed copies so equipped or affixed gear is never eaten.
   function isBaseGearInput(r, inp) { return !!(r && r.base && inp && inp.id === r.base); }
+  // Opt-in spare-only inputs (e.g. Northlight triage supplies): only actual
+  // Save.spareCount qualifies, with no fallback to the total bank count or to
+  // affix variants, so reserved selected loadout items are never consumed.
+  function isSpareInput(r, inp) {
+    return !!(r && Array.isArray(r.spareInputs) && inp && r.spareInputs.indexOf(inp.id) !== -1);
+  }
   function haveFor(r, inp) {
     if (isBaseGearInput(r, inp) && RS.Save && RS.Save.spareCount) return RS.Save.spareCount(inp.id);
+    if (isSpareInput(r, inp)) return RS.Save && RS.Save.spareCount ? RS.Save.spareCount(inp.id) : 0;
     return have(inp.id);
   }
 
@@ -606,7 +637,9 @@
         if (savedMats && cost > 1) cost = Math.max(1, cost - 1);
         const removed = isBaseGearInput(r, inp)
           ? (RS.Save.spareCount(inp.id) >= cost && RS.Save.removeFromStash(inp.id, cost))
-          : RS.Save.removeAnyFromStash(inp.id, cost);
+          : (isSpareInput(r, inp)
+            ? (RS.Save.spareCount && RS.Save.spareCount(inp.id) >= cost && RS.Save.removeFromStash(inp.id, cost))
+            : RS.Save.removeAnyFromStash(inp.id, cost));
         if (!removed) {
           return rollback('Missing ' + (RS.ITEMS[inp.id] ? RS.ITEMS[inp.id].name : inp.id));
         }
