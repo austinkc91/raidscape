@@ -1314,7 +1314,24 @@
       }
       if (RS.Contracts && RS.Save && RS.Save.recordContract) {
         const contract = raid.contract || RS.Contracts.today();
-        if (contract && !RS.Contracts.isCompletedToday(contract.id) &&
+        // A storm reconnaissance only settles where the physical proof says
+        // it was walked: the live route must still be the authored Siren's
+        // Road fork and the extraction must happen at that route's own
+        // destination (the Salt Lantern gate) in the storm region. A
+        // wrong-gate or stripped-route run keeps the contract unclaimed,
+        // exactly like a short walk. Ordinary contracts keep the plain
+        // meets/record path untouched.
+        var reconSettled = true;
+        if (contract && contract.kind === 'reconnaissance') {
+          reconSettled = summary.regionId === contract.region &&
+            !!raid.zone && raid.zone.id === contract.destinationPlaceId;
+          if (reconSettled) {
+            var reconRoutes = (world && !world.isDungeon && Array.isArray(world.transitRoutes))
+              ? world.transitRoutes : [];
+            reconSettled = reconRoutes.some(function (r) { return r && r.id === contract.routeId; });
+          }
+        }
+        if (contract && reconSettled && !RS.Contracts.isCompletedToday(contract.id) &&
             RS.Contracts.meets(summary, summary.regionId, contract)) {
           const ccoins = contract.rewardCoins || 0;
           bonusCoins += ccoins;
@@ -1844,8 +1861,10 @@
         if (RS.RaidEvents && RS.RaidEvents.update) {
           RS.RaidEvents.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
+        // The raid itself joins the authority context so gated per-route
+        // witnesses (storm reconnaissance) can read the live raid state.
         if (raid.contractTracker) {
-          raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
+          raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
 
         // zone enter bursts and late-portal openings
