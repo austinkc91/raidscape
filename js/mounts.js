@@ -455,11 +455,23 @@
     const def = MOUNT_MAP[state.mountId];
     if (!def) return 1;
 
+    // Native terrain drag: finite raw movement multiplier 0<raw<1 (mud/mire)
+    // makes full gallop cost extra transient stamina, softened by terrainResist.
+    // Dry ground (raw 1) keeps the exact original drain and speed.
+    let rawMul = 1;
+    if (state.world && state.world.moveMulAt) {
+      const probe = state.world.moveMulAt(player.x, player.y);
+      if (isFinite(probe)) rawMul = probe;
+    }
+    const wetDrainMul = (rawMul > 0 && rawMul < 1)
+      ? 1 + (1 - rawMul) * 1.5 * (1 - U.clamp(def.terrainResist, 0, 1))
+      : 1;
+
     // Manage mount stamina independently of player foot sprint
     let galloping = false;
     if (hasInput && wantSprint && !state.winded && state.stamina > 0) {
       galloping = true;
-      state.stamina = Math.max(0, state.stamina - def.drain * dt);
+      state.stamina = Math.max(0, state.stamina - def.drain * wetDrainMul * dt);
       if (state.stamina <= 0) {
         state.winded = true;
         galloping = false;
@@ -471,14 +483,11 @@
     }
     state.galloping = galloping;
 
-    // Compensate for rough terrain drag (e.g. mud/mire/sand) according to terrainResist
+    // Compensate for rough terrain drag (e.g. mud/mire) according to terrainResist
     let terrainComp = 1;
-    if (state.world && state.world.moveMulAt && def.terrainResist > 0) {
-      const rawMul = state.world.moveMulAt(player.x, player.y);
-      if (rawMul > 0 && rawMul < 1) {
-        const effective = rawMul + (1 - rawMul) * def.terrainResist;
-        terrainComp = effective / rawMul;
-      }
+    if (def.terrainResist > 0 && rawMul > 0 && rawMul < 1) {
+      const effective = rawMul + (1 - rawMul) * def.terrainResist;
+      terrainComp = effective / rawMul;
     }
 
     const baseMul = galloping ? def.gallopMul : def.trotMul;
