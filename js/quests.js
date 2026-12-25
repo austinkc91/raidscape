@@ -1459,30 +1459,103 @@
     return (RS.Skills && RS.Skills.level) ? RS.Skills.level('slayer') : 1;
   }
 
-  function assignSlayerTask() {
+  // Vael's hunt board: read-only preview of the next two authentic contracts.
+  // A pure function of the durable completed ledger and the native level-gated
+  // pool — no clock, no rolls, no new save fields, never a write. The highest
+  // eligible minLv tier is always offered (so high-level players see their true
+  // ceiling), and the second slot rotates as the completed count grows, so a
+  // finished hunt reshuffles at least one choice. Skips and failed assigns
+  // leave completed untouched, so the displayed pair stays put for a retry.
+  function slayerOffers() {
+    if (!RS.Save) return [];
+    const lv = slayerLevel();
+    const completed = Math.max(0, Math.floor((slayerState().completed) || 0));
+    const eligible = [];
+    for (let i = 0; i < SLAYER_TASKS.length; i++) {
+      if (lv >= SLAYER_TASKS[i].minLv) eligible.push(i);
+    }
+    if (!eligible.length) return [];
+    const top = eligible[eligible.length - 1];
+    const rest = eligible.slice(0, -1);
+    const picks = [top];
+    if (rest.length) picks.push(rest[completed % rest.length]);
+    else if (eligible.length > 1) picks.push(eligible[0]);
+    picks.sort(function (a, b) { return a - b; });
+    const out = [];
+    for (let k = 0; k < picks.length; k++) {
+      const tpl = SLAYER_TASKS[picks[k]];
+      const goal = tpl.minN + (completed % (tpl.maxN - tpl.minN + 1));
+      out.push({
+        id: tpl.id,
+        kind: tpl.kind,
+        area: tpl.area,
+        label: tpl.label,
+        title: 'Kill ' + goal + ' ' + tpl.label,
+        goal: goal,
+        progress: 0,
+        xpPerKill: tpl.xpPerKill,
+        bonusXp: tpl.bonusXp,
+        points: tpl.points,
+        coins: tpl.coins,
+      });
+    }
+    return out;
+  }
+
+  function assignSlayerTask(requestedId) {
     if (!RS.Save) return { ok: false, msg: 'No save' };
     const sl = slayerState();
     if (sl.task) return { ok: false, msg: 'Already on a Slayer task' };
     const lv = slayerLevel();
-    const pool = [];
-    for (let i = 0; i < SLAYER_TASKS.length; i++) {
-      if (lv >= SLAYER_TASKS[i].minLv) pool.push(SLAYER_TASKS[i]);
+    let task;
+    if (arguments.length === 0) {
+      // Original legacy randomized selection — unchanged, still the fallback
+      // for callers that do not pick a board offer.
+      const pool = [];
+      for (let i = 0; i < SLAYER_TASKS.length; i++) {
+        if (lv >= SLAYER_TASKS[i].minLv) pool.push(SLAYER_TASKS[i]);
+      }
+      const tpl = pool[Math.floor(Math.random() * pool.length)] || SLAYER_TASKS[0];
+      const goal = tpl.minN + Math.floor(Math.random() * (tpl.maxN - tpl.minN + 1));
+      task = {
+        id: tpl.id,
+        kind: tpl.kind,
+        title: 'Kill ' + goal + ' ' + tpl.label,
+        area: tpl.area,
+        goal: goal,
+        progress: 0,
+        xpPerKill: tpl.xpPerKill,
+        bonusXp: tpl.bonusXp,
+        points: tpl.points,
+        coins: tpl.coins,
+      };
+    } else {
+      // Explicit Vael board pick: only an id from the current offers() pair is
+      // valid, and the exact displayed goal/title/terms are what get persisted.
+      // Value-match against the offer list — never a prototype/property lookup —
+      // so null/undefined/odd strings/locked/out-of-offer ids fail closed.
+      let offer = null;
+      if (typeof requestedId === 'string') {
+        const offers = slayerOffers();
+        for (let i = 0; i < offers.length; i++) {
+          if (offers[i].id === requestedId) { offer = offers[i]; break; }
+        }
+      }
+      if (!offer) return { ok: false, msg: 'Could not assign — that hunt is not on Vael\u2019s board. Try again.' };
+      task = {
+        id: offer.id,
+        kind: offer.kind,
+        title: offer.title,
+        area: offer.area,
+        goal: offer.goal,
+        progress: 0,
+        xpPerKill: offer.xpPerKill,
+        bonusXp: offer.bonusXp,
+        points: offer.points,
+        coins: offer.coins,
+      };
     }
     if (!txSlotFree()) return { ok: false, msg: 'No task assigned — try again' };
-    const tpl = pool[Math.floor(Math.random() * pool.length)] || SLAYER_TASKS[0];
-    const goal = tpl.minN + Math.floor(Math.random() * (tpl.maxN - tpl.minN + 1));
-    const task = {
-      id: tpl.id,
-      kind: tpl.kind,
-      title: 'Kill ' + goal + ' ' + tpl.label,
-      area: tpl.area,
-      goal: goal,
-      progress: 0,
-      xpPerKill: tpl.xpPerKill,
-      bonusXp: tpl.bonusXp,
-      points: tpl.points,
-      coins: tpl.coins,
-    };
     // Immutable expected snapshot taken before saveSlayer can mutate it.
     const expectedTask = serializedState(task);
     // Transactional durable commit (Save.tx*): the assignment and its single
@@ -2042,6 +2115,7 @@
     tasks: SLAYER_TASKS,
     shop: SLAYER_SHOP,
     state: slayerState,
+    offers: slayerOffers,
     assign: assignSlayerTask,
     skip: skipSlayerTask,
     canClaim: canClaimSlayer,
