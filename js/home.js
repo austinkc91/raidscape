@@ -19,6 +19,7 @@
   };
   let craftClearT = 0;
   let craftToastT = 0;
+  let craftDoneTs = [];  // pending completion chime timers from recent Craft successes
 
   const FILTERS = [
     { id: 'all', label: 'ALL' },
@@ -1948,6 +1949,15 @@
     const res = RS.Crafting.craft(id, times || 1);
     clearCraftFeedback();
     if (!res.ok) {
+      // Retire superseded prior success feedback: pending completion chime(s)
+      // and the inline "Crafted ×N" badge, so a refusal never contradicts them.
+      for (let i = 0; i < craftDoneTs.length; i++) clearTimeout(craftDoneTs[i]);
+      craftDoneTs.length = 0;
+      clearTimeout(craftClearT);
+      if (state.crafted) {
+        state.crafted = null;
+        if (isOpen()) renderCraft();
+      }
       RS.Audio.deny();
       showCampToast('Could not craft — ' + (res.reason || 'the bank transaction was refused') + '. Nothing changed; try again.', 'warn', false, 'craft');
       return;
@@ -1956,9 +1966,12 @@
     const seq = state.craftSeq;
     state.crafted = { id: id, out: res.out, count: res.count, xp: res.xp, seq: seq };
     RS.Audio.craftStart();
-    setTimeout(function () {
+    const craftDoneT = setTimeout(function () {
+      const idx = craftDoneTs.indexOf(craftDoneT);
+      if (idx !== -1) craftDoneTs.splice(idx, 1);
       if (RS.Audio && RS.Audio.craftDone) RS.Audio.craftDone();
     }, 300);
+    craftDoneTs.push(craftDoneT);
     RS.Save.validateLoadout(true);
     RS.Save.save();
     renderAll();
