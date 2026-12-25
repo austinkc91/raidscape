@@ -39,6 +39,7 @@
   let player = null;
   let camera = null;
   let raid = null;
+  let realmPlanSummary = null;
   let combat = null;
   let input = null;
   let lootSys = null;
@@ -1205,6 +1206,7 @@
   // 34storm — the one persistent banked story reward of the Stormfang coast.
   const SIREN_TIDE_CHART_ID = (RS.Save && RS.Save.SIREN_TIDE_CHART) || 'storm_siren_tide_chart';
   function finishRaid() {
+    realmPlanSummary = null;
     const outcome = raid.state;
     // 34storm — authenticate and retain the Siren's Tide Chart terminal proof
     // BEFORE WorldLife tears the raid/pact down; retention survives a refused
@@ -1235,6 +1237,8 @@
     // refused write rolls the whole settle back byte-identically. The snapshot
     // must precede lootSys.extract() (it banks the pack into data.stash).
     // Loss outcomes keep their existing best-effort persistence semantics.
+    // A nested commit can succeed provisionally without writing the save.
+    const rootExtraction = outcome === 'extracted' && RS.Save?.txOpen?.() === false;
     let txSettlement = false;
     if (outcome === 'extracted' && RS.Save && typeof RS.Save.txBegin === 'function') {
       txSettlement = RS.Save.txBegin() !== false;
@@ -1515,6 +1519,7 @@
         if (!settled) RS.Save.txAbort();
       }
     }
+    const committedExtraction = rootExtraction && txSettlement && settled && RS.Save.txOpen() === false;
     if (txSettlement && !settled) {
       if (raid) {
         raid._settlePending = true;
@@ -1566,7 +1571,8 @@
     // destination, explored regions and regions with an already-known authored
     // landmark. Result-local only: no Save field, no rewards, no XP, no claim
     // of a first-ever visit — MIA/killed/refused settlements offer nothing.
-    if (settled && outcome === 'extracted' && Array.isArray(raid.newRealmBlockedAtStart)) {
+    if (committedExtraction && raid.state === 'extracted' && raid.outcome === 'extracted' &&
+        Array.isArray(raid.newRealmBlockedAtStart)) {
       const blockedAtStart = raid.newRealmBlockedAtStart;
       const excluded = {};
       if (region && region.id) excluded[region.id] = true;
@@ -1587,7 +1593,10 @@
         if (landmarkId && RS.Save.isDiscovered && RS.Save.isDiscovered('landmark:' + landmarkId)) continue;
         plans.push({ id: id, name: (def && def.name) || id });
       }
-      if (plans.length) summary.newRealmPlans = plans;
+      if (plans.length) {
+        summary.newRealmPlans = plans;
+        realmPlanSummary = summary;
+      }
     }
     // Release the raid reservation only now that the settlement is durably
     // committed: a refused settle keeps the reservation, pending raid and
@@ -2389,8 +2398,10 @@
         const btn = t && t.closest ? t.closest('[data-realm-plan]') : null;
         const id = btn && btn.getAttribute ? btn.getAttribute('data-realm-plan') : null;
         if (!id) return;
-        if (state.screen !== 'result') return;
-        const plans = api.lastSummary && api.lastSummary.newRealmPlans;
+        if (state.screen !== 'result' || api.lastOutcome !== 'extracted' ||
+            raid?.state !== 'extracted' || raid.outcome !== 'extracted' ||
+            !realmPlanSummary || api.lastSummary !== realmPlanSummary || RS.Save.txOpen() !== false) return;
+        const plans = realmPlanSummary.newRealmPlans;
         if (!Array.isArray(plans)) return;
         let known = false;
         for (let i = 0; i < plans.length; i++) if (plans[i] && plans[i].id === id) { known = true; break; }
