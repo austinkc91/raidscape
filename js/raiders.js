@@ -1041,6 +1041,10 @@
 
   // ---- Core Rival Raider per-frame AI update
   function updateRivalRaider(r, dt, c) {
+    // A watch lasts one update. Only continued monster combat can renew it,
+    // even if roaming would immediately select the very same monster.
+    const watch = r.stormAidWatch;
+    r.stormAidWatch = null;
     if (!r.alive) {
       r.deadT += dt;
       if (r.deadT > 16) r.removed = true;
@@ -1087,47 +1091,35 @@
       !(world && world.campfireAt && world.campfireAt(p.x, p.y)) &&
       (!RS.CombatUtil || RS.CombatUtil.losClear(world, r.x, r.y, p.x, p.y));
 
-    // ---- Stormfang wounded cautious rival: earn a brief wary truce ----
-    // Genuine, timely player-side assistance (player OR follower, tracked natively
-    // by Enemy._playerSideDamage and capped lastHitDamage) toward the exact monster
-    // this rival is already fighting. The observation is armed fresh only while the
-    // rival is neutral and unprovoked at engagement, and is consumed when ineligible
-    // so assistance already recorded before engagement can never grant retroactively.
-    // Ephemeral recognition only: no save, loot or permanent credit changes.
-    if (state.active && state.world === world && world.region && world.region.id === 'storm' &&
-        !world.isDungeon && r.alive && r.archetype.id === 'cautious_looter' &&
-        r.aiState === 'fight_monster' && r.targetMonster && r.attitude === 'neutral' && !r.provoked) {
-      const tm = r.targetMonster;
-      let watch = r.stormAidWatch;
-      if (watch && (watch.target !== tm || !tm.alive || tm.removed)) { watch = null; r.stormAidWatch = null; }
-      if (!watch && !tm._playerSideDamage) { watch = { target: tm }; r.stormAidWatch = watch; }
-      if (watch && tm._playerSideDamage) {
-        const md = Math.hypot(tm.x - r.x, tm.y - r.y);
-        const need = Math.max(5, Math.ceil(tm.maxHp * 0.2));
-        if (tm.lastHitDamage >= need && canSeePlayer && md <= 680 &&
-            r.stormTruceT <= 0 && !r.stormTruceUsed) {
-          r.stormTruceT = 18;
-          r.stormTruceUsed = true;
-          r.attitude = 'neutral';
-          say(r, 'Thanks for the help. Truce, for now.', '#9fe8ff');
-        }
-        r.stormAidWatch = null; // consumed: granted or ineligible, never re-armed
-      }
-    }
-
     const speedMul = r.slowT > 0 ? 0.55 : 1.0;
     const moveSpeed = r.tierDef.speed * speedMul;
 
     // 1. Mid-fight healing check
     tryRaiderHeal(r, c);
 
+    // Resolve native flight after healing and before crediting assistance.
+    const pPow = canSeePlayer && estimatePlayerPower(p);
+    const rPow = canSeePlayer && estimateRaiderPower(r);
+    const shouldFlee = canSeePlayer && (r.hp < r.maxHp * r.archetype.fleeHpFrac ||
+      (!r.provoked && pPow > rPow * r.archetype.fleeRatio));
+
+    const tm = r.targetMonster;
+    const canWatch = state.active && state.world === world && world.region && world.region.id === 'storm' &&
+      !world.isDungeon && !r.removed && r.archetype.id === 'cautious_looter' &&
+      r.aiState === 'fight_monster' && tm && tm.alive && !tm.removed &&
+      r.attitude === 'neutral' && !r.provoked && !shouldFlee && !r.stormTruceUsed;
+    // Only the first player-side hit since observation can earn a truce.
+    if (canWatch && watch && watch.target === tm && tm._playerSideDamage && canSeePlayer &&
+        Math.hypot(tm.x - r.x, tm.y - r.y) <= 680 && r.stormTruceT <= 0 &&
+        tm.lastHitDamage >= Math.max(5, Math.ceil(tm.maxHp * 0.2))) {
+      r.stormTruceT = 18;
+      r.stormTruceUsed = true;
+      say(r, 'Thanks for the help. Truce, for now.', '#9fe8ff');
+    }
+
     // 2. Dynamic attitude evaluation when seeing the player
     if (canSeePlayer) {
-      const pPow = estimatePlayerPower(p);
-      const rPow = estimateRaiderPower(r);
-      const lowHp = r.hp < r.maxHp * r.archetype.fleeHpFrac;
-
-      if (lowHp || (!r.provoked && pPow > rPow * r.archetype.fleeRatio)) {
+      if (shouldFlee) {
         if (r.attitude !== 'fleeing') {
           r.attitude = 'fleeing';
           r.aiState = 'flee';
@@ -1298,6 +1290,9 @@
             r.hp = 0;
             r.die(c, angM + Math.PI);
           }
+        }
+        if (canWatch && r.alive && m.alive && !m.removed && !m._playerSideDamage) {
+          r.stormAidWatch = watch && watch.target === m ? watch : { target: m };
         }
         return;
       }
@@ -1479,6 +1474,7 @@
       r.noiseX = x;
       r.noiseY = y;
       r.noiseT = 9.0;
+      r.stormAidWatch = null;
       r.aiState = 'investigate';
       if (r.barkT <= 0) say(r, pick(BARKS.noise), '#ffd599');
     }
