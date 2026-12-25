@@ -14,6 +14,7 @@
   let hintFade = 0;
   // Keep incoming banners queued until the interrupted fade has finished.
   let interruptedFade = false;
+  let suspendedHint = null;
   let hintVisible = false;
   let hintNext = null;
   let hintQueue = [];
@@ -43,7 +44,7 @@
   function noticeFree(kind) {
     // A real active warning (Siren Crosswind windup) owns the notice slot for
     // discovery/region banners: they queue instead of stacking over the cone.
-    if (kind === 'hint' && (interruptedFade || isActionNoticeFocused())) return false;
+    if (kind === 'hint' && (suspendedHint || interruptedFade || isActionNoticeFocused())) return false;
     if (kind !== 'hint' && hintBannerLive()) return false;
     if (kind !== 'event' && elShown('world-event-banner')) return false;
     if (kind !== 'levelup' && elShown('levelup-banner')) return false;
@@ -1700,6 +1701,8 @@
     el.result.classList.toggle('hidden', name !== 'result');
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
+      if (suspendedHint) noticeDeferred.length = 0;
+      suspendedHint = null;
       resetHintParking();
       transitSignHide();
       el.hint.classList.add('hidden');
@@ -1718,11 +1721,56 @@
     layoutNotices();
   }
 
+  function bannerAnimation() {
+    // The discovery/region rule can win over .fading in the CSS cascade.
+    return el.hint.getAnimations && el.hint.getAnimations().find(a =>
+      a.animationName === 'hintOut' || a.animationName === 'regionIn');
+  }
+
+  // A plain warning needs the same DOM node. Save the rendered banner, not
+  // a new discovery request, so replay never recreates rewards or duration.
+  function suspendParkedHint() {
+    const node = el.hint;
+    if (suspendedHint || node.style.visibility !== 'hidden' || !hintCurrent ||
+        !(hintCurrent.region || hintCurrent.discover)) return;
+    const animation = bannerAnimation();
+    suspendedHint = {
+      current: hintCurrent, next: hintNext, timer: hintTimer, fade: hintFade,
+      html: node.innerHTML, region: node.classList.contains('region'),
+      discover: node.classList.contains('discover'),
+      rc: node.style.getPropertyValue?.('--rc') || '', dc: node.style.getPropertyValue?.('--dc') || '',
+      animationTime: animation ? animation.currentTime : null
+    };
+  }
+
+  function resumeParkedHint() {
+    const saved = suspendedHint;
+    suspendedHint = null;
+    hintCurrent = saved.current;
+    hintNext = saved.next;
+    hintTimer = saved.timer;
+    hintFade = saved.fade;
+    hintVisible = hintTimer > 0;
+    interruptedFade = hintFade > 0;
+    const node = el.hint;
+    node.innerHTML = saved.html;
+    node.classList.remove('hidden', 'guide');
+    node.classList.toggle('region', saved.region);
+    node.classList.toggle('discover', saved.discover);
+    node.style.setProperty('--rc', saved.rc);
+    node.style.setProperty('--dc', saved.dc);
+    node.classList.toggle('fading', interruptedFade);
+    const animation = bannerAnimation();
+    if (animation && saved.animationTime != null) animation.currentTime = saved.animationTime;
+    positionHint();
+  }
+
   function showHint(text, seconds) {
     if (!el.hint) return; // UI not initialised (headless/diagnostic contexts): no-op, never throw.
+    suspendParkedHint();
     hintNext = null;
     // A plain hint replaces any stale first-raid guide card still queued.
-    if (hintQueue.length) hintQueue = hintQueue.filter(function (q) { return !q.guide; });
+    if (!suspendedHint && hintQueue.length) hintQueue = hintQueue.filter(function (q) { return !q.guide; });
     resetHintParking();
     hintCurrent = { text: text, seconds: seconds };
     el.hint.textContent = text;
@@ -1940,10 +1988,20 @@
       el.hint.style.animationPlayState = '';
       layoutNotices();
     }
+    // The interrupted banner precedes later queue entries. If the urgent
+    // hint ends first, let it fade normally while the guard still owns the slot.
+    const canResume = suspendedHint && !noticeFocus && !extractChanneling &&
+      !elShown('world-event-banner') && !elShown('levelup-banner');
+    if (canResume && hintTimer <= 0 && hintFade <= 0) {
+      resumeParkedHint();
+      return;
+    }
     if (hintTimer > 0) {
       hintTimer -= dt;
       if (hintTimer <= 0) {
-        if (hintNext) {
+        if (canResume) resumeParkedHint();
+        else if (suspendedHint) fadeHint();
+        else if (hintNext) {
           const nx = hintNext;
           hintNext = null;
           if (nx && (nx.guide || nx.discover || nx.html)) showQueuedHint(nx);
@@ -1957,12 +2015,19 @@
     } else if (hintFade > 0) {
       hintFade -= dt;
       if (hintFade <= 0) {
+        if (interruptedFade && hintNext) {
+          hintQueue.unshift(hintNext);
+          hintNext = null;
+        }
+        const continueQueue = interruptedFade && hintQueue.length;
         hintFade = 0;
         interruptedFade = false;
         el.hint.classList.add('hidden');
         el.hint.classList.remove('fading', 'discover', 'guide');
         hintCurrent = null;
-        layoutNotices();
+        if (canResume) resumeParkedHint();
+        else if (continueQueue) showQueuedHint(hintQueue.shift());
+        else layoutNotices();
       }
     }
     adjustHintForHero();
@@ -3943,7 +4008,7 @@
       hintFade = 0;
       el.hint.classList.add('hidden');
       el.hint.classList.remove('fading', 'discover', 'region');
-    } else if (!extractingNow && !hintVisible && hintFade <= 0 && hintQueue.length && hintQueue[0] && hintQueue[0].html) {
+    } else if (!suspendedHint && !extractingNow && !hintVisible && hintFade <= 0 && hintQueue.length && hintQueue[0] && hintQueue[0].html) {
       showQueuedHint(hintQueue.shift());
     }
     if (az && (az.inside || az.progress > 0.02)) {
@@ -4414,7 +4479,7 @@
     showGuideEntry,
     queueHint: function (entry) {
       if (!el.hint || !entry) return;
-      if (!hintVisible || hintTimer <= 0) showQueuedHint(entry);
+      if (!suspendedHint && !interruptedFade && (!hintVisible || hintTimer <= 0)) showQueuedHint(entry);
       else hintQueue.push(entry);
     },
     tick,
