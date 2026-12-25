@@ -197,6 +197,18 @@
       }
       omenSel = band ? { offer: cap, band: band } : null;
       render();
+      // Only a deliberate read may scroll the pack. A partially visible
+      // button can be tapped even when its result is outside the list.
+      const cue = omenSel && el.list.querySelector('.lr-omen-cue');
+      if (cue) {
+        const view = el.list.getBoundingClientRect();
+        const result = cue.getBoundingClientRect();
+        const actions = cue.closest('.loot-row').querySelector('.lr-actions').getBoundingClientRect();
+        const bottom = Math.max(result.bottom + 3, actions.bottom);
+        const top = Math.min(result.top - 3, actions.top);
+        if (bottom > view.bottom) el.list.scrollTop += Math.ceil(bottom - view.bottom);
+        else if (top < view.top) el.list.scrollTop -= Math.ceil(view.top - top);
+      }
       return;
     }
     if (a === 'take') {
@@ -850,9 +862,13 @@
             btns += '<button class="lr-btn ' + (rChk.ok ? 'gold' : 'locked') + '" type="button" data-act="reclaim" data-i="' + i + '" data-id="' + st.id + '"' + rTitle + '>RECLAIM</button>';
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
-          let meta = '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '') + ' · ' + Items.summary(def);
+          let meta = '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '');
+          // Use the hidden-stats summary line for the reading, keeping the
+          // ordinary stack details and the action buttons in place.
           if (omenSel && omenSel.offer.stack === st) {
-            meta += ' · <span class="lr-omen-cue" role="status">SOCKET OMEN · ' + OMEN_CUE_TEXT[omenSel.band] + '</span>';
+            meta = '<span class="lr-omen-cue" role="status" style="display:block;font-size:10px;line-height:11.7px;color:var(--rs-ui-accent,#ffd166)">SOCKET OMEN · ' + OMEN_CUE_TEXT[omenSel.band] + '</span>' + meta;
+          } else {
+            meta += ' · ' + Items.summary(def);
           }
           html += rowHtml(def, st.count, {
             meta: meta,
