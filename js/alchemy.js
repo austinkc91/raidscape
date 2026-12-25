@@ -720,24 +720,20 @@
       }
     }
 
-    // Installed continent profiles that are gate-legal right now. Each
-    // contributing region offers tier 1/2 of its profile harvest plus the
-    // secondary herb pocket (world-gen trail pockets are always tier 1).
-    // Tier 3 harvests and mismatched node types are never listed.
+    // loot.js tries herbs in ring slots 0 and 5 and the biome harvest
+    // elsewhere. Spawn, town and ordinary trail nodes are tier 1. Only the
+    // resource ring tries tier 2, and any slot can fail its placement check.
+    if (row.tier > 2) return row.locations.length ? [row] : [];
     const regions = (RS.Regions && RS.Regions.list) || [];
     const runtimeOk = RS.ContinentRuntime && typeof RS.ContinentRuntime.gate === 'function';
     for (let i = 0; i < regions.length; i++) {
       const r = regions[i];
       if (!r || !r.id || !r.continentProfile || !runtimeOk) continue;
-      const harvest = (r.continentProfile.biome && r.continentProfile.biome.harvest) || null;
+      const profile = r.continentProfile;
+      const harvest = profile.biome && profile.biome.harvest;
       if (!harvest || !NODE_TYPES[harvest]) continue;
-      // Every profile region's trail pockets always carry tier-1 herb alongside
-      // the profile harvest (loot.js trailNodeTypes), so herb t1 is universal;
-      // the profile harvest itself contributes its tier 1/2 items.
-      const primary = harvest === row.nodeType;
-      const secondaryHerb = row.nodeType === 'herb' && row.tier === 1;
-      if (!primary && !secondaryHerb) continue;
-      if (primary && row.tier > 2) continue;
+      if (row.tier === 2 && !profile.resource) continue;
+      if (row.nodeType !== harvest && row.nodeType !== 'herb') continue;
       let gate = null;
       try { gate = RS.ContinentRuntime.gate(r.id); } catch (e) { gate = null; }
       if (!gate || !gate.ok) continue;
@@ -1082,6 +1078,9 @@
             escHtml(loc.name) + ' · ' + escHtml(loc.availability) + '</span>';
         }
         h += '</div>';
+        if (gs.tier === 2 && gs.locations.some(loc => loc.kind === 'native-region')) {
+          h += '<div class="bst-empty-sub">On these continents, tier 2 nodes can appear around the resource site. Ordinary trail nodes are tier 1.</div>';
+        }
         h += '<div class="bst-empty-sub">Availability varies by world seed and by which continents your save has unlocked — a listed source is a possible place to gather this item, never a guarantee. Skill level and tool requirements are separate from region access; no coordinates are shown.</div>';
         h += '</div>';
       }
