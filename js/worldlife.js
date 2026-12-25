@@ -2955,14 +2955,16 @@
     if (ev && (ev.type === 'cursed_zone' || ev.type === 'meteor')) {
       const pt = proj(ev.x, ev.y, 8);
       if (pt) {
+        // screenAt reuses its output when projecting the edge.
+        const centerX = pt.x, centerY = pt.y;
         const edge = proj(ev.x + ev.radius, ev.y, 8);
-        const rx = edge ? Math.max(24, Math.abs(edge.x - pt.x)) : ev.radius * zoom;
+        const rx = edge ? Math.max(24, Math.abs(edge.x - centerX)) : ev.radius * zoom;
         const ry = rx * 0.48;
         ctx.strokeStyle = ev.type === 'cursed_zone' ? 'rgba(194, 120, 255, 0.72)' : 'rgba(255, 190, 77, 0.78)';
         ctx.lineWidth = 3;
         ctx.setLineDash(ev.type === 'cursed_zone' ? [10, 8] : []);
         ctx.beginPath();
-        ctx.ellipse(pt.x, pt.y, rx, ry, 0, 0, TAU);
+        ctx.ellipse(centerX, centerY, rx, ry, 0, 0, TAU);
         ctx.stroke();
         ctx.setLineDash([]);
       }
