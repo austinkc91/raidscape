@@ -2686,11 +2686,12 @@
       for (let i = 0; i < offers.length; i++) {
         const o = offers[i];
         offerBtns += '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-assign" data-slayer-task="' + o.id + '">' +
-          'Accept: ' + escHub(o.title) + '<br><span class="hub-muted-note">' + o.area + ' · ' + o.goal + ' kills · +' + o.points + ' pts · +' + o.coins + ' gp</span>' +
+          'Accept: ' + escHub(o.title) + '<br><span class="hub-muted-note">' + o.area + ' · ' + o.goal + ' kills · +' + o.xpPerKill + ' Slayer XP/kill<br>' +
+          '+' + o.bonusXp + ' Bonus Slayer XP · +' + o.points + ' pts · +' + o.coins + ' gp</span>' +
         '</button>';
       }
       if (!offerBtns) {
-        offerBtns = '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-assign">Assign Slayer Task</button>';
+        offerBtns = '<span class="hub-muted-note">No hunts available.</span>';
       }
       taskHtml = '<div class="slayer-task-card empty">' +
         '<div class="hub-dlg-quote compact">“Ready for blood and glory, initiate? Take a Slayer contract and prove your worth in the wilds.”</div>' +
@@ -2958,10 +2959,9 @@
     }
     if (act === 'slayer-assign') {
       if (hubState.mode !== 'slayer') return;
-      // Board buttons name the exact offer they accept; only a missing
-      // attribute falls back to the legacy randomized assign().
-      const taskId = b.getAttribute('data-slayer-task');
-      const res = taskId === null ? RS.Slayer.assign() : RS.Slayer.assign(taskId);
+      // Always pass one argument so Slayer validates the current offer, even
+      // when the attribute is missing. Only assign() rolls a random task.
+      const res = RS.Slayer.assign(b.getAttribute('data-slayer-task'));
       if (res.ok) {
         RS.Audio.equip();
         hubState.notice = 'Assigned: ' + res.task.title + ' (' + res.task.area + ').';
