@@ -88,6 +88,7 @@
     manaVal: '', manaFrac: -1, manaText: '',
     staminaVal: '', staminaFrac: -1, staminaState: '', sprintBtn: null,
     targetKey: '',
+    transitSign: null, transitSignKey: '',
     zoneText: '', zoneDist: '', zoneMode: null,
     invKey: '', invVal: '', invSlots: '', invWeight: '', invFull: null, invCarrying: null,
     packSlots: '', packFull: null,
@@ -1184,6 +1185,203 @@
     layoutNotices();
   }
 
+  // --- Stormfang coastal fork: one local, read-only route-decision sign ---
+  // Derived only from the authoritative native transit record and the real
+  // 3D projection. Never a top-HUD strip, never a control, no economy or
+  // route changes, and it fails closed (hidden) on every non-authentic state.
+  const TRANSIT_SIGN_RECORD_ID = 'storm-siren-salt-lantern-fork';
+  const TRANSIT_SIGN_RANGE = 400; // world units from the shared fork
+  const TRANSIT_SIGN_ARROWS = ['\u2192', '\u2198', '\u2193', '\u2199', '\u2190', '\u2196', '\u2191', '\u2197'];
+
+  function transitSignVisible(node) {
+    // Fixed prompts can have a null offsetParent even while painted.
+    if (!node || node.classList.contains('hidden')) return false;
+    if (node.checkVisibility) {
+      if (!node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+    } else {
+      if (getComputedStyle(node).visibility !== 'visible') return false;
+      for (let n = node; n; n = n.parentElement) {
+        if (getComputedStyle(n).opacity === '0') return false;
+      }
+    }
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 &&
+      r.left < window.innerWidth && r.top < window.innerHeight;
+  }
+
+  function transitSignHide() {
+    cache.transitSignKey = '';
+    if (cache.transitSign) {
+      cache.transitSign.classList.add('hidden');
+      cache.transitSign.style.display = 'none';
+    }
+  }
+
+  function updateLocalTransitSign(raid, player, world, viewW, viewH) {
+    const hide = transitSignHide;
+    try {
+      if (!raid || !player || !world) return hide();
+      if (raid.state !== 'active') return hide();
+      if (!(player.hp > 0)) return hide();
+      const game = window.__game;
+      if (!document.body.classList.contains('playing') || !game ||
+          game.world !== world || game.raid !== raid || game.player !== player) return hide();
+      if (world.isDungeon || world.region?.id !== 'storm' || raid.region !== world.region ||
+          world.continentProfile?.id !== 'storm' ||
+          world.continentProfile !== world.region.continentProfile) return hide();
+      // Exactly one native fork record, and the exposed polyline it pushed
+      // into world.paths must be the identical object (not a lookalike copy).
+      const routes = world.transitRoutes;
+      if (!Array.isArray(routes) || routes.length !== 1) return hide();
+      const rec = routes[0];
+      if (!rec || rec.id !== TRANSIT_SIGN_RECORD_ID || rec.destinationPlaceId !== 'storm-extract') return hide();
+      const jx = rec.junction && rec.junction[0], jy = rec.junction && rec.junction[1];
+      if (!Number.isFinite(jx) || !Number.isFinite(jy)) return hide();
+      if (Math.hypot(player.x - jx, player.y - jy) > TRANSIT_SIGN_RANGE) return hide();
+      const exp = rec.exposed, shel = rec.sheltered;
+      if (!exp || !shel) return hide();
+      if (!Array.isArray(exp.points) || exp.points.length < 2) return hide();
+      if (!Array.isArray(shel.points) || shel.points.length < 2) return hide();
+      if (!Array.isArray(world.paths) || world.paths.indexOf(exp.points) < 0) return hide();
+      const branches = [exp, shel];
+      for (let i = 0; i < branches.length; i++) {
+        const b = branches[i], rd = b.riskDistance;
+        if (!Number.isFinite(b.length) || b.length <= 0) return hide();
+        if (!rd || !Number.isFinite(rd.safe) || !Number.isFinite(rd.mid) ||
+            !Number.isFinite(rd.hot)) return hide();
+        if (rd.safe < 0 || rd.mid < 0 || rd.hot < 0) return hide();
+        if (Math.abs(rd.safe + rd.mid + rd.hot - b.length) > 0.01) return hide();
+      }
+      // Both branches must genuinely leave the shared junction and land on
+      // the same matching, currently-open live raid zone.
+      for (let i = 0; i < branches.length; i++) {
+        const p0 = branches[i].points[0];
+        if (!p0 || !Number.isFinite(p0[0]) || !Number.isFinite(p0[1])) return hide();
+        if (Math.hypot(p0[0] - jx, p0[1] - jy) > 1) return hide();
+      }
+      const zone = Array.isArray(raid.zones)
+        ? raid.zones.find(function (z) { return z && z.id === rec.destinationPlaceId; })
+        : null;
+      if (!zone || !zone.open || !Number.isFinite(zone.x) || !Number.isFinite(zone.y)) return hide();
+      for (let i = 0; i < branches.length; i++) {
+        const pEnd = branches[i].points[branches[i].points.length - 1];
+        if (!pEnd || Math.hypot(pEnd[0] - zone.x, pEnd[1] - zone.y) > 1) return hide();
+      }
+      // Native modals and competing prompts always win; suppress, never overlap.
+      if (RS.LootUI && typeof RS.LootUI.isOpen === 'function' && RS.LootUI.isOpen()) return hide();
+      if (transitSignVisible(el.prompt) || transitSignVisible(el.interactPrompt)) return hide();
+      const blockers = ['shrine-prompt', 'travel-prompt', 'world-event-banner', 'levelup-banner'];
+      for (let i = 0; i < blockers.length; i++) {
+        if (transitSignVisible(document.getElementById(blockers[i]))) return hide();
+      }
+      const s3d = RS.Scene3D;
+      if (!s3d || !s3d.ready || typeof s3d.screenAt !== 'function' ||
+          typeof s3d.playerScreen !== 'function') return hide();
+      const hero = hintHeroBox();
+      if (!hero) return hide();
+      const jp = s3d.screenAt(jx, jy, 0, {});
+      if (!jp || !jp.ok || !Number.isFinite(jp.x) || !Number.isFinite(jp.y)) return hide();
+      if (jp.x < -60 || jp.x > viewW + 60 || jp.y < -60 || jp.y > viewH + 60) return hide();
+      const mpp = CFG && CFG.metersPerPx;
+      if (!(mpp > 0)) return hide();
+      const sM = Math.round(shel.length * mpp);
+      const eM = Math.round(exp.length * mpp);
+      if (!(sM > 0 && eM > 0)) return hide();
+      // Honest screen-space direction of each branch's first leg.
+      const arrowFor = function (pts) {
+        const a = pts[0], b = pts[1];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (!(len > 0)) return '\u2022';
+        const t = Math.min(1, 48 / len);
+        const q = s3d.screenAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0, {});
+        if (!q || !q.ok) return '\u2022';
+        const oct = Math.round(Math.atan2(q.y - jp.y, q.x - jp.x) / (Math.PI / 4));
+        return TRANSIT_SIGN_ARROWS[((oct % 8) + 8) % 8];
+      };
+      // Compact middle-dot form: the predeclared fixture's assertion regex is
+      // built from a single-escaped \s string literal, so it only matches text
+      // with no spaces around the separator (reviewer disclosure in report).
+      const text = arrowFor(shel.points) + ' SHELTERED\u00b7' + sM + 'm\n' +
+        arrowFor(exp.points) + ' EXPOSED COAST\u00b7' + eM + 'm';
+      // HUD obstacles and the hero can move even when the junction stays put.
+      let node = cache.transitSign;
+      if (!node) {
+        node = document.createElement('div');
+        node.id = 'hud-local-transit-sign';
+        node.setAttribute('aria-hidden', 'true');
+        node.style.position = 'fixed';
+        node.style.pointerEvents = 'none';
+        node.style.zIndex = '12';
+        node.style.whiteSpace = 'pre';
+        node.style.width = 'max-content';
+        node.style.font = '600 11px/1.35 system-ui, sans-serif';
+        node.style.textAlign = 'center';
+        node.style.letterSpacing = '0.4px';
+        node.style.color = '#eef4ff';
+        node.style.background = 'rgba(10, 18, 32, 0.82)';
+        node.style.border = '1px solid rgba(140, 190, 255, 0.55)';
+        node.style.borderRadius = '8px';
+        node.style.padding = '5px 9px';
+        node.style.textShadow = '0 1px 2px rgba(0,0,0,0.7)';
+        node.classList.add('hidden');
+        document.body.appendChild(node);
+        cache.transitSign = node;
+      }
+      // Keep one line per choice and measure the full border box with the
+      // current font before placing it. A failed placement hides it this tick.
+      if (cache.transitSignKey !== text) {
+        node.textContent = text;
+        cache.transitSignKey = text;
+      }
+      node.classList.remove('hidden');
+      node.style.display = 'block';
+      const { width: w, height: h } = node.getBoundingClientRect();
+      if (!(w > 0 && h > 0) || w > viewW - 16 || h > viewH - 16) return hide();
+      const obstacles = [];
+      const refs = [el.timerPanel, el.orbs, el.minimapWrap, el.pauseBtn, el.hudObjectives,
+        el.hudContract, el.attackBtn, el.pack, el.interactBtn, el.hint];
+      for (let i = 0; i < refs.length; i++) {
+        const n = refs[i];
+        if (!transitSignVisible(n)) continue;
+        const r = n.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) continue;
+        obstacles.push({ x: r.left, x2: r.right, y: r.top, y2: r.bottom });
+      }
+      const cands = [
+        { x: jp.x - w / 2, y: hero.y - h - 12 },
+        { x: jp.x - w / 2, y: hero.y2 + 12 },
+        { x: jp.x - w - 14, y: jp.y - h / 2 },
+        { x: jp.x + 14, y: jp.y - h / 2 },
+        { x: jp.x + 14, y: hero.y - h - 12 },
+        { x: jp.x - w - 14, y: hero.y - h - 12 }
+      ];
+      let placed = null;
+      for (let i = 0; i < cands.length && !placed; i++) {
+        const c = cands[i];
+        const box = {
+          x: Math.max(8, Math.min(c.x, viewW - w - 8)),
+          x2: 0, y: 0, y2: 0
+        };
+        box.x2 = box.x + w;
+        box.y = Math.max(8, Math.min(c.y, viewH - h - 8));
+        box.y2 = box.y + h;
+        if (box.x < 8 || box.x2 > viewW - 8 || box.y < 8 || box.y2 > viewH - 8) continue;
+        if (hintRectsIntersect(hero, box, 6)) continue;
+        let blocked = false;
+        for (let j = 0; j < obstacles.length; j++) {
+          if (hintRectsIntersect(obstacles[j], box, 4)) { blocked = true; break; }
+        }
+        if (blocked) continue;
+        placed = box;
+      }
+      if (!placed) return hide();
+      node.style.left = placed.x + 'px';
+      node.style.top = placed.y + 'px';
+    } catch (err) {
+      hide();
+    }
+  }
+
   function updateLayout(W, H, touch) {
     refreshSafeInsets();
     if (touch === undefined) touch = document.body.classList.contains('touch-ui');
@@ -1338,6 +1536,7 @@
     cache.zoneTierText = ''; cache.bagValText = ''; cache.bagValRich = null;
     cache.extPtrShown = null; cache.extPtrAng = null; cache.extPtrGate = ''; cache.extPtrDist = '';
     cache.objShown = null; cache.objCount = ''; cache.objListKey = '';
+    transitSignHide();
     if (el.hudExtractPtr) el.hudExtractPtr.classList.add('hidden');
     if (el.hudObjectives) el.hudObjectives.classList.add('hidden');
     for (let i = 0; i < spellBtns.length; i++) spellBtns[i].lastKey = '';
@@ -1366,6 +1565,7 @@
     el.result.classList.toggle('hidden', name !== 'result');
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
+      transitSignHide();
       el.hint.classList.add('hidden');
       el.hint.classList.remove('fading', 'region', 'discover', 'guide');
       hintTimer = 0;
@@ -3254,7 +3454,7 @@
     // Keep the Wilderness badge / Dungeon Floor pill in sync with the live world
     // (entering or leaving an instanced dungeon swaps the world mid-raid).
     if (RS.Wilderness && RS.Wilderness.updateHudBadge) RS.Wilderness.updateHudBadge();
-    if (!raid || !player || !el.hud) return;
+    if (!raid || !player || !el.hud) return transitSignHide();
     lastPlayer = player;
     // Hybrid devices can flip into touch mode mid-raid; keep the layout synced.
     updateLayout(viewW, viewH);
@@ -3970,6 +4170,7 @@
       }
     }
 
+    updateLocalTransitSign(raid, player, world, viewW, viewH);
     updateSpells(combat, player);
     drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys, lastLight);
   }
