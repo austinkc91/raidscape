@@ -883,6 +883,17 @@
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
     if (!this.continentProfile && RS.WorldPois && RS.WorldPois.spawnContainers) RS.WorldPois.spawnContainers(this, seed);
     if (this.continentProfile && RS.ContinentRuntime?.dressScenery) RS.ContinentRuntime.dressScenery(this);
+    // Opt-in transit-only route choice (storm Siren's Road fork): resolved
+    // against the fully dressed world, fail-closed, appended after every
+    // authored path so the existing 23 stay byte-identical. Nothing else
+    // about the route network, atlas or progression changes.
+    if (this.continentProfile && RS.ContinentRuntime?.resolveTransitRoutes) {
+      const transit = RS.ContinentRuntime.resolveTransitRoutes(this);
+      if (transit) {
+        this.paths = this.paths.slice().concat([transit.points]);
+        this.transitRoutes = (this.transitRoutes || []).concat([transit.record]);
+      }
+    }
     this._ensureSpawnWalkable();
     this._buildShadowIndex();
     this._buildMinimap();

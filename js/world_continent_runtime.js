@@ -409,7 +409,228 @@
     }
     return out;
   }
-  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,watercourseLayout,registerProfile,registerPilot,activatePhysical,physicalPairActive,physicalActive,physicalGroupActive:groupActive,nativeSource};
+  // ---- Opt-in transit-only route choices (authored request -> resolved path) ----
+  // Physical profiles may carry transitRoutes descriptors. The world builder
+  // calls this resolver once after dressScenery (every seeded prop, node and
+  // container is real) and before spawn fixing / shadow / minimap. Resolution
+  // is deterministic (no RNG) and strictly fail-closed: an invalid or foreign
+  // descriptor, a blocked corridor, a probe overrun or a route that is not
+  // genuinely faster AND riskier than the sheltered road all yield null, and
+  // the world keeps its original authored paths untouched. Nothing is removed
+  // or moved; a successful resolve only appends one path and one record.
+  const TRANSIT_MAX_POINTS = 40;
+  const TRANSIT_PROBE_CAP = 19000; // resolver-only cap inside the 20k budget
+  const TRANSIT_CORRIDOR = 325;    // u from the nominal line (330.1 authority)
+  const TRANSIT_BODY = 75;         // clearance body used while resolving
+  const TRANSIT_WALK = 252;        // authored travel speed, u/s
+
+  const trSame = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 2 && b.length === 2 && a[0] === b[0] && a[1] === b[1];
+  const trPoint = v => Array.isArray(v) && v.length === 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]);
+  const trPath = v => Array.isArray(v) && v.length >= 2 && v.every(trPoint);
+
+  function validateTransitDescriptor(d, profile) {
+    if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !d.id) return null;
+    if (!trPoint(d.junction) || !trPath(d.nominalPoints) || !trPath(d.shelteredPoints)) return null;
+    const zones = Array.isArray(profile.zones) ? profile.zones : [];
+    if (!zones.some(z => z && z.id === d.destinationPlaceId)) return null;
+    const marks = Array.isArray(profile.landmarks) ? profile.landmarks : [];
+    if (!marks.some(l => l && l.id === d.fromLandmarkId)) return null;
+    const lb = profile.localBounds;
+    if (!Array.isArray(lb) || lb.length !== 2) return null;
+    const inside = q => q[0] >= 0 && q[1] >= 0 && q[0] <= lb[0] && q[1] <= lb[1];
+    if (![d.junction].concat(d.nominalPoints, d.shelteredPoints).every(inside)) return null;
+    // Transit-only join: the fork leaves from a vertex of the existing
+    // authored road network and shares its exit with the sheltered road.
+    const paths = Array.isArray(profile.paths) ? profile.paths : [];
+    if (localDistanceToPath(paths, d.junction[0], d.junction[1]) >= 0.01) return null;
+    if (!trSame(d.shelteredPoints[0], d.junction)) return null;
+    if (!trSame(d.shelteredPoints[d.shelteredPoints.length - 1], d.nominalPoints[d.nominalPoints.length - 1])) return null;
+    return d;
+  }
+
+  // Same measurement authority the world/UI use: DangerZones territory at
+  // <=20u subsegment starts, sampleHeight gradient over subsegment ends.
+  function transitMeasure(profile, pts) {
+    const by = { safe: 0, mid: 0, hot: 0 };
+    let len = 0, grade = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n = Math.ceil(d / 20);
+      if (!Number.isFinite(d) || n < 1) return null;
+      len += d;
+      for (let k = 0; k < n; k++) {
+        const u0 = k / n, u1 = (k + 1) / n;
+        const x = a[0] + (b[0] - a[0]) * u0, y = a[1] + (b[1] - a[1]) * u0;
+        const nx = a[0] + (b[0] - a[0]) * u1, ny = a[1] + (b[1] - a[1]) * u1;
+        const res = RS.DangerZones.resolve(x, y, profile.dangerZones);
+        by[res.name] += d / n;
+        grade = Math.max(grade, Math.abs(sampleHeight(nx, ny, profile) - sampleHeight(x, y, profile)) / (d / n));
+      }
+    }
+    return { len, by, grade };
+  }
+
+  // Corridor DP over stations along the nominal line: bounded lateral offsets,
+  // edge-checked legality (clearance body 75, protected-node margins, corridor
+  // window), shortest-length chain; endpoints pinned to the authored junction
+  // and exit. Deterministic; no RNG anywhere in the resolver.
+  function transitChain(profile, d, nominal, protectedItems, probe) {
+    const blocked = (x, y) => probe(x, y, TRANSIT_BODY);
+    const legal = (x, y) => {
+      if (localDistanceToPath([nominal], x, y) > TRANSIT_CORRIDOR) return false;
+      if (blocked(x, y)) return false;
+      for (const q of protectedItems) {
+        const dx = q.x - x, dy = q.y - y, rr = 49 + q.r + 2;
+        if (dx * dx + dy * dy < rr * rr) return false;
+      }
+      return true;
+    };
+    let L = 0;
+    for (let i = 1; i < nominal.length; i++) L += Math.hypot(nominal[i][0] - nominal[i - 1][0], nominal[i][1] - nominal[i - 1][1]);
+    if (!Number.isFinite(L) || L < 100) return null;
+    const STEP = 260, offs = [0, -260, -130, 130, 260];
+    const at = t => {
+      let rem = t;
+      for (let i = 1; i < nominal.length; i++) {
+        const a = nominal[i - 1], b = nominal[i];
+        const sl = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (rem <= sl || i === nominal.length - 1) {
+          const u = sl ? Math.min(1, rem / sl) : 0;
+          const tx = (b[0] - a[0]) / (sl || 1), ty = (b[1] - a[1]) / (sl || 1);
+          return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, tx, ty };
+        }
+        rem -= sl;
+      }
+      return null;
+    };
+    const ts = [];
+    for (let t = 0; t <= L + 1e-6; t += STEP) ts.push(Math.min(t, L));
+    if (ts[ts.length - 1] !== L) ts.push(L);
+    const st = ts.map((t, i) => {
+      if (i === 0 || i === ts.length - 1) { const p = at(t); return [{ x: p.x, y: p.y }]; }
+      const base = at(t), out = [];
+      for (const o of offs) {
+        const x = base.x - base.ty * o, y = base.y + base.tx * o;
+        if (legal(x, y)) out.push({ x, y });
+      }
+      return out;
+    });
+    if (st[0].length !== 1 || st[st.length - 1].length !== 1) return null;
+    const segOk = (a, b) => {
+      const dlen = Math.hypot(b.x - a.x, b.y - a.y);
+      const n = Math.ceil(dlen / 20);
+      for (let k = 1; k <= n; k++) {
+        const u = k / n;
+        if (!legal(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u)) return false;
+      }
+      return true;
+    };
+    const dist = st.map(s => s.map(() => Infinity)), prev = st.map(s => s.map(() => -1));
+    dist[0][0] = 0;
+    for (let i = 1; i < st.length; i++) {
+      for (let j = 0; j < st[i].length; j++) {
+        for (let k = 0; k < st[i - 1].length; k++) {
+          if (dist[i - 1][k] === Infinity) continue;
+          const a = st[i - 1][k], b = st[i][j];
+          if (!segOk(a, b)) continue;
+          const alt = dist[i - 1][k] + Math.hypot(b.x - a.x, b.y - a.y);
+          if (alt < dist[i][j]) { dist[i][j] = alt; prev[i][j] = k; }
+        }
+      }
+    }
+    const last = st.length - 1;
+    let bi = -1;
+    for (let j = 0; j < st[last].length; j++) if (bi < 0 || dist[last][j] < dist[last][bi]) bi = j;
+    if (bi < 0 || !Number.isFinite(dist[last][bi])) return null;
+    const chain = [];
+    let j = bi;
+    for (let i = last; i >= 0; i--) { chain.unshift(st[i][j]); j = prev[i][j]; }
+    return chain.map(q => [q.x, q.y]);
+  }
+
+  // Final authority sweep on the decimated record before it is published:
+  // 10u fine scan, 25u wide scan (clearance 75), protected margins, exact
+  // endpoints, then the truth gate (faster AND riskier than the sheltered
+  // road, corridor/grade/length windows). Anything short yields null.
+  function transitVerify(profile, d, nominal, sheltered, exposed, protectedItems, probe) {
+    if (!Array.isArray(exposed) || exposed.length < 2 || exposed.length > TRANSIT_MAX_POINTS) return null;
+    if (!trSame(exposed[0], nominal[0]) || !trSame(exposed[exposed.length - 1], nominal[nominal.length - 1])) return null;
+    for (let i = 1; i < exposed.length; i++) {
+      const p = exposed[i - 1], q = exposed[i];
+      const dlen = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const n = Math.ceil(dlen / 10);
+      for (let k = 0; k <= n; k++) {
+        const u = n ? k / n : 0;
+        const x = p[0] + (q[0] - p[0]) * u, y = p[1] + (q[1] - p[1]) * u;
+        if (probe(x, y, 25)) return null;
+        if (localDistanceToPath([nominal], x, y) > 330.1) return null;
+        for (const it of protectedItems) {
+          const dx = it.x - x, dy = it.y - y, rr = 49 + it.r;
+          if (dx * dx + dy * dy < rr * rr) return null;
+        }
+      }
+      const m = Math.ceil(dlen / 25);
+      for (let k = 0; k <= m; k++) {
+        const u = k / m;
+        if (probe(p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, TRANSIT_BODY)) return null;
+      }
+    }
+    const em = transitMeasure(profile, exposed), sm = transitMeasure(profile, sheltered);
+    if (!em || !sm || !Number.isFinite(em.len) || !Number.isFinite(sm.len) || sm.len <= 0) return null;
+    if (em.by.hot > 0 || em.grade > 0.15) return null;
+    if (em.len > sm.len * 0.94) return null;
+    if (em.len / TRANSIT_WALK > sm.len / TRANSIT_WALK - 2.5) return null;
+    if (em.by.mid < em.len * 0.75) return null;
+    if (em.by.safe >= sm.by.safe * 0.4) return null;
+    return { exposed, em, sm };
+  }
+
+  function resolveTransitRoutes(world) {
+    if (!world || !world.continentProfile) return null;
+    const profile = world.continentProfile;
+    const list = profile.transitRoutes;
+    if (!Array.isArray(list) || list.length !== 1) return null;
+    const d = validateTransitDescriptor(list[0], profile);
+    if (!d) return null;
+    const nominal = d.nominalPoints.map(q => [q[0], q[1]]);
+    const sheltered = d.shelteredPoints.map(q => [q[0], q[1]]);
+    const protectedItems = [];
+    for (const n of (world.nodes || [])) protectedItems.push({ x: n.x, y: n.y, r: Number.isFinite(n.r) ? n.r : 20 });
+    for (const c of (world.containers || [])) protectedItems.push({ x: c.x, y: c.y, r: Number.isFinite(c.r) ? c.r : 20 });
+    const probes = { n: 0 };
+    const probe = (x, y, r) => { probes.n++; return world.isBlocked(x, y, r); };
+    const chain = transitChain(profile, d, nominal, protectedItems, probe);
+    if (!chain || probes.n > TRANSIT_PROBE_CAP) return null;
+    // Reduce to <=40 points by dropping only the straightest interior
+    // station at a time, keeping the resolved polyline as close as possible
+    // to the edge-validated chain; exact endpoints are preserved.
+    let out = chain;
+    while (out.length > TRANSIT_MAX_POINTS) {
+      let bi = 1, bd = Infinity;
+      for (let i = 1; i < out.length - 1; i++) {
+        const a = out[i - 1], b = out[i], c = out[i + 1];
+        const dv = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / (Math.hypot(c[0] - a[0], c[1] - a[1]) || 1);
+        if (dv < bd) { bd = dv; bi = i; }
+      }
+      out.splice(bi, 1);
+    }
+    const verified = transitVerify(profile, d, nominal, sheltered, out, protectedItems, probe);
+    if (!verified || probes.n > TRANSIT_PROBE_CAP) return null;
+    const { exposed, em, sm } = verified;
+    const record = {
+      id: d.id,
+      name: typeof d.name === 'string' ? d.name : 'Transit fork',
+      fromLandmarkId: d.fromLandmarkId,
+      junction: [d.junction[0], d.junction[1]],
+      destinationPlaceId: d.destinationPlaceId,
+      sheltered: { points: sheltered.map(q => [q[0], q[1]]), length: sm.len, riskDistance: { safe: sm.by.safe, mid: sm.by.mid, hot: sm.by.hot } },
+      exposed: { points: exposed.map(q => [q[0], q[1]]), length: em.len, riskDistance: { safe: em.by.safe, mid: em.by.mid, hot: em.by.hot } },
+      travelSecondsSaved: Math.max(0, (sm.len - em.len) / TRANSIT_WALK)
+    };
+    return { record, points: record.exposed.points };
+  }
+  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,watercourseLayout,registerProfile,registerPilot,activatePhysical,physicalPairActive,physicalActive,physicalGroupActive:groupActive,nativeSource,resolveTransitRoutes};
   // All expansion templates have native constructor/combat/dungeon and
   // extraction persistence acceptance. Unique named boss mechanics and
   // campaign raids remain separate, unimplemented design content.
