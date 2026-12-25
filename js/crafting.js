@@ -301,6 +301,31 @@
     { id: 'cooked_shark', cat: 'provisions', skill: 'crafting', out: 'cooked_shark', count: 1, xp: 145, batch: true,
       req: { crafting: 25 },
       inputs: [{ id: 'raw_shark', n: 1 }, { id: 'willow_logs', n: 1 }] },
+    // 35experience-targeted-crafting-expedition — real regional expedition
+    // alternatives: each recipe is a targeted route gated on the persisted
+    // native landmark discovery (Save.isDiscovered only, no manual grants).
+    // frostveil_rune_pickaxe turns a Frostveil Crown expedition into the tier
+    // 4 rune pickaxe via local Mithril Ore + native Frost Crystal (coolant)
+    // hauls instead of the scarce two-Runite-bar ordinary route; the existing
+    // 4 ore + 2 logs -> 2 mithril bar intermediary is unchanged. Both are
+    // masteryExempt so random smith material saving can never erode the exact
+    // earned input value / resource conservation. Same txBegin/txCommit path,
+    // same rollback guards; no new loot, prices, persistence or skill gates.
+    { id: 'frostveil_rune_pickaxe', cat: 'smithing', skill: 'smithing', out: 'rune_pickaxe', count: 1, xp: 520,
+      req: { smithing: 30, mining: 40 }, masteryExempt: true,
+      discovery: 'landmark:frost-landmark',
+      discoverHint: 'Discover the Aurora Monastery landmark in the Frostveil Crown to unlock',
+      lackHint: 'Frost Crystals can drop from Frostveil Crown creatures and containers, and Mithril Ore veins run through the Crown',
+      inputs: [{ id: 'mithril_bar', n: 2 }, { id: 'coolant', n: 2 }, { id: 'runite_bar', n: 1 }, { id: 'yew_logs', n: 2 }] },
+    // tidemarch_rune_harpoon lets a Tidemarch Isles fisher trade an abundant
+    // native Raw Salmon catch for the tier 4 rune harpoon instead of a second
+    // scarce Runite Bar plus extra yew timber; ordinary route untouched.
+    { id: 'tidemarch_rune_harpoon', cat: 'smithing', skill: 'smithing', out: 'rune_harpoon', count: 1, xp: 510,
+      req: { smithing: 30, fishing: 40 }, masteryExempt: true,
+      discovery: 'landmark:tide-landmark',
+      discoverHint: 'Discover the Smuggler’s Lantern landmark in the Tidemarch Isles to unlock',
+      lackHint: 'Raw Salmon are caught at Tidemarch Isles fishing spots',
+      inputs: [{ id: 'runite_bar', n: 1 }, { id: 'yew_logs', n: 1 }, { id: 'raw_salmon', n: 9 }] },
   ];
 
   function primarySkill(r) {
@@ -427,6 +452,10 @@
     } else if (lacking.length > 1) {
       reason = 'Missing ' + lacking.map(function (x) { return x.short + ' ' + x.name; }).join(', ');
     }
+    // Discovered recipes may carry a truthful native source hint so a short
+    // resource points the player at the real regional target (only recipes
+    // that define lackHint are affected; never a guaranteed-loot claim).
+    if (lacking.length && r.lackHint) reason += ' — ' + r.lackHint;
     const ok = !discLocked && !bpMissing && !firstUnmet && lacking.length === 0;
     return {
       ok: ok,
