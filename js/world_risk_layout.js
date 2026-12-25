@@ -45,7 +45,9 @@
     gateways: [
       { id: 'wild_gate_west',   x: 14800, y: 4600, name: 'WEST DITCH BREACH',    sub: 'WILDERNESS LVL 1 · FULL-LOOT RISK' },
       { id: 'wild_gate_center', x: 17400, y: 4600, name: 'WILDERNESS DITCH GATE', sub: 'CROSS NORTH FOR LVL 1–50 LOOT' },
-      { id: 'wild_gate_east',   x: 20800, y: 4600, name: 'EMBERWATCH DITCH GATE', sub: 'WILDERNESS LVL 1 · PKER TERRITORY' },
+      // East gate aligned to the existing Emberwatch Gorge road crossing
+      // (road x≈21650.27 at y4600) so the advertised gateway is traversable.
+      { id: 'wild_gate_east',   x: 21650, y: 4600, name: 'EMBERWATCH DITCH GATE', sub: 'WILDERNESS LVL 1 · PKER TERRITORY' },
     ],
     // Western flank crossing from Frostpeak into Wilderness
     westGate: { id: 'wild_gate_flank', x: 13200, y: 3100, name: 'FROSTPEAK WILDY BREACH', sub: 'WILDERNESS LVL 17 · DANGER' },
