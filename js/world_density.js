@@ -18,7 +18,7 @@
     {
       id: 'heartland_millstead', name: 'Heartland Millstead',
       x: 12640, y: 8820, rx: 230, ry: 165, rot: 0.08, gate: 'west',
-      border: 'stone', crop: 'wheat',
+      border: 'stone', crop: 'wheat', northEscape: 90,
       windmill: { dx: 330, dy: -110, rot: 0.55 },
       barn: { dx: -160, dy: -175, rot: 0.08, key: 'props/village-hut-2' },
       scarecrow: { dx: 20, dy: 10, rot: -0.4 },
@@ -273,7 +273,7 @@
 
     // Perimeter border: stone walls or leafy hedges with wide gate opening
     const spacing = f.border === 'stone' ? 115 : 96;
-    const addSide = function (sx, sy, dx, dy, len, sideRot, hasGate) {
+    const addSide = function (sx, sy, dx, dy, len, sideRot, hasGate, cutHalf) {
       const n = Math.max(1, Math.round(len / spacing));
       const piece = len / n;
       for (let k = 0; k < n; k++) {
@@ -283,6 +283,9 @@
           const ddx = lx - gx, ddy = ly - gy;
           if (ddx * ddx + ddy * ddy < 105 * 105) continue;
         }
+        // Explicit extra cut-through on one side only (Millstead north escape):
+        // omit low-wall segments whose local x falls inside the cut half-width.
+        if (cutHalf && Math.abs(lx) < cutHalf) continue;
         const wp = toW(lx, ly);
         if (hasColliderNear(world, wp.x, wp.y, 26)) continue;
         if (f.border === 'stone') {
@@ -300,10 +303,21 @@
         }
       }
     };
-    addSide(-rx, -ry, 1, 0, rx * 2, rot, gate === 'north' || gate === 'south');
+    // The broad north escape belongs to Millstead's real home region (isle) only;
+    // every other region keeps its original untouched farm copy.
+    const isleOnly = !f.northEscape || (world.region && world.region.id === 'isle');
+    const northCut = (isleOnly && gate !== 'north') ? f.northEscape : 0;
+    addSide(-rx, -ry, 1, 0, rx * 2, rot, gate === 'north' || gate === 'south', northCut);
     addSide(-rx, ry, 1, 0, rx * 2, rot, gate === 'north' || gate === 'south');
     addSide(rx, -ry, 0, 1, ry * 2, rot + Math.PI / 2, gate === 'east' || gate === 'west');
     addSide(-rx, -ry, 0, 1, ry * 2, rot + Math.PI / 2, gate === 'east' || gate === 'west');
+
+    // Native ruined arch marking the broad north cut-through (Millstead only).
+    // Two side piers only; the centre stays passable for the player body.
+    if (northCut) {
+      const ap = toW(0, -ry);
+      world._addArch(ap.x, ap.y, 1.0, { rot: rot });
+    }
 
     // Golden wheat / barley crop rows inside the plot
     addCropFieldInterior(world, f.x, f.y, rx, ry, rot, f.crop, seed);
