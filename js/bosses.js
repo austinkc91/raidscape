@@ -941,13 +941,19 @@
     const dmg = Math.round((pat.dmg || 26) * (e.dmgMul || 1));
     const col = pat.color || (e._bossKit && e._bossKit.color) || '#ff9a4c';
 
+    // Commit the path once before announcing the cast. Keep pat.name stable
+    // for pattern identity even when the eye has a legal route.
+    const drift = pat.kind === 'donut' && pat.drift ? findStormEyeDrift(e, p, world, ang) : null;
+    const castName = drift ? 'STORM EYE — FOLLOW THE EYE' : pat.name;
     e._activeCastLabel = pat.kind === 'cataclysm'
       ? ('⚡ ' + pat.name + ' — SEEK ' + (pat.wardName || 'SAFE WARD') + '!')
-      : ('⚔ ' + pat.name);
+      : ('⚔ ' + castName);
     e._activeCastT = dur + 0.35;
 
     if (RS.Render) {
-      RS.Render.spawnFloat(pat.name, e.x, e.y - (e.r || 24) - 26, col, 14);
+      const cue = RS.Render.spawnFloat(castName, e.x, e.y - (e.r || 24) - 26, col, 14);
+      // Discovery can replace the hint. Keep this float through the warning.
+      if (drift && cue && typeof cue === 'object') cue.life = cue.maxLife = e._activeCastT;
     }
     if (RS.Audio && RS.Audio.charge) RS.Audio.charge();
 
@@ -959,20 +965,15 @@
       });
     } else if (pat.kind === 'donut') {
       const innerR = pat.innerR || 115, outerR = pat.outerR || 310;
-      // Stormwing signature: sample the drifting-eye endpoint at cast time
-      // from real lair terrain (deterministic, never re-aimed afterwards).
       // castInBand records whether the cast-time player stood in the initial
       // hazardous band — the only origin that can ever earn STORM EYE
       // MASTERY by physically reaching the moved calm eye.
-      let drift = null, castInBand = false;
-      if (pat.drift) {
-        drift = findStormEyeDrift(e, p, world, ang);
-        if (drift) {
-          const d0 = Math.hypot(p.x - e.x, p.y - e.y);
-          castInBand = d0 >= innerR && d0 <= outerR + 12;
-          if (RS.UI && RS.UI.showHint) {
-            RS.UI.showHint('FOLLOW THE EYE — the storm eye is drifting! Reach its calm center before it lands.', dur);
-          }
+      let castInBand = false;
+      if (drift) {
+        const d0 = Math.hypot(p.x - e.x, p.y - e.y);
+        castInBand = d0 >= innerR && d0 <= outerR + 12;
+        if (RS.UI && RS.UI.showHint) {
+          RS.UI.showHint('FOLLOW THE EYE — the storm eye is drifting! Reach its calm center before it lands.', dur);
         }
       }
       state.telegraphs.push({
