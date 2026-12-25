@@ -2241,6 +2241,116 @@
     return html;
   }
 
+  // ---- Chronicle: Greenwarden saga record -------------------------------
+  // Read-only record derived SOLELY from the real Greenwarden saga quest
+  // definitions (the Lorekeeper's Tally plus the chapters chained behind it
+  // through the engine's own requiresQuest gate) and the durable quest
+  // states. No chapter detail is revealed before the Tally is genuinely
+  // paid; a revealed chapter shows its exact next witness label; locked
+  // future chapters stay sealed with no titles, steps or ids. Nothing is
+  // written, granted, unlocked or saved here.
+  const GREENWARDEN_ROOT_QUEST = 'lorekeeper_verdant_tally';
+
+  function greenwardenSagaChapters() {
+    const Q = RS.Quests;
+    if (!Q || !Array.isArray(Q.list) || typeof Q.get !== 'function') return [];
+    const root = Q.get(GREENWARDEN_ROOT_QUEST);
+    if (!root) return [];
+    const chapters = [];
+    const seen = {};
+    let next = root.id;
+    for (;;) {
+      let found = null;
+      for (let i = 0; i < Q.list.length; i++) {
+        const q = Q.list[i];
+        if (q && q.requiresQuest === next && !seen[q.id]) { found = q; break; }
+      }
+      if (!found || chapters.length >= 12) break; // linear saga chain, bounded
+      seen[found.id] = true;
+      chapters.push(found);
+      next = found.id;
+    }
+    return chapters;
+  }
+
+  // Exact next witness label of a revealed chapter: the first step not yet
+  // at goal per the real stepProgress (durable state only — live raid visits
+  // never bank), or null when every step is done and only the Lorekeeper's
+  // payout remains.
+  function greenwardenNextWitness(def) {
+    const Q = RS.Quests;
+    const raw = (Q.raw && Q.raw(def.id)) || {};
+    const steps = def.steps || [];
+    for (let i = 0; i < steps.length; i++) {
+      if (Q.stepProgress(def, raw, steps[i]) < steps[i].goal) return steps[i].label || '';
+    }
+    return null;
+  }
+
+  const GREENWARDEN_STATE_CHIP = {
+    available: { color: '#ffcf40', label: 'AVAILABLE' },
+    in_progress: { color: '#7ec8ff', label: 'IN PROGRESS' },
+    ready: { color: '#5fe0a0', label: 'READY' },
+    complete: { color: '#5fe0a0', label: 'COMPLETE' },
+  };
+
+  function greenwardenSagaHtml() {
+    const Q = RS.Quests;
+    if (!Q || typeof Q.status !== 'function') return '';
+    const chapters = greenwardenSagaChapters();
+    const tallyPaid = Q.status(GREENWARDEN_ROOT_QUEST) === 'complete';
+    // Walk the real chain once: every durable completion stays on the
+    // record, then the single revealed chapter (the first not yet complete).
+    // Locked future chapters are never emitted.
+    let completed = 0;
+    const rows = [];
+    if (tallyPaid) {
+      for (let i = 0; i < chapters.length; i++) {
+        const st = Q.status(chapters[i].id);
+        if (st === 'complete') {
+          completed++;
+          rows.push({ def: chapters[i], index: i, state: 'complete' });
+          continue;
+        }
+        // First non-complete chapter of a paid chain is genuinely available
+        // (the engine's own requiresQuest gate already opened it); anything
+        // after it stays sealed and is never emitted.
+        rows.push({ def: chapters[i], index: i, state: st === 'ready' ? 'ready' : st === 'in_progress' ? 'in_progress' : 'available' });
+        break;
+      }
+    }
+    let html = '<div class="greenwarden-saga" data-greenwarden-saga data-greenwarden-completed="' + completed + '" style="margin-top:10px;">' +
+      '<div class="greenwarden-intro" style="margin:2px 2px 6px;font-size:11px;line-height:1.4;opacity:0.85;">THE GREENWARDEN SAGA. The Lorekeeper\u2019s chronicle, read straight from the quest log. Nothing here is written, spent or granted \u2014 the record only remembers.</div>';
+    if (!tallyPaid || !chapters.length) {
+      html += '<div class="greenwarden-sealed" style="font-size:11px;opacity:0.7;font-style:italic;">The saga stays sealed until a safe hand has proven the Tally.</div>';
+    } else {
+      for (let ri = 0; ri < rows.length; ri++) {
+        const def = rows[ri].def;
+        const state = rows[ri].state;
+        const chip = GREENWARDEN_STATE_CHIP[state];
+        const witness = state === 'complete' ? null : greenwardenNextWitness(def);
+        html += '<div class="greenwarden-card greenwarden-' + state + '" data-greenwarden-chapter="' + def.id + '" data-greenwarden-state="' + state + '" style="border:1px solid rgba(255,255,255,0.14);border-left:3px solid ' + chip.color + ';border-radius:8px;padding:8px 10px;margin:6px 0;background:rgba(0,0,0,0.22);">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+            '<strong style="font-size:13px;letter-spacing:0.5px;">Chapter ' + (rows[ri].index + 1) + ' \u2014 ' + def.title + '</strong>' +
+            '<span style="padding:1px 8px;border:1px solid ' + chip.color + ';border-radius:10px;font-size:10px;letter-spacing:0.5px;color:' + chip.color + ';">' + chip.label + '</span>' +
+          '</div>' +
+          '<div style="font-size:11px;line-height:1.4;opacity:0.85;margin-top:3px;">' + (def.giverName ? def.giverName + ' \u00b7 ' : '') +
+            (state === 'complete'
+              ? 'Witnessed and paid \u2014 the saga remembers.'
+              : witness
+                ? 'Next witness: ' + witness
+                : 'The witness is complete \u2014 carry it to the ' + (def.giverName || 'Lorekeeper') + '.') +
+          '</div>' +
+        '</div>';
+      }
+      if (completed < chapters.length) {
+        html += '<div class="greenwarden-sealed" style="font-size:10px;letter-spacing:0.5px;opacity:0.6;margin-top:4px;">Further chapters stay sealed until their witness is genuinely carried home.</div>';
+      }
+    }
+    html += '</div>';
+    return html;
+  }
+
   function renderSparkline(history, color) {
     const arr = (history && history.length > 1) ? history : [1, 1];
     const w = 54, h = 18;
@@ -2488,6 +2598,9 @@
       // Journey record: read-only chapter/oath status derived from the real
       // quest definitions and saved quest states (see journeyHtml).
       chronHtml += journeyHtml();
+      // Greenwarden saga record: read-only chapter state derived from the real
+      // saga quest definitions and durable quest states (see greenwardenSagaHtml).
+      chronHtml += greenwardenSagaHtml();
       bodyHtml = '<div class="chronicle-wrap">' + chronHtml + '</div>';
     }
 
