@@ -780,32 +780,69 @@
 
   (function installLabelTap() {
     if (typeof window === 'undefined' || !window.addEventListener) return;
-    let cand = null;
-    window.addEventListener('pointerdown', function (e) {
-      cand = null;
-      if (e.pointerType !== 'touch') return;
+    function raidInput() {
       const g = window.__game;
-      if (!g || !g.state || g.state.screen !== 'raid') return;
+      if (!g || !g.input) return null;
+      if (!g.state || g.state.screen !== 'raid') {
+        g.input._clearLabelContacts();
+        return null;
+      }
+      return g.input;
+    }
+
+    window.addEventListener('pointerdown', function (e) {
+      const input = raidInput();
+      if (!input) return;
+      // Any additional press disqualifies the original single-finger gesture.
+      input._labelTap = null;
+      if (e.pointerType !== 'touch') return;
       const canvas = document.getElementById('game');
       if (!canvas) return;
+      // Only actual game-canvas targets may be captured here. Real HUD targets
+      // (e.g. the Attack button) must keep propagating to their native control
+      // even when a stale label rectangle overlaps them.
+      if (e.target !== canvas) return;
       const cr = canvas.getBoundingClientRect();
       const x = e.clientX - cr.left, y = e.clientY - cr.top;
       const con = lootLabelAt(x, y, 6);
       if (!con) return;
-      cand = { id: e.pointerId, x: e.clientX, y: e.clientY, con: con };
+      // Consume overlapping label hits until all those fingers lift. None
+      // may replace the first candidate or fall through to canvas onDown.
+      // Secondary touches can also follow a HUD press outside touchPts.
+      if (e.isPrimary !== false && input._canStartLabelGesture()) {
+        input._labelTap = { id: e.pointerId, x: e.clientX, y: e.clientY, con: con };
+      }
+      input._labelContacts.add(e.pointerId);
       // Keep the touch from becoming a MOVE/aim stick.
       e.stopPropagation();
       if (e.cancelable) e.preventDefault();
     }, { capture: true, passive: false });
-    window.addEventListener('pointerup', function (e) {
+    window.addEventListener('pointermove', function (e) {
+      const input = raidInput();
+      const cand = input && input._labelTap;
       if (!cand || cand.id !== e.pointerId) return;
-      const c = cand; cand = null;
-      if (Math.hypot(e.clientX - c.x, e.clientY - c.y) > 14) return;
+      if (e.pointerType !== 'touch') return;
+      if (Math.hypot(e.clientX - cand.x, e.clientY - cand.y) <= 14) return;
+      // Dragged past the tap threshold: cancel the pending loot tap and hand
+      // the same pointer ID and original screen origin to the native stick.
+      // This event keeps propagating so the existing native onMove drives the
+      // stick from here on; no synthetic events or direct state writes.
+      input._labelTap = null;
+      input._labelContacts.delete(e.pointerId);
+      input._handoffLabelDrag(cand.id, cand.x, cand.y);
+    }, { capture: true, passive: true });
+
+    function endLabelContact(e) {
+      const input = raidInput();
+      if (!input || !input._labelContacts.delete(e.pointerId)) return;
+      const c = input._labelTap;
+      if (!c || c.id !== e.pointerId) return;
+      input._labelTap = null;
+      if (e.type !== 'pointerup' || Math.hypot(e.clientX - c.x, e.clientY - c.y) > 14) return;
       tapLootLabel(c.con);
-    }, true);
-    window.addEventListener('pointercancel', function (e) {
-      if (cand && cand.id === e.pointerId) cand = null;
-    }, true);
+    }
+    window.addEventListener('pointerup', endLabelContact, true);
+    window.addEventListener('pointercancel', endLabelContact, true);
   })();
 
   // ------------------------------------------------------------------ 3D/2D world beams, gravestone & pings

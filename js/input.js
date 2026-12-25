@@ -25,6 +25,21 @@
     return { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0, mag: 0 };
   }
 
+  // Shared native contact acquisition: pick the stick a touch should drive
+  // (preferred half first, other half as fallback). Used by the canvas
+  // pointerdown path and by the deferred ground-label drag handoff.
+  function assignStick(input, x) {
+    const prefLeft = x < window.innerWidth * 0.5;
+    if (prefLeft) {
+      if (!input.left.active) return input.left;
+      if (!input.right.active) return input.right;
+    } else {
+      if (!input.right.active) return input.right;
+      if (!input.left.active) return input.left;
+    }
+    return null;
+  }
+
   // Keys typed into a focused form field (bank search, settings sliders,
   // chat-like inputs) belong to that field, not the game: never preventDefault
   // and never route them to movement/abilities. Same for OS/browser modifier
@@ -66,6 +81,9 @@
     this.forcedAim = null;   // debug/staging override (see main.debugTeleport)
     // Pinch-to-zoom bookkeeping (touch): pointerId -> { x, y }.
     this.touchPts = new Map();
+    // Deferred labels stay outside the native pinch/stick contacts.
+    this._labelContacts = new Set();
+    this._labelTap = null;
     this._pinch = { active: false, idA: null, idB: null, lastDist: 0 };
     this._bind();
   }
@@ -141,6 +159,7 @@
       self.healPressed = false;
       self.packPressed = false;
       self.touchPts.clear();
+      self._clearLabelContacts();
       self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
       if (self._syncSprintBtn) self._syncSprintBtn();
     });
@@ -158,6 +177,7 @@
         self.healPressed = false;
         self.packPressed = false;
         self.touchPts.clear();
+        self._clearLabelContacts();
         self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
         if (self._syncSprintBtn) self._syncSprintBtn();
       }
@@ -251,18 +271,6 @@
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     // --- Touch twin-stick ---
-    function assignStick(x) {
-      const prefLeft = x < window.innerWidth * 0.5;
-      if (prefLeft) {
-        if (!self.left.active) return self.left;
-        if (!self.right.active) return self.right;
-      } else {
-        if (!self.right.active) return self.right;
-        if (!self.left.active) return self.left;
-      }
-      return null;
-    }
-
     // Pinch-to-zoom: two touches that start close together zoom the 3D camera
     // instead of driving sticks. Touches that start far apart (the usual twin
     // sticks, left + right thumb) keep their stick behavior.
@@ -295,7 +303,7 @@
       }
       if (self._pinch.active) return;
 
-      const s = assignStick(e.clientX);
+      const s = assignStick(self, e.clientX);
       if (!s) return;
       s.active = true;
       s.id = e.pointerId;
@@ -374,6 +382,45 @@
     s.active = false; s.id = null; s.dx = 0; s.dy = 0; s.mag = 0;
   };
 
+  // Latch the native stick to a live pointer contact. Common acquisition used
+  // by the canvas onDown path and the deferred ground-label drag handoff; the
+  // pointer is tracked in touchPts so the existing onMove/onUp own it from now.
+  Input.prototype._acquireStick = function (pointerId, x, y) {
+    const s = assignStick(this, x);
+    if (!s) return null;
+    s.active = true;
+    s.id = pointerId;
+    s.ox = x; s.oy = y;
+    s.x = x; s.y = y;
+    s.dx = 0; s.dy = 0; s.mag = 0;
+    this.touchPts.set(pointerId, { x: x, y: y });
+    return s;
+  };
+
+  // Check at label down as well as handoff. Releasing another control
+  // mid-gesture must never turn a rejected label press into a tap or drag.
+  Input.prototype._canStartLabelGesture = function () {
+    return !this._labelContacts.size && !this.touchPts.size && !this._pinch.active &&
+      !this.left.active && !this.right.active && !this.btnAim.active &&
+      !this.touchAttack && this.attackId == null && !this.mouse.down;
+  };
+
+  // Scoped deferred entry for ground-label contacts (see js/lootvis.js): a
+  // still-valid, unambiguous single left-half label contact that dragged past
+  // the tap threshold is handed to the native stick with the same pointer ID
+  // and original screen origin. Any other contact state (pinch, extra finger,
+  // already-latched stick/button, right half) returns false so the caller can
+  // simply drop the pending label tap without stealing existing controls.
+  Input.prototype._handoffLabelDrag = function (pointerId, x, y) {
+    if (x >= window.innerWidth * 0.5 || !this._canStartLabelGesture()) return false;
+    return !!this._acquireStick(pointerId, x, y);
+  };
+
+  Input.prototype._clearLabelContacts = function () {
+    this._labelContacts.clear();
+    this._labelTap = null;
+  };
+
   Input.prototype.releaseSticks = function () {
     this._clearStick(this.left);
     this._clearStick(this.right);
@@ -435,6 +482,7 @@
     this.abilityQueue.length = 0;
     this.forcedAim = null;
     this.touchPts.clear();
+    this._clearLabelContacts();
     this._pinch.active = false;
     this._pinch.idA = null;
     this._pinch.idB = null;
