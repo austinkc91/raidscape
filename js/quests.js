@@ -650,6 +650,19 @@
     { id: 'slay_boss',      kind: 'boss',      minLv: 25, minN: 1,  maxN: 1,  area: 'Any Boss Lair',          label: 'Named Raid Boss',    xpPerKill: 450, bonusXp: 1000, points: 45, coins: 900 },
   ];
 
+  // Optional finite elite hunt contract (Vael, Slayer Lv5+): one extra board
+  // offer appended AFTER the two deterministic standard offers, never
+  // replacing or inflating them. Fewer, more tactical targets: actual live
+  // elite/champion ranks in ordinary camps — no bosses, superunique, world
+  // bosses or unassisted NPC kills. Deliberately modest bounded reward; the
+  // legacy no-argument randomized pool never sees this contract.
+  const SLAYER_ELITE_OFFER = {
+    id: 'slay_elites', kind: 'elite_hunt', minLv: 5,
+    area: 'Elite & Champion Camps (various regions)',
+    title: 'Elite & Champion Hunt', goal: 2, progress: 0,
+    xpPerKill: 58, bonusXp: 240, points: 12, coins: 170,
+  };
+
   const SLAYER_SHOP = [
     { id: 'slayer_helm',   name: 'Slayer Helm',         cost: 40, icon: 'helm',       item: { id: 'helm_slayer', count: 1 },    desc: '+32 HP, 8% DR, +6% all damage, and +15% bonus damage on active Slayer tasks.' },
     { id: 'slayer_focus',  name: 'Slayer Focus (Perm)', cost: 50, icon: 'skill_slayer', unlock: 'slayer_focus',                 desc: 'Permanent Order blessing: +15% Slayer XP from all task kills and completions.' },
@@ -1499,6 +1512,23 @@
         coins: tpl.coins,
       });
     }
+    // Optional bounded challenge appended at Lv5+; the standard pair above is
+    // untouched, so the two read-only deterministic offers never change.
+    if (lv >= SLAYER_ELITE_OFFER.minLv) {
+      out.push({
+        id: SLAYER_ELITE_OFFER.id,
+        kind: SLAYER_ELITE_OFFER.kind,
+        area: SLAYER_ELITE_OFFER.area,
+        label: SLAYER_ELITE_OFFER.title,
+        title: SLAYER_ELITE_OFFER.title,
+        goal: SLAYER_ELITE_OFFER.goal,
+        progress: 0,
+        xpPerKill: SLAYER_ELITE_OFFER.xpPerKill,
+        bonusXp: SLAYER_ELITE_OFFER.bonusXp,
+        points: SLAYER_ELITE_OFFER.points,
+        coins: SLAYER_ELITE_OFFER.coins,
+      });
+    }
     return out;
   }
 
@@ -1683,10 +1713,28 @@
     return { ok: true, points: ptsEarned, xp: xpEarned, coins: t.coins || 0, streak: sl.streak, streakBonus: streakBonus > 1 };
   }
 
+  // Finite elite-hunt duplicate guard: identity of native actors already
+  // credited by THIS contract only. Populated strictly after a successful
+  // transaction commit, never before — a rolled-back or refused credit (e.g.
+  // a silent delegated XP no-op) must not consume the actor's legitimate
+  // subsequent kill. Transient by design: WeakSet, no save fields.
+  const eliteHuntCredited = new WeakSet();
+
+  // The elite_hunt contract matches only actual ordinary live elite/champion
+  // ranks of any kind — never normal ranks, bosses, superunique, world bosses
+  // or unassisted NPC kills. Common kills get no progress or XP from it.
+  function isEliteHuntTarget(enemy) {
+    if (!enemy || enemy._unassistedNpcKill) return false;
+    if (enemy.def && enemy.def.boss) return false;
+    if (enemy.isWorldBoss || enemy.isSuperunique) return false;
+    return enemy.rank === 'elite' || enemy.rank === 'champion';
+  }
+
   function isSlayerTarget(enemy) {
     if (!enemy) return false;
     const sl = slayerState();
     if (!sl.task || sl.task.progress >= sl.task.goal) return false;
+    if (sl.task.kind === 'elite_hunt') return isEliteHuntTarget(enemy);
     const kind = enemy.kind || (enemy.def && enemy.def.kind) || '';
     if (sl.task.kind === 'boss') return !!(enemy.def && enemy.def.boss);
     return kind === sl.task.kind;
@@ -1725,6 +1773,15 @@
     const sl = slayerState();
     const t = sl.task;
     if (!t || t.progress >= t.goal) return;
+    const eliteHunt = t.kind === 'elite_hunt';
+    if (eliteHunt) {
+      // Credit only genuine native personal deaths: the actor must actually
+      // be down (alive === false) and an already-credited identity for this
+      // NEW contract is a duplicate-callback no-op. Ordinary contract targets
+      // keep their original behavior untouched.
+      if (enemy._unassistedNpcKill || enemy.alive !== false) return;
+      if (eliteHuntCredited.has(enemy)) return;
+    }
     const focusMul = (sl.unlocks && sl.unlocks.slayer_focus) ? 1.15 : 1.0;
     const xp = Math.round((t.xpPerKill || 20) * focusMul);
     const completes = t.progress + 1 >= t.goal;
@@ -1769,6 +1826,9 @@
       RS.Save.txAbort();
       return;
     }
+    // Only a committed credit consumes the elite-hunt identity guard, so a
+    // rolled-back/refused transaction never blocks a legitimate retry.
+    if (eliteHunt) eliteHuntCredited.add(enemy);
   }
 
   function buySlayerReward(rewardId) {
