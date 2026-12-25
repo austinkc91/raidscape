@@ -5258,10 +5258,72 @@
     return this.takeAllFromContainer(c);
   };
 
+  // 31area-loot-visible-priority: ordinary nearby Take All follows the SAME
+  // visible global row order the loot sheet shows (rarity > tier > per-unit
+  // catalog value, stable source/stack ties) instead of distance then
+  // reverse-stack order, so a capacity-limited pack keeps the first eligible
+  // high-value visible item and only falls to lower items when a higher one
+  // genuinely cannot fit. Every transfer rechecks real native eligibility
+  // (range/LOS/stale/alive), captures exact source/stack references, dedupes
+  // supplied source identities, re-finds the exact current stack index and
+  // delegates to the real inv.add with the same per-unit precredit/self-drop
+  // suppression as single take; source arrays are never reordered and the
+  // non-area container path is untouched. Durable Wilderness piles keep their
+  // original per-source atomic transaction (native persisted deletion and
+  // rollback) — they are claimed whole at their visible position, never split.
   LootSystem.prototype.takeAllFromAreaDrops = function (list) {
     let total = 0;
-    const srcs = list || this.nearbyAreaDrops();
-    for (let i = 0; i < srcs.length; i++) total += this.takeAllFromAreaDrop(srcs[i]);
+    const supplied = list || this.nearbyAreaDrops();
+    const srcs = [];
+    for (let i = 0; i < supplied.length; i++) {
+      const c = supplied[i];
+      if (c && srcs.indexOf(c) < 0) srcs.push(c);
+    }
+    const cmp = (RS.LootUI && RS.LootUI.compareLootRows) || null;
+    const flat = [];
+    for (let s = 0; s < srcs.length; s++) {
+      const src = srcs[s];
+      if (!src || !src.items) continue;
+      for (let i = 0; i < src.items.length; i++) {
+        // Unknown item ids never render a row, so they never take either.
+        if (RS.ITEMS[src.items[i].id]) flat.push({ src: src, stack: src.items[i], si: s, i: i });
+      }
+    }
+    if (cmp) {
+      flat.sort(function (x, y) {
+        return cmp(x.stack, y.stack, x.i, y.i, x.si, y.si);
+      });
+    }
+    const durableDone = [];
+    for (let k = 0; k < flat.length; k++) {
+      const src = flat[k].src, stack = flat[k].stack;
+      if (src.wildernessPileId) {
+        // Original per-source atomic path, claimed once at its visible slot.
+        if (durableDone.indexOf(src) >= 0) continue;
+        durableDone.push(src);
+        total += this.takeAllFromAreaDrop(src);
+        continue;
+      }
+      if (!this._areaDropEligible(src)) continue; // range/LOS/stale/alive/state
+      const idx = src.items.indexOf(stack); // exact current index after splices
+      if (idx < 0 || src.items[idx] !== stack) continue;
+      const fit = this.inv.maxFit(stack.id, stack.count);
+      if (fit <= 0) continue; // cannot fit: fall through to lower eligible items
+      // 31personal-boss-pickup-count / 31self-drop-collection-credit: same
+      // per-unit provenance as single take — suppress only pre-credited units.
+      const pre = src.playerDropped ? fit : Math.min(stack._pc || 0, fit);
+      const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
+      if (added <= 0) continue;
+      if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
+      stack.count -= added;
+      total += added;
+      if (stack.count <= 0) src.items.splice(idx, 1);
+    }
+    for (let s = 0; s < srcs.length; s++) {
+      const src = srcs[s];
+      if (src && !src.wildernessPileId && src.items && src.items.length === 0) src.state = 'empty';
+    }
+    if (total > 0) finishContainerTake(this);
     return total;
   };
 

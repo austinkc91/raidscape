@@ -845,6 +845,11 @@
     isLootOpen,
     isLoreOpen,
     render,
+    // 31area-loot-visible-priority: the sheet's exact visible row comparator
+    // (rarity > tier > per-unit catalog value, stable source/stack ties) so
+    // ordinary area Take All can share the real display order instead of
+    // distance/reverse-stack order. Display-only export; rows/takes unchanged.
+    compareLootRows: lootRowCompare,
     onClose: null,
     el,
   };
