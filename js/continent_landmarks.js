@@ -324,6 +324,42 @@
         }
       }
     }
+    // Storm destination vistas: curated 48k-only compositions at the four
+    // physical storm places, appended after every legacy cohort. Each site
+    // frames one focal silhouette (cliff/rock face backdrop) with side and
+    // foreground accents at deliberate offsets, never a uniform ring. Radii
+    // are conservative full-model footprints and clearances exceed the path
+    // guard. The 48k bounds gate and exact anchor match keep the legacy 24k
+    // places and every other region untouched.
+    if(id==='storm'&&world.w===48000&&world.h===32000){
+      // Place the guarded Veil Echo before any vista collider so the pedestal
+      // keeps its exact baseline collider index (see prePlaceVistaEcho above).
+      prePlaceVistaEcho(world,profile);
+      const vista={
+        'storm-landmark':{anchor:[8230,15156],rows:[
+          ['props/cliff-outcrop',8170,14976,.38,60,150,-1.14],
+          ['props/rocks-mossy-boulders',8202,15293,.32,30,130,2.1],
+          ['props/tree-dead',8321,15367,.23,20,130,.72]]},
+        'storm-cave':{anchor:[13418,5798],rows:[
+          ['mountains/rock_face',13467,5635,.8,65,155,-1.28],
+          ['mountains/plateau_ledge',13668,5805,.85,45,140,.4],
+          ['props/fallen-log',13214,5846,.55,22,125,2.9]]},
+        'storm-dungeon':{anchor:[25970,5420],rows:[
+          ['props/cliff-outcrop',25891,5236,.38,60,150,-1.98],
+          ['props/ruin-pillar-short',25924,5573,.24,20,115,1.5],
+          ['landmarks/milestone',26198,5387,.52,10,110,-.14]]},
+        'storm-resource':{anchor:[27828,24218],rows:[
+          ['mountains/rock_face',27802,24040,.8,65,155,-1.72],
+          ['mountains/ore_ledge',27927,24344,.85,55,150,.9],
+          ['props/rocks-mossy-boulders',27824,24348,.3,28,130,1.6]]}
+      };
+      for(const siteId of Object.keys(vista)){
+        const cfg=vista[siteId],native=places.find(q=>q.id===siteId);
+        if(!native||native.x!==cfg.anchor[0]||native.y!==cfg.anchor[1])continue;
+        for(const [key,x,y,s,r,minPath,rot] of cfg.rows)
+          add(key,x,y,s,r,minPath,rot,null,'storm-vista:'+siteId,siteId);
+      }
+    }
     return placed;
   }
   // ---- Veil Echo Stones -------------------------------------------------
@@ -357,6 +393,114 @@
   };
   function veilEcho(regionId) {
     return VEIL_ECHOES[regionId] || null;
+  }
+
+  // ---- Vista-time Veil Echo pre-placement -------------------------------
+  // The runtime appends the region's Veil Echo *after* dress() returns, so a
+  // collider pushed by a post-verge composition (the storm destination
+  // vistas below) would otherwise shift the echo pedestal collider's _idx and
+  // every later push, changing the legacy collision ordering hashes. These
+  // helpers mirror the runtime's guarded placement (world_continent_runtime.js
+  // placeVeilEchoes/pickEchoSite/pickEchoPedestal, kept verbatim) so the
+  // storm-48k vista gate can place the echo first: the pedestal then keeps its
+  // exact no-vista _idx, the echo site/pedestal/landmark are byte-identical to
+  // the baseline (selection runs before any vista collider exists), and the
+  // runtime's own placeVeilEchoes call becomes a no-op via its existing
+  // landmark-id guard. Gated to the vista branch only; every other world and
+  // the legacy 24k storm path are untouched.
+  function echoVeilHash(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+  function echoSiteOk(world, p, anchor, x, y, relaxed) {
+    // Rim margin doubles as discovery-approach slack: the fixture approach
+    // point sits at x+500 clamped to w-200, so the site must stay well left.
+    if (x < 160 || y < 160 || x > world.w - 460 || y > world.h - 160) return false;
+    const dA = Math.hypot(x - anchor.x, y - anchor.y);
+    if (dA < 240 || dA > 1000) return false; // inside the authored 180–1100 band
+    if (world.isBlocked(x, y, 30)) return false;
+    if (RS.ContinentRuntime.localDistanceToPath(world.paths, x, y) < (relaxed ? 95 : 135)) return false;
+    for (const c of world.containers || []) if (Math.hypot(c.x - x, c.y - y) < Math.max(c.r || 0, 30) + (relaxed ? 50 : 64)) return false;
+    for (const n of world.nodes || []) if (Math.hypot(n.x - x, n.y - y) < 70) return false;
+    for (const z of world.zones || p.dangerZones || []) if (Math.hypot(z.x - x, z.y - y) < z.radius + (relaxed ? 55 : 75)) return false;
+    for (const c of p.camps || []) if (Math.hypot(c.x - x, c.y - y) < c.radius + (relaxed ? 120 : 160)) return false;
+    for (const q of p.places || []) if (Math.hypot(q.x - x, q.y - y) < (q.radius || 0) + (relaxed ? 95 : 130)) return false;
+    if (Math.hypot(p.town.x - x, p.town.y - y) < (relaxed ? 330 : 430)) return false;
+    const links = RS.ContinentTravelGraph?.travelLinks?.(p.id || (world.region && world.region.id) || 'isle') || [];
+    for (const g of links) if (Math.hypot(g.x - x, g.y - y) < (relaxed ? 150 : 200)) return false;
+    return true;
+  }
+  function pickEchoSite(world, p, anchor, rng) {
+    const GOLD = Math.PI * (3 - Math.sqrt(5));
+    // Fixed iteration count and fixed rng draws per step: identical output
+    // for identical (seed, region), independent of earlier world dressing.
+    for (let pass = 0; pass < 2; pass++) {
+      const relaxed = pass === 1;
+      let fallback = null;
+      for (let i = 0; i < 2600; i++) {
+        const a = i * GOLD + rng() * 0.5;
+        const rad = 240 + 760 * ((i * 0.6180339887503608 + rng()) % 1);
+        const x = Math.round(anchor.x + Math.cos(a) * rad), y = Math.round(anchor.y + Math.sin(a) * rad);
+        if (!relaxed) {
+          const d = Math.hypot(x - anchor.x, y - anchor.y);
+          if (d < 380 || d > 860) continue; // prefer a readable mid-band site
+        }
+        if (echoSiteOk(world, p, anchor, x, y, false)) return { x, y };
+        if (!fallback && echoSiteOk(world, p, anchor, x, y, true)) fallback = { x, y };
+      }
+      if (fallback) return fallback;
+    }
+    return null;
+  }
+  function echoPedestalOk(world, x, y, fp) {
+    if (x < 140 || y < 140 || x > world.w - 140 || y > world.h - 140) return false;
+    if (world.isBlocked(x, y, 18)) return false; // clear ground, no tree/water clash
+    for (const c of world.containers || []) if (Math.hypot(c.x - x, c.y - y) <= Math.max(c.r || 0, 30) + fp / 2 + 10) return false;
+    for (const z of world.zones || []) if (Math.hypot(z.x - x, z.y - y) <= z.radius + fp / 2) return false;
+    return true;
+  }
+  function pickEchoPedestal(world, site, recipe, rng) {
+    const fp = recipe.footprint || 24;
+    const need = Math.max(55, fp / 2 + 28); // >=55u and clear of the stone's own footprint
+    const ring = [recipe.pedOff || 80, (recipe.pedOff || 80) + 24, (recipe.pedOff || 80) - 18];
+    // Fixed candidate count and fixed rng draws: identical output per (seed, region).
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + rng() * Math.PI * 2;
+      for (const d of ring) {
+        if (d < need || d >= 135) continue;
+        const x = Math.round(site.x + Math.cos(a) * d), y = Math.round(site.y + Math.sin(a) * d);
+        if (echoPedestalOk(world, x, y, fp)) return { x, y };
+      }
+    }
+    // Deterministic last resort: first angle at the base offset (site itself is verified clear).
+    const a = rng() * Math.PI * 2;
+    return { x: Math.round(site.x + Math.cos(a) * (recipe.pedOff || 80)), y: Math.round(site.y + Math.sin(a) * (recipe.pedOff || 80)) };
+  }
+  function prePlaceVistaEcho(world, profile) {
+    const p = profile;
+    if (!p || !RS.ContinentLandmarks?.veilEcho) return;
+    const rid = world && world.region && world.region.id || 'isle';
+    const recipe = RS.ContinentLandmarks.veilEcho(rid);
+    if (!recipe) return;
+    const marks = world.landmarks || [];
+    if (marks.some(l => l && l.id === recipe.id)) return;
+    const anchor = (p.landmarks || []).find(l => l && l.id === rid + '-landmark');
+    if (!anchor) return;
+    const rng = RS.U.mulberry32(((world.seed >>> 0) ^ 0x9e3779b9 ^ echoVeilHash(recipe.id)) >>> 0);
+    const site = pickEchoSite(world, p, anchor, rng);
+    if (!site) return;
+    const next = marks.slice(); // clone: never mutate the shared profile array
+    next.push({ id: recipe.id, name: recipe.name, x: site.x, y: site.y, kind: 'shrine', clearR: recipe.clearR, glow: recipe.glow, veilEcho: true });
+    world.landmarks = next;
+    // Tiny stone on its own pedestal beside (never on) the walkable marker:
+    // the discovery landmark/discovery key and the shrine beacon stay at site.
+    const ped = pickEchoPedestal(world, site, recipe, rng);
+    world._addProp(recipe.prop, ped.x, ped.y, recipe.scale, { tint: recipe.tint, shadow: { rx: 22, ry: 7, ox: 1, oy: 3, alpha: 0.32 } });
+    // Real solid footprint for the stone itself (existing world collider API),
+    // sized below the marker standoff so the marker/approach stay walkable.
+    world._addCollider({ x: ped.x, y: ped.y - 6, r: recipe.pedR || 14 });
+    world.landmarkFx.push({ type: 'shrine', x: site.x, y: site.y, color: recipe.glow, name: recipe.name });
   }
 
   RS.ContinentLandmarks=Object.freeze({cohorts,modelAssets,propModels,build,dress,scenicSites:deepFreeze(scenicSites),veilEcho:deepFreeze(veilEcho)});
