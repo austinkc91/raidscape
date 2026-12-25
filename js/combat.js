@@ -3750,7 +3750,9 @@
           if (tr.kind === 'fracture' && RS.Render && RS.Render.spawnFloat) {
             // One readable lure hint per native arming transition — never per
             // frame, and only on fracture plates.
-            RS.Render.spawnFloat('LURE THE GOLEM', tr.x, tr.y - 42, tr.glow || tr.color, 12);
+            const hint = RS.Render.spawnFloat('LURE THE GOLEM', tr.x, tr.y - 42, tr.glow || tr.color, 12);
+            // Allow for the float's fade so the final warning frame stays readable.
+            if (hint) hint.life = hint.maxLife = tr.telegraph + 0.2;
           }
         }
       } else if (tr.state === 'arming') {
