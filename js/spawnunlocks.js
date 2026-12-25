@@ -383,6 +383,7 @@
         total: 0,
         pct: 0,
         extractionsDiscovered: 0,
+        extractionsUsed: 0,
         extractionsTotal: 0,
       };
       byId[b.id] = entry;
@@ -390,7 +391,16 @@
     }
 
     let totalDisc = 0, totalPlaces = 0;
-    let extDisc = 0, extTotal = 0;
+    let extDisc = 0, extTotal = 0, extUsed = 0;
+    // Native continent worlds: earned local exit checklist reads ONLY the
+    // exact region-scoped durable record (regionId + ':' + zoneId). Legacy
+    // bare/foreign alias fallbacks (isExtractionDiscovered) must never leak
+    // a same-named gate from another region into this local tally. Read-only:
+    // no Save writes, no new flags, no unlock, no teleport.
+    const native = !!(world && world.continentProfile);
+    const ezScoped = (native && RS.Save && RS.Save.getExtractedZones)
+      ? (RS.Save.getExtractedZones() || {}) : null;
+    const gateChecklist = [];
 
     for (let i = 0; i < places.length; i++) {
       const p = places[i];
@@ -399,7 +409,16 @@
       if (isDisc) totalDisc++;
       if (p.kind === 'extraction') {
         extTotal++;
-        if (isDisc || isExtractionDiscovered(p.id, regionId)) extDisc++;
+        let known;
+        if (native) {
+          const used = ezScoped[regionId + ':' + p.id] === true;
+          known = isDisc || used;
+          if (used) extUsed++;
+          if (known) gateChecklist.push({ id: p.id, name: p.name || p.id, used: used });
+        } else {
+          known = isDisc || isExtractionDiscovered(p.id, regionId);
+        }
+        if (known) extDisc++;
       }
 
       let bId = p.kind === 'biome' ? p.biomeId : null;
@@ -413,7 +432,15 @@
         if (isDisc) row.discovered++;
         if (p.kind === 'extraction') {
           row.extractionsTotal++;
-          if (isDisc || isExtractionDiscovered(p.id, regionId)) row.extractionsDiscovered++;
+          let known;
+          if (native) {
+            const used = ezScoped[regionId + ':' + p.id] === true;
+            known = isDisc || used;
+            row.extractionsUsed = (row.extractionsUsed || 0) + (used ? 1 : 0);
+          } else {
+            known = isDisc || isExtractionDiscovered(p.id, regionId);
+          }
+          if (known) row.extractionsDiscovered++;
         }
       }
     }
@@ -435,7 +462,7 @@
       }
     }
 
-    return {
+    const prog = {
       regionId: regionId,
       regionName: regionName,
       regionalSpawn: world?.continentProfile ? world.region.spawn.name : null,
@@ -448,6 +475,11 @@
       spawnsTotal: extSpawnsTotal,
       biomes: list,
     };
+    if (native) {
+      prog.extractionsUsed = extUsed;
+      prog.gateChecklist = gateChecklist;
+    }
+    return prog;
   }
 
   function renderBiomeProgressHtml(world) {
@@ -464,6 +496,25 @@
       '<span class="su-pill" title="Find extraction portals in-world to reveal them on the map">Gates ' + prog.extractionsDiscovered + '/' + prog.extractionsTotal + '</span>' +
       (prog.regionalSpawn ? '<span class="su-pill su-pill-spawn">Regional entry: '+escHtml(prog.regionalSpawn)+'</span>' : '<span class="su-pill su-pill-spawn" title="Extract through discovered gates to permanently unlock nearby drop points">Gate Spawns ' + prog.spawnsUnlocked + '/' + prog.spawnsTotal + '</span>') +
     '</div>';
+
+    // Native continent worlds only: earned local exit usage + known-gate
+    // checklist (actual authored names; unknown gates stay absent, count only).
+    if (prog.gateChecklist) {
+      html += '<div class="su-summary-pills">' +
+        '<span class="su-pill" title="Gates you have actually escaped through">Escapes ' + (prog.extractionsUsed || 0) + '/' + prog.extractionsTotal + '</span>' +
+      '</div>';
+      if (prog.gateChecklist.length) {
+        html += '<div class="su-exit-checklist">';
+        for (let i = 0; i < prog.gateChecklist.length; i++) {
+          const g = prog.gateChecklist[i];
+          html += '<div class="su-exit-row' + (g.used ? ' used' : '') + '">' +
+            '<span class="su-exit-name">' + escHtml(g.name) + '</span>' +
+            '<span class="su-exit-state">' + (g.used ? 'USED' : 'NOT YET USED') + '</span>' +
+          '</div>';
+        }
+        html += '</div>';
+      }
+    }
 
     for (let i = 0; i < prog.biomes.length; i++) {
       const b = prog.biomes[i];
@@ -500,6 +551,11 @@
       '.su-biome-name { flex: 1 1 auto; color: #f2e5c6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
       '.su-biome-row.complete .su-biome-cnt { color: #9fe8a8; }',
       '.su-biome-cnt { flex: 0 0 auto; font-size: 10px; font-weight: 700; color: #cbb994; font-variant-numeric: tabular-nums; }',
+      '.su-exit-checklist { padding: 1px 4px 4px; }',
+      '.su-exit-row { display: flex; align-items: center; gap: 5px; font-size: 10px; line-height: 1.3; }',
+      '.su-exit-name { flex: 1 1 auto; color: #f2e5c6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.su-exit-state { flex: 0 0 auto; font-weight: 700; letter-spacing: 0.03em; color: #cbb994; }',
+      '.su-exit-row.used .su-exit-state { color: #9fe8a8; }',
       '.su-biome-bar { height: 4px; border-radius: 2px; background: rgba(20,14,8,0.72); border: 1px solid rgba(182,150,76,0.22); overflow: hidden; }',
       '.su-biome-fill { height: 100%; border-radius: 2px; transition: width 0.25s ease; }',
       '.drop-row.locked { opacity: 0.56; cursor: not-allowed; }',
