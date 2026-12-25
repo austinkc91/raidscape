@@ -471,7 +471,8 @@
 
   let campToastEl = null;
   let campToastTimer = null;
-  function showCampToast(msg, tone, aboveDock) {
+  let campToastOwner = null;
+  function showCampToast(msg, tone, aboveDock, owner) {
     if (!msg) return;
     if (!campToastEl) {
       campToastEl = document.createElement('div');
@@ -481,6 +482,7 @@
       campToastEl.setAttribute('aria-live', 'polite');
       document.body.appendChild(campToastEl);
     }
+    campToastOwner = owner;
     campToastEl.textContent = msg;
     campToastEl.className = 'home-toast ' + (tone === 'warn' ? 'warn' : 'info') + (aboveDock ? ' above-dock' : '');
     if (campToastTimer) clearTimeout(campToastTimer);
@@ -1801,10 +1803,25 @@
     '</div>';
   }
 
+  function clearCraftFeedback() {
+    if (campToastOwner === 'craft') {
+      clearTimeout(campToastTimer);
+      campToastEl.classList.add('hidden');
+      campToastOwner = null;
+    }
+    clearTimeout(craftToastT);
+    if (el.craftToast) { el.craftToast.classList.add('hidden'); el.craftToast.classList.remove('out'); }
+  }
+
   function doTemper(id) {
     if (!RS.Crafting || !RS.Crafting.temper) return;
     const res = RS.Crafting.temper(id);
-    if (!res.ok) { RS.Audio.deny(); return; }
+    clearCraftFeedback();
+    if (!res.ok) {
+      RS.Audio.deny();
+      showCampToast('Could not temper — ' + (res.reason || 'the save transaction was refused') + '. Nothing changed; try again.', 'warn', false, 'craft');
+      return;
+    }
     state.craftSeq += 1;
     const seq = state.craftSeq;
     state.crafted = { id: 'temper:' + id, out: id, count: 1, xp: res.xp, seq: seq };
@@ -1929,7 +1946,12 @@
   function doCraft(id, times) {
     if (!RS.Crafting) return;
     const res = RS.Crafting.craft(id, times || 1);
-    if (!res.ok) { RS.Audio.deny(); return; }
+    clearCraftFeedback();
+    if (!res.ok) {
+      RS.Audio.deny();
+      showCampToast('Could not craft — ' + (res.reason || 'the bank transaction was refused') + '. Nothing changed; try again.', 'warn', false, 'craft');
+      return;
+    }
     state.craftSeq += 1;
     const seq = state.craftSeq;
     state.crafted = { id: id, out: res.out, count: res.count, xp: res.xp, seq: seq };
@@ -3074,8 +3096,7 @@
     state.tab = 'loadout';
     state.crafted = null;
     clearTimeout(craftClearT);
-    clearTimeout(craftToastT);
-    if (el.craftToast) { el.craftToast.classList.add('hidden'); el.craftToast.classList.remove('out'); }
+    clearCraftFeedback();
     hideDetail();
     el.base.setAttribute('data-tab', state.tab);
     RS.Save.validateLoadout(true);
@@ -3091,8 +3112,7 @@
     state.selected = null;
     state.crafted = null;
     clearTimeout(craftClearT);
-    clearTimeout(craftToastT);
-    if (el.craftToast) { el.craftToast.classList.add('hidden'); el.craftToast.classList.remove('out'); }
+    clearCraftFeedback();
   }
 
   function openBestiaryItem() {
