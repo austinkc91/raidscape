@@ -754,7 +754,7 @@
     },
     {
       id: 'swarm', name: 'Monster Swarm', short: 'SWARM',
-      desc: '+40% foes in every camp (each camp stays in its own territory) · +25% loot value · +80 Hitpoints XP.',
+      desc: '+40% foes in every camp · Stormfang’s Tempest patrol can watch the road · +25% loot value · +80 Hitpoints XP.',
       durationMul: 1, enemyMul: 1.4, rewardMul: 1.25, eliteBoost: false,
       xpBonus: [{ skill: 'hitpoints', xp: 80 }],
     },
