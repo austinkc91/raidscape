@@ -8,10 +8,16 @@
   // Transient field-omen selection (Wayfarer rest only): the chosen row's band
   // text, re-validated every render. Never persisted, never an identity.
   let omenSel = null;
-  // Per-render map of pack index -> { stack, id, loot, world, player } captured
+  // Per-render map of pack index to the stack and raid context captured
   // at render time, so a click re-checks the exact row it was offered on.
   let omenOffers = null;
   const OMEN_CUE_TEXT = { 'none': 'NO SOCKETS', 'one-or-two': 'ONE OR TWO', 'three-plus': 'THREE OR MORE' };
+
+  function matchesOmenOffer(cap, loot, i) {
+    return cap && loot && cap.loot === loot && cap.world === loot.world &&
+      cap.seed === loot.world.seed && cap.player === loot.player && cap.raid === loot.raid &&
+      loot.inv && loot.inv.items[i] === cap.stack && cap.stack.id === cap.id;
+  }
 
   // Stable key for an area source row: real containers carry no ids, so fall
   // back to the source's position in the freshly-derived eligible list.
@@ -185,13 +191,11 @@
       const cap = omenOffers ? omenOffers[i] : null;
       const loot = state.loot;
       let band = null;
-      if (cap && loot && cap.loot === loot && cap.world === loot.world && cap.player === loot.player &&
-          RS.Sockets && RS.Sockets.readOmenInRaid && loot.inv &&
-          loot.inv.items[i] === cap.stack && cap.stack.id === cap.id) {
+      if (matchesOmenOffer(cap, loot, i) && RS.Sockets && RS.Sockets.readOmenInRaid) {
         const res = RS.Sockets.readOmenInRaid(loot, i, cap.id);
         if (res) band = res.socketBand;
       }
-      omenSel = band ? { stack: cap.stack, id: cap.id, band: band } : null;
+      omenSel = band ? { offer: cap, band: band } : null;
       render();
       return;
     }
@@ -612,6 +616,14 @@
     // Field-omen offers are rebuilt fresh every render, so walking off the
     // fire, closing the sheet or any eligibility loss strips them at once.
     omenOffers = {};
+    // A stack may move within the pack. Its exact veil and raid must still
+    // match, even when another tab is showing or the row no longer renders.
+    if (omenSel) {
+      const cap = omenSel.offer;
+      const i = inv.items.indexOf(cap.stack);
+      if (!matchesOmenOffer(cap, loot, i) || !RS.Sockets || !RS.Sockets.canReadOmenInRaid ||
+          !RS.Sockets.canReadOmenInRaid(loot, i, cap.id)) omenSel = null;
+    }
 
     // Area mode re-derives its source list fresh on every render, so emptied,
     // walked-away or stale piles drop out of the sheet by themselves.
@@ -801,7 +813,8 @@
             // Field omen: only offered at a genuine current Wayfarer rest, and
             // the button carries the pack index only — never the hidden id.
             if (RS.Sockets.canReadOmenInRaid && RS.Sockets.canReadOmenInRaid(loot, i, st.id)) {
-              omenOffers[i] = { stack: st, id: st.id, loot: loot, world: loot.world, player: loot.player };
+              omenOffers[i] = { stack: st, id: st.id, loot: loot, world: loot.world,
+                seed: loot.world.seed, player: loot.player, raid: loot.raid };
               btns += '<button class="lr-btn ghost" type="button" data-act="read-omen" data-i="' + i + '" title="Glance the veil\u2019s socket omen beside the Wayfarer fire">READ OMEN</button>';
             }
           }
@@ -838,12 +851,8 @@
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
           let meta = '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '') + ' · ' + Items.summary(def);
-          if (omenSel && omenSel.stack === st) {
-            if (RS.Sockets && RS.Sockets.canReadOmenInRaid && RS.Sockets.canReadOmenInRaid(loot, i, st.id)) {
-              meta += ' · <span class="lr-omen-cue" role="status">SOCKET OMEN · ' + OMEN_CUE_TEXT[omenSel.band] + '</span>';
-            } else {
-              omenSel = null; // left the rest or lost eligibility — cue dies here
-            }
+          if (omenSel && omenSel.offer.stack === st) {
+            meta += ' · <span class="lr-omen-cue" role="status">SOCKET OMEN · ' + OMEN_CUE_TEXT[omenSel.band] + '</span>';
           }
           html += rowHtml(def, st.count, {
             meta: meta,
@@ -853,7 +862,6 @@
         }
       }
     }
-    if (omenSel && inv.items.indexOf(omenSel.stack) === -1) omenSel = null;
     el.list.innerHTML = html;
 
     // Capacity footer
