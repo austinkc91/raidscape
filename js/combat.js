@@ -521,6 +521,9 @@
     this.windupX = x;
     this.windupY = y;
     this.windupAng = 0;
+    this.windupDur = 0;      // extended mixed-pack telegraph (0 = native windup)
+    this._pincerSide = 0;    // committed crossfire side (skeleton pincer)
+    this._pincerFlipT = 0;   // side-flip cooldown (anti-thrash)
     this.coverX = 0;
     this.coverY = 0;
     this.hasCover = false;
@@ -945,6 +948,26 @@
   Enemy.prototype.cancelWindup = function () {
     this.windup = -1;
     this.windupT = 0;
+    this.windupDur = 0;
+  };
+
+  // 36fun-wayfarer-goblin-pincer: ordinary mixed goblin/skeleton camps fight
+  // as a coordinated pair. Only native outdoor camp members take part: no
+  // bosses, dungeon rooms, event/grave actors, affixes or unalerted partners.
+  // Every other foe (solo camps, wraiths, raid elites, everything else) keeps
+  // its native solo semantics untouched.
+  Enemy.prototype.mixedPackPartner = function (kinds) {
+    if (!this.alive || !this.camp || this.camp.room || this._eventTarget) return null;
+    if (this.def.boss || this.affix) return null;
+    const members = this.camp.members;
+    if (!members) return null;
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i];
+      if (m === this || !m.alive || m._eventTarget || m.def.boss || m.affix) continue;
+      if (kinds.indexOf(m.kind) < 0) continue;
+      if (m.state === 'combat') return m;
+    }
+    return null;
   };
 
   Enemy.prototype.updatePatrol = function (dt, c) {
@@ -994,9 +1017,19 @@
     if (canSee) {
       const ang = Math.atan2(p.y - this.y, p.x - this.x);
       const want = (atk.keepMin + atk.keepMax) * 0.5;
-      const orbitAng = ang + Math.PI + this.orbitDir * (0.65 + (want - dist) * 0.004);
-      const tx = p.x + Math.cos(orbitAng) * want;
-      const ty = p.y + Math.sin(orbitAng) * want;
+      let tx, ty;
+      // 36fun-wayfarer-goblin-pincer: a skeleton paired with a living goblin
+      // vanguard deliberately holds a stable lateral crossfire slot off the
+      // goblin/player axis instead of free orbiting; everyone else orbits.
+      const pin = (this.kind === 'skeleton') ? this.pincerTarget(dt, c, p) : null;
+      if (pin) {
+        tx = pin.x;
+        ty = pin.y;
+      } else {
+        const orbitAng = ang + Math.PI + this.orbitDir * (0.65 + (want - dist) * 0.004);
+        tx = p.x + Math.cos(orbitAng) * want;
+        ty = p.y + Math.sin(orbitAng) * want;
+      }
       this.steer(dt, c, tx, ty, def.speed);
       this.face(ang);
       // cast bursts
@@ -1023,6 +1056,39 @@
       }
       this.burstLeft = 0;
     }
+  };
+
+  // Stable lateral crossfire slot: mid-band of the skeleton's own keep range,
+  // swung ~99 deg off the player->vanguard axis with a sticky side choice and
+  // an alternative clear side when the first slot is blocked/leash-bound.
+  Enemy.prototype.pincerTarget = function (dt, c, p) {
+    const v = this.mixedPackPartner(['goblin']);
+    if (!v) { this._pincerSide = 0; return null; }
+    this._pincerFlipT = Math.max(0, this._pincerFlipT - dt);
+    const w = c.world;
+    if (!w) return null;
+    const camp = this.camp;
+    const a = Math.atan2(v.y - p.y, v.x - p.x);
+    const theta = Math.PI * 0.55;
+    const want = 150;
+    const ok = (x, y) => {
+      if (w.isBlocked(x, y, this.r)) return false;
+      if (w.campfireAt && w.campfireAt(x, y, this.r)) return false;
+      if (Math.hypot(x - camp.x, y - camp.y) > camp.leash - 20) return false;
+      return true;
+    };
+    const side = this._pincerSide || 1;
+    const trySide = (s) => {
+      const x = p.x + Math.cos(a + theta * s) * want;
+      const y = p.y + Math.sin(a + theta * s) * want;
+      return ok(x, y) ? { x, y } : null;
+    };
+    let t = trySide(side);
+    if (!t && this._pincerFlipT <= 0) {
+      t = trySide(-side);
+      if (t) { this._pincerSide = -side; this._pincerFlipT = 0.6; }
+    }
+    return t;
   };
 
   // --- Heavy constructs (golem & lich): telegraphed ground slam; lich also lobs volleys ---
@@ -1172,7 +1238,10 @@
       this.windupT += dt;
       this.brake(dt, c);
       this.face(this.windupAng);
-      if (this.windupT >= atk.windup) this.strike(c, atk);
+      // Mixed-pack vanguard commits a longer readable telegraph; solo foes
+      // (and every non-goblin charger) keep the native authored windup.
+      const dur = this.windupDur > 0 ? this.windupDur : atk.windup;
+      if (this.windupT >= dur) this.strike(c, atk);
       return;
     }
     if (canSee) {
@@ -1186,6 +1255,10 @@
           this.windup = 0;
           this.windupT = 0;
           this.windupAng = ang;
+          // 36fun-wayfarer-goblin-pincer: while a living skeleton partner
+          // holds the crossfire, the goblin vanguard winds up ~0.55s with a
+          // fixed locked aim (see strike) so a mobile player can sidestep.
+          this.windupDur = (this.kind === 'goblin' && this.mixedPackPartner(['skeleton'])) ? 0.55 : 0;
           this.attackAnimT = 0.444;
           this.attackAnimKind = 'melee';
           const lunge = atk.lunge || 16;
@@ -1208,12 +1281,24 @@
   };
 
   Enemy.prototype.strike = function (c, atk) {
+    const fixedAim = this.windupDur > 0;
     this.cancelWindup();
     this.attackCd = atk.cooldown * (this.affixCdMul || 1);
     this.flash = 1;
     const p = c.player;
     const ang = Math.atan2(p.y - this.y, p.x - this.x);
     const d = Math.hypot(p.x - this.x, p.y - this.y);
+    if (fixedAim) {
+      // The locked telegraph resolves only along the warned direction: a
+      // player who sidesteps out of the committed cone escapes the blow,
+      // while a stationary in-line player is still struck. Native range,
+      // LOS, accuracy, damage, cooldown and affix guards below are untouched.
+      const off = Math.abs(Math.atan2(Math.sin(ang - this.windupAng), Math.cos(ang - this.windupAng)));
+      if (off > 0.75) {
+        c.spawnSplat(p, '0', 'miss');
+        return;
+      }
+    }
     RS.Audio.enemyCast(false, this.kind);
     if (!p.alive) return;
     if (RS.Followers && RS.Followers.interceptEnemyStrike && RS.Followers.interceptEnemyStrike(this, c, atk)) return;
