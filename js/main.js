@@ -39,6 +39,7 @@
   let player = null;
   let camera = null;
   let raid = null;
+  let realmPlanSummary = null;
   let combat = null;
   let input = null;
   let lootSys = null;
@@ -425,6 +426,24 @@
     raid.storySpawnQuests = (RS.Save && RS.Save.getQuests)
       ? JSON.parse(JSON.stringify(RS.Save.getQuests()))
       : null;
+    // 35extraction — detached ephemeral snapshot of installed regions whose
+    // native gate is blocked at this legitimate spawn. Drives the result
+    // screen's next-realm expedition plan: a region qualifies only if it was
+    // blocked here and the gate is legal by the durable commit. Ephemeral:
+    // never written to the Save, and never taken on a refused start.
+    raid.newRealmBlockedAtStart = (function () {
+      const blocked = [];
+      if (RS.Regions && Array.isArray(RS.Regions.list) && RS.ContinentRuntime && RS.ContinentRuntime.getProfile) {
+        for (let i = 0; i < RS.Regions.list.length; i++) {
+          const r = RS.Regions.list[i];
+          if (!r || typeof r.id !== 'string') continue;
+          if (!RS.ContinentRuntime.getProfile(r.id)) continue; // installed regions only
+          const g = RS.ContinentRuntime.gate(r.id);
+          if (!g || g.ok !== true) blocked.push(r.id);
+        }
+      }
+      return blocked;
+    })();
     RS.UI.updateLayout(W, H, input.isTouchUI());
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys, nearbyService());
     const spawnBiome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
@@ -1187,6 +1206,7 @@
   // 34storm — the one persistent banked story reward of the Stormfang coast.
   const SIREN_TIDE_CHART_ID = (RS.Save && RS.Save.SIREN_TIDE_CHART) || 'storm_siren_tide_chart';
   function finishRaid() {
+    realmPlanSummary = null;
     const outcome = raid.state;
     // 34storm — authenticate and retain the Siren's Tide Chart terminal proof
     // BEFORE WorldLife tears the raid/pact down; retention survives a refused
@@ -1217,6 +1237,8 @@
     // refused write rolls the whole settle back byte-identically. The snapshot
     // must precede lootSys.extract() (it banks the pack into data.stash).
     // Loss outcomes keep their existing best-effort persistence semantics.
+    // A nested commit can succeed provisionally without writing the save.
+    const rootExtraction = outcome === 'extracted' && RS.Save?.txOpen?.() === false;
     let txSettlement = false;
     if (outcome === 'extracted' && RS.Save && typeof RS.Save.txBegin === 'function') {
       txSettlement = RS.Save.txBegin() !== false;
@@ -1497,6 +1519,7 @@
         if (!settled) RS.Save.txAbort();
       }
     }
+    const committedExtraction = rootExtraction && txSettlement && settled && RS.Save.txOpen() === false;
     if (txSettlement && !settled) {
       if (raid) {
         raid._settlePending = true;
@@ -1541,6 +1564,39 @@
     // outcome. Read-only; never grants rewards or claims banked loot.
     if (raid.storySpawnQuests && RS.UI && RS.UI.storyRaidNotes) {
       summary.storyNotes = RS.UI.storyRaidNotes(raid.storySpawnQuests, RS.Save.getQuests(), outcome) || [];
+    }
+    // 35extraction — next-realm expedition plan. Derived only after the real
+    // durable commit: installed regions whose native gate was blocked at spawn
+    // but is legal now, minus the current/departure region, any transit
+    // destination, explored regions and regions with an already-known authored
+    // landmark. Result-local only: no Save field, no rewards, no XP, no claim
+    // of a first-ever visit — MIA/killed/refused settlements offer nothing.
+    if (committedExtraction && raid.state === 'extracted' && raid.outcome === 'extracted' &&
+        Array.isArray(raid.newRealmBlockedAtStart)) {
+      const blockedAtStart = raid.newRealmBlockedAtStart;
+      const excluded = {};
+      if (region && region.id) excluded[region.id] = true;
+      if (departure && departure.id) excluded[departure.id] = true;
+      regionSessions.forEach(function (_v, k) { if (typeof k === 'string') excluded[k] = true; });
+      const order = (RS.ContinentData && RS.ContinentData.regionIds) ? RS.ContinentData.regionIds() : [];
+      const plans = [];
+      for (let i = 0; i < order.length; i++) {
+        const id = order[i];
+        if (excluded[id]) continue;
+        if (blockedAtStart.indexOf(id) < 0) continue; // must have newly turned legal
+        if (!RS.ContinentRuntime.getProfile || !RS.ContinentRuntime.getProfile(id)) continue;
+        const g = RS.ContinentRuntime.gate(id);
+        if (!g || g.ok !== true) continue;
+        if (RS.Save.getExplored && RS.Save.getExplored(id)) continue;
+        const def = RS.ContinentData.getRegion ? RS.ContinentData.getRegion(id) : null;
+        const landmarkId = def && def.landmark ? def.landmark.id : null;
+        if (landmarkId && RS.Save.isDiscovered && RS.Save.isDiscovered('landmark:' + landmarkId)) continue;
+        plans.push({ id: id, name: (def && def.name) || id });
+      }
+      if (plans.length) {
+        summary.newRealmPlans = plans;
+        realmPlanSummary = summary;
+      }
     }
     // Release the raid reservation only now that the settlement is durably
     // committed: a refused settle keeps the reservation, pending raid and
@@ -2331,6 +2387,37 @@
       const frontState = RS.Front && RS.Front.state ? RS.Front.state : null;
       deploy(frontState ? { region: frontState.regionId, modifier: frontState.modifierId, contractId: frontState.contractId, spawnId: frontState.spawnId } : undefined);
     });
+    // 35extraction — delegated next-realm plan click on the result debrief.
+    // Live revalidation only: current result screen, current terminal summary,
+    // the offered id, native gate still legal, region still unexplored with no
+    // known landmark. Then reuse the real chooser lifecycle and focus via the
+    // scoped RS.Front helper — never a deploy, and bound exactly once.
+    if (RS.UI.el.resultExpedition) {
+      RS.UI.el.resultExpedition.addEventListener('click', function (e) {
+        const t = e && e.target;
+        const btn = t && t.closest ? t.closest('[data-realm-plan]') : null;
+        const id = btn && btn.getAttribute ? btn.getAttribute('data-realm-plan') : null;
+        if (!id) return;
+        if (state.screen !== 'result' || api.lastOutcome !== 'extracted' ||
+            raid?.state !== 'extracted' || raid.outcome !== 'extracted' ||
+            !realmPlanSummary || api.lastSummary !== realmPlanSummary || RS.Save.txOpen() !== false) return;
+        const plans = realmPlanSummary.newRealmPlans;
+        if (!Array.isArray(plans)) return;
+        let known = false;
+        for (let i = 0; i < plans.length; i++) if (plans[i] && plans[i].id === id) { known = true; break; }
+        if (!known) return;
+        if (!RS.ContinentRuntime || !RS.ContinentRuntime.getProfile || !RS.ContinentRuntime.getProfile(id)) return;
+        const g = RS.ContinentRuntime.gate(id);
+        if (!g || g.ok !== true) return;
+        if (RS.Save.getExplored && RS.Save.getExplored(id)) return;
+        const def = RS.ContinentData && RS.ContinentData.getRegion ? RS.ContinentData.getRegion(id) : null;
+        const landmarkId = def && def.landmark ? def.landmark.id : null;
+        if (landmarkId && RS.Save.isDiscovered && RS.Save.isDiscovered('landmark:' + landmarkId)) return;
+        if (!RS.Front) return;
+        if (!RS.Front.isOpen()) RS.Front.open();
+        if (RS.Front.focusRegion && RS.Front.focusRegion(id) === true) setScreen('select');
+      });
+    }
 
     const emoteBtn = document.getElementById('skillcape-emote-btn');
     if (emoteBtn) {

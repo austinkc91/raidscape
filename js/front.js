@@ -1095,6 +1095,17 @@
     revealSelectedRegion();
   }
 
+  // 35extraction — scoped focus helper for the result screen's next-realm
+  // plan: works only while the chooser is actually open, rechecks the native
+  // registry and gate, and never deploys. Returns true only on a real focus.
+  function focusRegion(id) {
+    if (!selectOpen || typeof id !== 'string') return false;
+    if (!RS.Regions.has || !RS.Regions.has(id)) return false;
+    if (RS.ContinentRuntime && RS.ContinentRuntime.gate && !RS.ContinentRuntime.gate(id).ok) return false;
+    selectRegion(id);
+    return state.regionId === id;
+  }
+
   function selectModifier(id) {
     if (!RS.Modifiers.get(id)) return;
     state.modifierId = id;
@@ -1417,5 +1428,6 @@
     toggleContinentAtlas:function(){toggleAtlas(!atlasOpen);return atlasOpen;},
     currentSpawn,
     drawRegionPreview,
+    focusRegion,
   };
 })();
