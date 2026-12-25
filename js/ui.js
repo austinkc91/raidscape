@@ -3817,7 +3817,17 @@
             else if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
             else if (locked) text = 'LOCKED ' + near.name.toUpperCase() + ' · NEED KEY';
             else if (near.isNode && nodeBlocked) text = near.verb + ' ' + near.name.toUpperCase() + ' · ' + nodeAccess.shortReason;
-            else if (near.isNode) text = near.verb + ' ' + near.name.toUpperCase();
+            else if (near.isNode) {
+              text = near.verb + ' ' + near.name.toUpperCase();
+              // Read-only preview of the real native Quick/Quiet harvest
+              // trade (loot.js ACTIVITY_STYLES: quick 0.75x time / 1.4x
+              // noise, quiet 1.25x time / 0.6x noise). Relative wording
+              // only — no invented seconds, no timing change, and no Save/
+              // inventory/stock writes. Ordinary and locked prompts stay
+              // exact above/below this branch.
+              if (near.gatherStyle === 'quick') text += ' · FASTER · LOUDER';
+              else if (near.gatherStyle === 'quiet') text += ' · SLOWER · QUIETER';
+            }
             else if (near.state === 'opened') text = 'LOOT ' + near.name.toUpperCase();
             else text = 'SEARCH ' + near.name.toUpperCase();
             if (el.ipLabel) el.ipLabel.textContent = text;
