@@ -3754,6 +3754,13 @@
             // Allow for the float's fade so the final warning frame stays readable.
             if (hint) hint.life = hint.maxLife = tr.telegraph + 0.2;
           }
+          if (tr.kind === 'bilge' && RS.Render && RS.Render.spawnFloat) {
+            // One short readable warning per native arming transition — never
+            // per frame, and only on bilge plates. It is a warning, not the
+            // cue: the BILGE CURRENT! cue only ever follows an actual shove.
+            const hint = RS.Render.spawnFloat('BAIT CURRENT / STEP CLEAR', tr.x, tr.y - 42, tr.glow || tr.color, 11);
+            if (hint) hint.life = hint.maxLife = tr.telegraph + 0.2;
+          }
         }
       } else if (tr.state === 'arming') {
         const dist = Math.hypot(p.x - tr.x, p.y - tr.y);
@@ -3771,6 +3778,7 @@
             tr.fired = true;
             this._triggerTrap(tr, p);
             if (tr.kind === 'fracture') this._fracturePulse(tr, p);
+            if (tr.kind === 'bilge') this._bilgeCurrent(tr, p);
           }
         }
       } else if (tr.state === 'firing') {
@@ -3879,6 +3887,80 @@
         RS.Render.spawnFloat('FRACTURE!', tr.x, tr.y - 42, tr.color, 13);
       }
       break; // exactly one matching cast per actual pulse
+    }
+  };
+
+  // Sunken Fleet bilge sluices: on a genuine armed→firing transition, and
+  // only when the raider is alive and truly outside the plate's body-damage
+  // footprint (inside, the native plate damage already landed and the current
+  // must not steal the safe-spot advantage), one eligible foe is shoved
+  // outward along the mirrored x axis — west plate −x, east plate +x. The
+  // shove is a native knock velocity only: coordinates are never assigned,
+  // and the native collision-aware Enemy motion carries the body. Eligibility
+  // is strict: ordinary normal-rank, living, same-dungeon gallery-camp melee
+  // foes whose bodies genuinely overlap the plate ring; never ward/shielded,
+  // boss/superunique/world-boss/rival/event foes, foes in a live windup or
+  // lunge, foes under an ongoing significant knockback, or foes whose outward
+  // path is blocked (sampled inside the gallery body bounds, no campfire).
+  // Force respects the native knockResist and is clamped to 900 (a plain
+  // spider's 0.75 resistance still yields the full 900). Exactly one
+  // BILGE CURRENT! cue per actual eligible shove — never on ordinary damage,
+  // cancels or ineligible plates. No HP/loot/XP/status/credit changes and no
+  // safe-route guarantee: the native player damage is untouched.
+  Combat.prototype._bilgeCurrent = function (tr, p) {
+    if (!p || !p.alive) return;
+    const reach = (Number(tr.r) || 0) + (Number(p.r) || 0);
+    const dist = Math.hypot(p.x - tr.x, p.y - tr.y);
+    // The extra 24 units keep the trap armed, but cannot power the current.
+    if (!Number.isFinite(dist) || dist <= reach || !(dist <= tr.triggerR)) return;
+    const world = this.world;
+    const gallery = world && world.roomAt && world.roomAt(tr.x, tr.y);
+    if (!gallery || gallery.id !== 'gallery' || !gallery.combat) return;
+    const bounds = gallery.combat;
+    if (world.roomAt(p.x, p.y) !== gallery ||
+        p.x - p.r < bounds.x0 || p.x + p.r > bounds.x1 ||
+        p.y - p.r < bounds.y0 || p.y + p.r > bounds.y1 ||
+        world.isBlocked(p.x, p.y, p.r) ||
+        !losClear(world, p.x, p.y, tr.x, tr.y)) return;
+    const enemies = this.enemies;
+    if (!enemies || !enemies.length) return;
+    const dir = tr.x < 1200 ? -1 : 1; // mirror x outward: west −x, east +x
+    const campId = (world.id || '') + '_gallery';
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e || !e.alive || e.removed) continue;
+      if (!e.def || !e.def.attack || e.def.attack.kind !== 'melee') continue;
+      if (e.rank !== 'normal') continue; // ordinary foes only — never elite/champion/boss ranks
+      if (e.def.boss || e.rank === 'boss' || e.isWorldBoss || e.isSuperunique) continue;
+      if (e.isRivalRaider) continue; // rivals hold their own ground
+      if (e._eventTarget) continue; // event-bound foes are not shoved
+      if (e.shieldHp > 0 || e._shieldArmed) continue; // warded/shielded foes hold fast
+      if (e.windup >= 0) continue; // never interrupt or replace a live windup
+      if (Math.hypot(e.knockVx || 0, e.knockVy || 0) > 240) continue; // ongoing significant knockback (e.g. a lunge)
+      if (!e.camp || e.camp.id !== campId) continue; // same-dungeon gallery camp only
+      const gd = Math.hypot(e.x - tr.x, e.y - tr.y);
+      if (gd > (Number(e.r) || 0) + (Number(tr.r) || 0)) continue; // body must overlap the plate ring
+      if (!losClear(world, p.x, p.y, e.x, e.y)) continue;
+      // Radius-aware outward clearance before committing the shove: sample
+      // the mirrored path inside the gallery body bounds in ≤8 px steps —
+      // never through solid terrain or a campfire ring.
+      let clear = true;
+      for (let k = 0; k <= 112 && clear; k += 8) {
+        const sx = e.x + dir * k;
+        const band = world.roomAt ? world.roomAt(sx, e.y) : null;
+        if (!band || band.id !== 'gallery' || world.isBlocked(sx, e.y, e.r) ||
+            (world.campfireAt && world.campfireAt(sx, e.y, e.r))) clear = false;
+      }
+      if (!clear) continue;
+      const resist = U.clamp(Number(e.def.knockResist) || 0, 0, 0.95);
+      const force = Math.min(900, 3600 * (1 - resist));
+      e.knockVx = U.clamp((e.knockVx || 0) + dir * force, -900, 900);
+      // knockVy and x/y are deliberately untouched: the other axis and every
+      // coordinate stay native.
+      if (RS.Render && RS.Render.spawnFloat) {
+        RS.Render.spawnFloat('BILGE CURRENT!', tr.x, tr.y - 42, tr.color, 13);
+      }
+      break; // exactly one eligible shove per actual pulse
     }
   };
 

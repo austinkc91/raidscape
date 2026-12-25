@@ -84,6 +84,13 @@
   // mine plates they replace. Scene3D stage rings already consume tr.color,
   // and non-ember kinds bypass the ember particle path, so no renderer edit.
   const FRACTURE_PLATE = { id: 'fracture', name: 'Fracture Plate', color: '#54e6e6', glow: '#2bd4e0' };
+  // Sunken Fleet bilge sluice (tide-dungeon floor 2 only): the two gallery
+  // flank plates become a distinct teal 'bilge' kind. Only kind/name/color/
+  // glow change — geometry, spot count, baseDamage, trigger ring, radii,
+  // telegraph, fire duration and cooldown stay identical to the cave plates
+  // they replace. Scene3D stage rings already consume tr.color, and the
+  // bilge current pulse lives in combat.js, so no renderer edit is needed.
+  const BILGE_PLATE = { id: 'bilge', name: 'Bilge Sluice', color: '#39d6c4', glow: '#1fb8a8' };
   // Deep crypt gallery rhythm (Haven Crypts floors 2+ only): the gallery's
   // flank wards alternate left/right into two readable, fair rhythms. Golden
   // "Echo Ward" is the slow tell (long telegraph, long cooldown); violet
@@ -473,14 +480,25 @@
           return (s.id === 'gallery_west' || s.id === 'gallery_east') ? FRACTURE_PLATE : null;
         }
       : null;
+    // Sunken Fleet bilge override: The Sunken Fleet only (exact id), floor 2
+    // (the final, bilge-flooded deck) and only the two authored gallery flank
+    // spots. Deterministic and floor-stable — never a persisted reroll. Every
+    // other plate (floor 1, hall, sanctum, deep spots, every other region)
+    // keeps its ordinary cave Spike Pit.
+    const tideBilge = (this.id === 'tide-dungeon' && fl === 2)
+      ? function (s) {
+          return (s.id === 'gallery_west' || s.id === 'gallery_east') ? BILGE_PLATE : null;
+        }
+      : null;
     const out = [];
     for (let i = 0; i < spots.length; i++) {
       const s = spots[i];
       const rh = galleryRhythm ? galleryRhythm(s) : null;
       const fp = frostFracture ? frostFracture(s) : null;
+      const bp = tideBilge ? tideBilge(s) : null;
       out.push({
-        id: s.id, kind: (fp && fp.id) || tk.id, name: (fp && fp.name) || (rh && rh.name) || tk.name,
-        color: (fp && fp.color) || (rh && rh.color) || tk.color, glow: (fp && fp.glow) || (rh && rh.glow) || tk.glow,
+        id: s.id, kind: (fp && fp.id) || (bp && bp.id) || tk.id, name: (fp && fp.name) || (bp && bp.name) || (rh && rh.name) || tk.name,
+        color: (fp && fp.color) || (bp && bp.color) || (rh && rh.color) || tk.color, glow: (fp && fp.glow) || (bp && bp.glow) || (rh && rh.glow) || tk.glow,
         x: s.x, y: s.y, r: s.r, room: s.room,
         triggerR: s.r + 112, fireT: 0.42,
         telegraph: (rh && rh.telegraph) || tele, cooldown: (rh && rh.cooldown) || cd,
