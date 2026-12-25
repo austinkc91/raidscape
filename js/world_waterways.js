@@ -212,6 +212,19 @@
       length: 550,
       width: 96,
     },
+    // Mirrorpine Tarn West shore (1250, 3750) -> Cairn Isle west lip (1780, 3750).
+    // Appended last so every existing crossing keeps its array index and the
+    // ford builder's 9100 + i * 173 seeds stay stable.
+    {
+      id: 'mirrorpine_west_footbridge',
+      kind: 'footbridge',
+      lakeId: 'mirrorpine_tarn',
+      name: 'Mirrorpine West Footbridge',
+      x: 1515, y: 3750,
+      angle: 0,
+      length: 560,
+      width: 96,
+    },
   ];
 
   // Precompute trig for crossings
@@ -403,9 +416,13 @@
     return false;
   }
 
-  function onCrossing(x, y, r) {
+  // `upTo` optionally limits iteration to the first `upTo` entries; used by
+  // the island boulder pass so a newly appended crossing cannot change the
+  // legacy single-draw skip pattern of older crossings.
+  function onCrossing(x, y, r, upTo) {
     const rr = r || 0;
-    for (let i = 0; i < CROSSINGS.length; i++) {
+    const count = upTo === undefined ? CROSSINGS.length : upTo;
+    for (let i = 0; i < count; i++) {
       const c = CROSSINGS[i];
       const dx = x - c.x, dy = y - c.y;
       const lx = dx * c.cs + dy * c.sn;
@@ -772,16 +789,30 @@
         const f = isIsland ? (1.02 + rngVeg() * 0.14) : (0.95 + rngVeg() * 0.13);
         const px = cx + Math.cos(a) * rx * f;
         const py = cy + Math.sin(a) * ry * f;
+        // Preserve the legacy fixed-seed vegetation draws: reeds that older
+        // crossings or jetties already covered consumed only the angle + radius
+        // draws, so keep that exact pattern for them (the limit excludes the
+        // newest appended crossing).
+        if (onCrossing(px, py, 28, CROSSINGS.length - 1) || onJetty(px, py, 24)) continue;
+        const reedS = 0.78 + rngVeg() * 0.58;
+        const reedR = rngVeg() * TAU;
         if (onCrossing(px, py, 28) || onJetty(px, py, 24)) continue;
-        reedPts.push({ x: px, y: py, s: 0.78 + rngVeg() * 0.58, r: rngVeg() * TAU });
+        reedPts.push({ x: px, y: py, s: reedS, r: reedR });
       }
       for (let i = 0; i < lilyN; i++) {
         const a = (i / Math.max(1, lilyN)) * TAU + (rngVeg() - 0.5) * 0.35;
         const f = isIsland ? (1.16 + rngVeg() * 0.34) : (0.76 + rngVeg() * 0.17);
         const px = cx + Math.cos(a) * rx * f;
         const py = cy + Math.sin(a) * ry * f;
+        // Same legacy draw preservation as the reed ring above: lilies covered
+        // by older crossings/jetties consumed only angle + radius; the newest
+        // crossing keeps the full three-draw pattern even when it now covers them.
+        if (onIsland(px, py, -16) || onCrossing(px, py, 20, CROSSINGS.length - 1) || onJetty(px, py, 16)) continue;
+        const lilyS = 0.8 + rngVeg() * 0.65;
+        const lilyR = rngVeg() * TAU;
+        const lilyFlower = rngVeg() < 0.34;
         if (onIsland(px, py, -16) || onCrossing(px, py, 20) || onJetty(px, py, 16)) continue;
-        lilyPts.push({ x: px, y: py, s: 0.8 + rngVeg() * 0.65, r: rngVeg() * TAU, flower: rngVeg() < 0.34 });
+        lilyPts.push({ x: px, y: py, s: lilyS, r: lilyR, flower: lilyFlower });
       }
     }
 
@@ -803,8 +834,13 @@
         const fwd = (rngVeg() - 0.35) * cv.length * 1.1;
         const px = cv.cx + cv.cs * fwd - cv.sn * side;
         const py = cv.cy + cv.sn * fwd + cv.cs * side;
+        // Legacy draw preservation (see addRingVeg): only the newest crossing
+        // may skip after its size draws, never before.
+        if (onCrossing(px, py, 20, CROSSINGS.length - 1) || onJetty(px, py, 18)) continue;
+        const creedS = 0.75 + rngVeg() * 0.55;
+        const creedR = rngVeg() * TAU;
         if (onCrossing(px, py, 20) || onJetty(px, py, 18)) continue;
-        reedPts.push({ x: px, y: py, s: 0.75 + rngVeg() * 0.55, r: rngVeg() * TAU });
+        reedPts.push({ x: px, y: py, s: creedS, r: creedR });
       }
       for (let k = 0; k < (cv.lilies || 10); k++) {
         const side = (k % 2 === 0 ? 1 : -1) * (cv.halfW + 24 + rngVeg() * 110);
@@ -925,8 +961,17 @@
         const ang = (r / 6) * TAU + rng() * 0.4;
         const rx = isl.x + Math.cos(ang) * isl.rx * 0.88;
         const ry = isl.y + Math.sin(ang) * isl.ry * 0.88;
+        // Rocks overlapping an older crossing have always consumed only the
+        // single angle draw; keep that exact pattern (the limit excludes the
+        // newest appended crossing) so the shared generation stream never shifts.
+        if (onCrossing(rx, ry, 55, CROSSINGS.length - 1)) continue;
+        // A rock clear of older crossings always consumes all three draws, even
+        // when the newest footbridge deck now covers the spot: the boulder is
+        // dropped visually, but its original RNG consumption is preserved.
+        const boulderScale = 0.32 + rng() * 0.14;
+        const boulderRot = rng() * TAU;
         if (onCrossing(rx, ry, 55)) continue;
-        world._addProp('props/rocks-mossy-boulders', rx, ry, 0.32 + rng() * 0.14, { rot: rng() * TAU });
+        world._addProp('props/rocks-mossy-boulders', rx, ry, boulderScale, { rot: boulderRot });
       }
     }
 
