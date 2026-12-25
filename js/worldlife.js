@@ -1038,6 +1038,109 @@
     return { placeId: place ? place.id : null, risk: risk, safe: safe };
   }
 
+  // P175 — Siren's Road conditional coastal curse fork. When the *existing*
+  // native world-life scheduler has already drawn the ordinary spreading
+  // curse (same single findOpenSpot draw, no extra RNG), and the real living
+  // player is within 450u of the real resolved Storm Siren's Road fork
+  // junction in an active outdoor Storm world, deterministically relocate
+  // this very event onto a real existing exposed route vertex. Every
+  // condition is checked fail-closed: missing/malformed route geometry, a
+  // wrong context, an absent player or any disqualified candidate keeps the
+  // exact original ordinary event/draw/warning untouched. Never relocates an
+  // already-running curse and never spawns anything new.
+  function stormCoastalForkSpot(world, player) {
+    if (!world || world.isDungeon || !world.region || world.region.id !== 'storm') return null;
+    if (!player || !Number.isFinite(player.x) || !Number.isFinite(player.y) || player.alive === false) return null;
+    if (typeof player.hp === 'number' && player.hp <= 0) return null;
+    const R = typeof RS !== 'undefined' ? RS : null;
+    const runtime = R && R.ContinentRuntime;
+    if (!runtime || typeof runtime.localDistanceToPath !== 'function' || typeof runtime.getProfile !== 'function' ||
+        !R.DangerZones || typeof R.DangerZones.resolve !== 'function') return null;
+    const profile = world.continentProfile;
+    if (!profile || profile !== runtime.getProfile('storm') || profile !== world.region.continentProfile) return null;
+    const unique = (items, id) => {
+      const matches = Array.isArray(items) && items.filter(item => item && item.id === id);
+      return matches && matches.length === 1 ? matches[0] : null;
+    };
+    const authored = unique(profile.transitRoutes, 'storm-siren-salt-lantern-fork');
+    const fork = authored && unique(world.transitRoutes, authored.id);
+    if (!fork || authored.fromLandmarkId !== 'storm-landmark' || authored.destinationPlaceId !== 'storm-extract' ||
+        fork.fromLandmarkId !== authored.fromLandmarkId || fork.destinationPlaceId !== authored.destinationPlaceId) return null;
+
+    // Validate whole polylines (including sparse slots) before measuring clearance.
+    const point = q => Array.isArray(q) && q.length === 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]);
+    const same = (a, b) => point(a) && point(b) && a[0] === b[0] && a[1] === b[1];
+    const path = pts => Array.isArray(pts) && pts.length >= 2 && Array.from(pts).every(point);
+    if (!same(fork.junction, authored.junction)) return null;
+    const [jx, jy] = authored.junction;
+    if (Math.hypot(player.x - jx, player.y - jy) > 450) return null;
+    const exposed = fork.exposed?.points, sheltered = fork.sheltered?.points;
+    const nominal = authored.nominalPoints, inland = authored.shelteredPoints;
+    const legs = [exposed, sheltered, nominal, inland];
+    if (!legs.every(leg => path(leg) && same(leg[0], authored.junction)) ||
+        sheltered.length !== inland.length || !sheltered.every((q, i) => same(q, inland[i]))) return null;
+
+    const zones = world.zones;
+    const end = nominal[nominal.length - 1];
+    const at = (item, q) => item && item.x === q[0] && item.y === q[1];
+    if (!same(exposed[exposed.length - 1], end) || !same(sheltered[sheltered.length - 1], end) ||
+        ![profile.places, profile.zones, zones].every(items => at(unique(items, fork.destinationPlaceId), end))) return null;
+    const origin = unique(profile.places, fork.fromLandmarkId);
+    if (!origin || !point([origin.x, origin.y])) return null;
+    const start = [origin.x, origin.y];
+    // The builder mounts the resolved coastal array itself. Inland segments
+    // and the approach may span several authored roads in either direction.
+    if (!Array.isArray(world.paths) || !world.paths.includes(exposed)) return null;
+    const approach = [start, ...inland];
+    const hasSegment = (roads, a, b) => roads.some(road =>
+      road !== exposed && Array.isArray(road) && road.some((q, j) =>
+        same(q, a) && (same(road[j - 1], b) || same(road[j + 1], b))));
+    for (const source of [profile, world]) {
+      if (!at(unique(source.landmarks, fork.fromLandmarkId), start) || !Array.isArray(source.paths)) return null;
+      for (let i = 1; i < approach.length; i++) {
+        if (!hasSegment(source.paths, approach[i - 1], approach[i])) return null;
+      }
+    }
+    // Reject in-place edits to the shared coastal geometry using the
+    // resolver's recorded length and nominal corridor.
+    let length = 0;
+    for (let i = 1; i < exposed.length; i++) {
+      const a = exposed[i - 1], b = exposed[i];
+      const segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const offset = runtime.localDistanceToPath([nominal], b[0], b[1]);
+      if (!Number.isFinite(segment) || !segment || !Number.isFinite(offset) || offset > 330.1) return null;
+      length += segment;
+    }
+    if (!Number.isFinite(length) || length !== fork.exposed.length) return null;
+
+    const portals = Array.isArray(world.containers) ? world.containers.filter(function (c) { return c && c.portal; }) : [];
+    let best = null, bestDelta = Infinity;
+    for (let i = 0; i < exposed.length; i++) {
+      const q = exposed[i];
+      const d = Math.hypot(q[0] - player.x, q[1] - player.y);
+      if (d < 1500 || d > 3400) continue;
+      const clearance = runtime.localDistanceToPath([sheltered], q[0], q[1]);
+      if (!Number.isFinite(clearance) || clearance < 1150) continue;
+      if (typeof world.isBlocked === 'function' && world.isBlocked(q[0], q[1], 44)) continue;
+      if (typeof world.campfireAt === 'function' && world.campfireAt(q[0], q[1], 160)) continue;
+      const tier = R.DangerZones.resolve(q[0], q[1], world.dangerZones);
+      if (!tier || tier.name !== 'mid') continue;
+      let ok = true;
+      for (const z of zones) {
+        if (!z || !Number.isFinite(z.x) || !Number.isFinite(z.y) || !Number.isFinite(z.radius) ||
+            Math.hypot(q[0] - z.x, q[1] - z.y) <= z.radius + 1060) { ok = false; break; }
+      }
+      if (ok) for (const c of portals) {
+        if (Math.hypot(q[0] - c.x, q[1] - c.y) <= 1060) { ok = false; break; }
+      }
+      if (!ok) continue;
+      if (world.spawn && Math.hypot(q[0] - world.spawn.x, q[1] - world.spawn.y) <= 1100) continue;
+      const delta = Math.abs(d - 2200);
+      if (delta < bestDelta) { bestDelta = delta; best = q; }
+    }
+    return best;
+  }
+
   function triggerWorldEvent() {
     if (!state.world || state.world.isDungeon || !state.player) return;
     const types = ['meteor', 'world_boss', 'cursed_zone'].filter(function (t) { return t !== state.lastEventType; });
@@ -1276,11 +1379,27 @@
         state.activeEvent.route = route;
       }
     }
+    // P175: Siren's Road conditional coastal curse fork. Same already-drawn
+    // ordinary curse and same single findOpenSpot draw above — only the
+    // deterministic exposed-vertex relocation applies, fail-closed. The event
+    // keeps its native type, radius/maxRadius, duration, damage process,
+    // expiry, loot logic and object lifecycle; the map ring, full label and
+    // 3D marker all render from these runtime coordinates and vanish on
+    // expiry like every native event.
+    const forkSpot = stormCoastalForkSpot(state.world, state.player);
+    if (forkSpot) {
+      state.activeEvent.x = forkSpot[0];
+      state.activeEvent.y = forkSpot[1];
+      state.activeEvent.variant = 'storm_coastal_fork';
+      state.activeEvent.title = 'Siren’s Road Curse';
+    }
     curseWorlds.set(state.activeEvent, state.world);
     if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
     showBanner('CURSED MIASMA SPREADING!', state.activeEvent.variant === 'rainveil'
       ? 'Rainveil window: the miasma core pays its usual tribute — or read the map: the marked safe point lies outside the curse, though an off-road approach may be needed!'
-      : 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
+      : state.activeEvent.variant === 'storm_coastal_fork'
+        ? 'The coastal shortcut is cursed — the longer inland road avoids this curse!'
+        : 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
   }
 
   // ------------------------------------------------------- lifecycle
@@ -2836,14 +2955,16 @@
     if (ev && (ev.type === 'cursed_zone' || ev.type === 'meteor')) {
       const pt = proj(ev.x, ev.y, 8);
       if (pt) {
+        // screenAt reuses its output when projecting the edge.
+        const centerX = pt.x, centerY = pt.y;
         const edge = proj(ev.x + ev.radius, ev.y, 8);
-        const rx = edge ? Math.max(24, Math.abs(edge.x - pt.x)) : ev.radius * zoom;
+        const rx = edge ? Math.max(24, Math.abs(edge.x - centerX)) : ev.radius * zoom;
         const ry = rx * 0.48;
         ctx.strokeStyle = ev.type === 'cursed_zone' ? 'rgba(194, 120, 255, 0.72)' : 'rgba(255, 190, 77, 0.78)';
         ctx.lineWidth = 3;
         ctx.setLineDash(ev.type === 'cursed_zone' ? [10, 8] : []);
         ctx.beginPath();
-        ctx.ellipse(pt.x, pt.y, rx, ry, 0, 0, TAU);
+        ctx.ellipse(centerX, centerY, rx, ry, 0, 0, TAU);
         ctx.stroke();
         ctx.setLineDash([]);
       }
