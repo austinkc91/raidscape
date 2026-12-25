@@ -20,6 +20,9 @@
       },
       landmarks:[{id:'verdant-landmark',key:'props/tree-verdant-crown',scale:.74,radius:28}],
       entrances:[{id:'verdant-dungeon',key:'props/verdant-rootbound',scale:1,
+        // P175: forecourt art + its 3 native blockers shift 70u north; portal,
+        // brazier, cave FX and dungeon site stay native.
+        offset:{dx:0,dy:-70},
         shadow:{rx:112,ry:26,ox:0,oy:7,alpha:.36},
         blockers:[{dx:0,dy:-32,w:182,h:36},{dx:-86,dy:-3,r:26},{dx:86,dy:-3,r:26}]}],
       floor:[{centerIds:['verdant-landmark','verdant-resource','verdant-dungeon'],key:'props/verdant-root-floor',
@@ -125,11 +128,13 @@
       }
       for(const e of c.entrances||[]){
         if(!hasPlace(e.id,'dungeon')||!c.props[e.key]||!validNumber(e.scale)||e.scale<=0)throw new Error('invalid art entrance '+e.id);
+        if(e.offset!==undefined&&(!validNumber(e.offset.dx)||!validNumber(e.offset.dy)))throw new Error('invalid entrance offset '+e.id);
         for(const b of e.blockers){
           if(!validNumber(b.dx)||!validNumber(b.dy)||!(validNumber(b.r)&&b.r>0||validNumber(b.w)&&b.w>0&&validNumber(b.h)&&b.h>0))throw new Error('invalid entrance blocker '+e.id);
           // Existing native portal trigger (0,+34) and 15-unit player radius
           // cannot overlap any custom facade collider.
-          const dx=-b.dx,dy=34-b.dy;
+          const eox=e.offset?.dx||0,eoy=e.offset?.dy||0;
+          const dx=-b.dx-eox,dy=34-b.dy-eoy;
           const overlap=b.r!==undefined?Math.hypot(dx,dy)<15+b.r:
             Math.hypot(Math.max(0,Math.abs(dx)-b.w/2),Math.max(0,Math.abs(dy)-b.h/2))<15;
           if(overlap)throw new Error('blocked native portal '+e.id);
@@ -167,7 +172,9 @@
     }
     for(const s of c.entrances||[]){
       const q=profile.dungeons.find(p=>p.id===s.id);if(!q)continue;
-      const x=q.x,y=q.y;
+      // P175: offset moves only the art prop and its blockers; brazier fire and
+      // landmarkFx stay on the native dungeon site so world identity is intact.
+      const x=q.x+(s.offset?.dx||0),y=q.y+(s.offset?.dy||0);
       world._addProp(s.key,x,y,s.scale,{rot:s.rot||0,shadow:s.shadow});
       for(const b of s.blockers){
         if(b.r!==undefined)world._addCollider({x:x+b.dx,y:y+b.dy,r:b.r});
@@ -179,8 +186,8 @@
         const a=q.trail[q.trail.length-2],b=q.trail[q.trail.length-1],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
         if(len>0){ux=dx/len;uy=dy/len;}
       }
-      world._addFire('props/brazier',x-uy*130+ux*20,y+ux*130+uy*20,.46,'brazier',1,{smoke:true});
-      world.landmarkFx.push({type:'cave',kind:q.kind||'cave',x,y,color:q.glow||'#7fd4ff',name:q.name});
+      world._addFire('props/brazier',q.x-uy*130+ux*20,q.y+ux*130+uy*20,.46,'brazier',1,{smoke:true});
+      world.landmarkFx.push({type:'cave',kind:q.kind||'cave',x:q.x,y:q.y,color:q.glow||'#7fd4ff',name:q.name});
       handledDungeons.add(q.id);
     }
     return {handledLandmarks,handledDungeons};
