@@ -67,19 +67,15 @@
   // stands, never forces a lead, and always names the opposite lead as the
   // alternate so both paths stay optional. Seed parity picks which lead the
   // invitation offers first; the seed itself never changes the caravan.
+  const stormBlessing = 'Runic Blessing (+25% damage and +18% speed for 45s, plus 95 Runecrafting XP)';
   function stormRoadInvite(sanctuaryFirst) {
     const head = " If the Siren's Road pact obelisk by Siren's Teeth still stands, " +
-      "the Siren's Road offers one conditional path: ";
-    const blessing = "take the obelisk's Runic Blessing (45s of +25% damage and speed, " +
-      "plus 95 Runecrafting XP), then retreat and extract";
-    const relic = "fell the Siren-Bound guardian to claim the one Runic Obelisk Cache " +
-      "it guards";
+      "choose one pact: ";
+    const blessing = "take the obelisk's " + stormBlessing + ", then retreat and extract";
+    const relic = "defeat the Siren-Bound guardian, then search the Runic Obelisk Cache if it drops";
     return head + (sanctuaryFirst
-      ? "sanctuary first — " + blessing + "; if you turn back instead, the guardian " +
-        "still leads the relic path and its Runic Obelisk Cache."
-      : "the guardian lead first — " + relic + "; if you answer the obelisk instead, " +
-        "the sanctuary's Runic Blessing (45s of +25% damage and speed, plus 95 " +
-        "Runecrafting XP) still waits before you retreat and extract.");
+      ? "sanctuary first — " + blessing + ". Or choose the relic path and " + relic + "."
+      : "the guardian lead first — " + relic + ". Or choose sanctuary and " + blessing + ".");
   }
 
   // ---- Roadmap #11: seeded opening rumor & opportunity ----------------
@@ -458,24 +454,29 @@
       stage = 'initial';
       text = seed % 2 === 0
         ? "Siren's Road: the pact obelisk by " + road + ' still stands — sanctuary first: ' +
-          'the Runic Blessing (45s, +25% damage and speed, 95 Runecrafting XP), then ' +
+          'take the ' + stormBlessing + ', then ' +
           'retreat and extract via ' + zoneName + '. The guardian relic lead stays the alternate.'
         : "Siren's Road: the pact obelisk by " + road + ' still stands — guardian lead ' +
           'first: fell the Siren-Bound guardian for a conditional Runic Obelisk Cache; ' +
           'the sanctuary blessing stays the alternate. Nearest open exit: ' + zoneName + '.';
     } else if (pact.chosen === 'sanctuary') {
       stage = 'choice';
-      text = "Siren's Road: the sanctuary's Runic Blessing is claimed — return and " +
-        'extract via ' + zoneName + ' while the blessing holds.';
+      // A deferred hint can outlast the buff. Extraction never requires it.
+      const buff = ctx.player.buff;
+      const status = buff && buff.kind === 'arcane_blessing' && buff.t > 0
+        ? 'granted' : 'no longer active';
+      text = "Siren's Road: sanctuary chosen — Runic Blessing " + status +
+        '. Return and extract via ' + zoneName + '.';
     } else if (pact.chosen === 'relic') {
       if (pact.rewarded) {
         stage = 'earned';
-        text = "Siren's Road: the pact is kept — the Runic Obelisk Cache is earned. " +
-          'Return and extract via ' + zoneName + ' with it.';
+        // Rewarded means the chest spawned. The player may have looted it by now.
+        text = "Siren's Road: the pact is kept — the guardian dropped a Runic Obelisk Cache. " +
+          'Collect any loot you want before extracting via ' + zoneName + '.';
       } else if (!pact.guardian || pact.guardian.alive) {
         stage = 'choice';
         text = "Siren's Road: the pact guardian rises — defeat the Siren-Bound " +
-          'guardian; the Runic Obelisk Cache opens only if it falls. ' + zoneName +
+          'guardian, then search the Runic Obelisk Cache if it drops. ' + zoneName +
           ' stays your nearest open exit.';
       }
     }
