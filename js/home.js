@@ -2677,10 +2677,25 @@
 
     let taskHtml = '';
     if (!st.task) {
+      // Vael lays out the next two authentic contracts; the initiate picks a
+      // hunt instead of Vael rolling one at random. Offers are a pure read of
+      // the level-gated pool + completed ledger, so the same pair survives
+      // reopen/reload and a refused assign, and only a finished hunt rotates.
+      const offers = typeof SL.offers === 'function' ? SL.offers() : [];
+      let offerBtns = '';
+      for (let i = 0; i < offers.length; i++) {
+        const o = offers[i];
+        offerBtns += '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-assign" data-slayer-task="' + o.id + '">' +
+          'Accept: ' + escHub(o.title) + '<br><span class="hub-muted-note">' + o.area + ' · ' + o.goal + ' kills · +' + o.points + ' pts · +' + o.coins + ' gp</span>' +
+        '</button>';
+      }
+      if (!offerBtns) {
+        offerBtns = '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-assign">Assign Slayer Task</button>';
+      }
       taskHtml = '<div class="slayer-task-card empty">' +
         '<div class="hub-dlg-quote compact">“Ready for blood and glory, initiate? Take a Slayer contract and prove your worth in the wilds.”</div>' +
         '<div class="hub-dlg-actions">' +
-          '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-assign">Assign Slayer Task</button>' +
+          offerBtns +
           '<span class="hub-muted-note">Completed: ' + (st.completed || 0) + ' · Streak: ' + (st.streak || 0) + (dmgPct > 0 ? ' · Task Dmg +' + dmgPct + '%' : '') + '</span>' +
         '</div>' +
       '</div>';
@@ -2942,11 +2957,21 @@
       return;
     }
     if (act === 'slayer-assign') {
-      const res = RS.Slayer.assign();
+      if (hubState.mode !== 'slayer') return;
+      // Board buttons name the exact offer they accept; only a missing
+      // attribute falls back to the legacy randomized assign().
+      const taskId = b.getAttribute('data-slayer-task');
+      const res = taskId === null ? RS.Slayer.assign() : RS.Slayer.assign(taskId);
       if (res.ok) {
         RS.Audio.equip();
         hubState.notice = 'Assigned: ' + res.task.title + ' (' + res.task.area + ').';
         renderAll();
+        renderHubModal();
+      } else {
+        // Refusal stays actionable on the board: the same two offers remain
+        // (offers are deterministic) and the reason is shown. No success audio.
+        RS.Audio.deny();
+        hubState.notice = res.msg || 'Could not assign — try again.';
         renderHubModal();
       }
       return;
