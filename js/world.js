@@ -663,14 +663,15 @@
     colliderR: 60,
     ringR: 165,
     arms: [
-      { road: 0, anchor: [14844, 12910], atStart: true },
-      { road: 5, anchor: [10392, 16506], atStart: false },
-      { road: 7, anchor: [10554, 12284], atStart: true },
+      { road: 0, anchor: [14844, 12910], outer: [[19854, 7736], [25970, 5420]], atStart: true },
+      { road: 5, anchor: [10392, 16506], outer: [[13180, 16838], [15440, 18362]], atStart: false },
+      { road: 7, anchor: [10554, 12284], outer: [[11336, 8558], [13418, 5798]], atStart: true },
     ],
   };
-  function northlightPtEq(a, b) {
-    return !!a && !!b && a.length === 2 && b.length === 2 &&
-      Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+  function northlightArmMatches(road, expected) {
+    return Array.isArray(road) && road.length === expected.length &&
+      expected.every(([x, y], i) => Array.isArray(road[i]) && road[i].length === 2 &&
+        road[i][0] === x && road[i][1] === y);
   }
   function northlightSegmentClear(world, a, b, radius) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -688,23 +689,35 @@
     const profile = world.continentProfile;
     // Exact active 48k aurora profile only: fail closed on everything
     // foreign, legacy or malformed.
-    if (!world.region || world.region.id !== 'aurora') return false;
-    if (!profile || !Array.isArray(profile.paths) || profile.paths.length !== 22) return false;
+    const runtime = RS.ContinentRuntime;
+    if (world.region?.id !== 'aurora' || !runtime?.physicalActive?.('aurora') ||
+        world.region !== RS.Regions.get('aurora') || profile?.id !== 'aurora' ||
+        profile !== runtime.getProfile('aurora') || profile !== world.region.continentProfile ||
+        profile.status?.enabled !== true || profile.localBounds?.[0] !== 48000 ||
+        profile.localBounds[1] !== 32000 || world.w !== 48000 || world.h !== 32000 ||
+        !Array.isArray(profile.paths) || profile.paths.length !== 22 ||
+        !Array.isArray(world.paths) || world.paths.length !== 22) return false;
     // The live Spire: one current aurora landmark at the exact site, the
     // single r60 solid collider there, and a genuinely blocked body25 core.
     const marks = (world.landmarks || []).filter(l => l && l.id === 'aurora-landmark');
-    if (marks.length !== 1 || marks[0].x !== spec.x || marks[0].y !== spec.y) return false;
+    if (marks.length !== 1 || marks[0].name !== 'The Northlight Spire' ||
+        marks[0].x !== spec.x || marks[0].y !== spec.y) return false;
+    if (!Array.isArray(world.props) || !Array.isArray(world.sortedProps)) return false;
+    const meshes = world.props.filter(p => p?.key === 'props/aurora-northlight-spire');
+    if (meshes.length !== 1 || meshes[0].x !== spec.x || meshes[0].y !== spec.y ||
+        meshes[0]._draw !== 'prop' || meshes[0].scale !== 1 ||
+        !meshes[0].solid || !world.sortedProps.includes(meshes[0])) return false;
     const spires = (world.colliders || []).filter(c =>
       c && c.x === spec.x && c.y === spec.y && c.r === spec.colliderR);
     if (spires.length !== 1 || !world.isBlocked(spec.x, spec.y, 25)) return false;
     // Exact three native arms converging on the Spire.
     const C = [spec.x, spec.y];
     for (const arm of spec.arms) {
-      const road = profile.paths[arm.road];
-      if (!Array.isArray(road) || road.length < 2) return false;
-      const end = arm.atStart ? road[0] : road[road.length - 1];
-      const anchor = arm.atStart ? road[1] : road[road.length - 2];
-      if (!northlightPtEq(end, C) || !northlightPtEq(anchor, arm.anchor)) return false;
+      // Validate both copies against the authored geometry, even if aliased.
+      const expected = [C, arm.anchor, ...arm.outer];
+      if (!arm.atStart) expected.reverse();
+      if (!northlightArmMatches(profile.paths[arm.road], expected) ||
+          !northlightArmMatches(world.paths[arm.road], expected)) return false;
     }
     // Deterministic closed ring: 24 evenly spaced angles plus the exact
     // three join angles (atan2, wrapped), sorted ascending, radius 165.
@@ -723,6 +736,7 @@
     // which lies on the straight first/last arm segment). Any late obstacle
     // refuses the whole feature atomically; the original 22 roads stay
     // byte-identical.
+    const approaches = [ringClosed];
     for (let i = 1; i < ringClosed.length; i++) {
       if (!northlightSegmentClear(world, ringClosed[i - 1], ringClosed[i], 75)) return false;
     }
@@ -733,6 +747,16 @@
       const len = Math.hypot(dx, dy);
       const near = [spec.x + dx * (500 / len), spec.y + dy * (500 / len)];
       if (!northlightSegmentClear(world, joins[i], near, 75)) return false;
+      approaches.push([joins[i], near]);
+    }
+    // Non-solid resources and containers bypass isBlocked. Measure their
+    // live centers against the entire ring and each near arm, including joins.
+    for (const items of [world.nodes, world.containers]) {
+      if (!Array.isArray(items)) return false;
+      for (const item of items) {
+        if (!Number.isFinite(item?.x) || !Number.isFinite(item.y) ||
+            runtime.localDistanceToPath(approaches, item.x, item.y) <= 69) return false;
+      }
     }
     // Clip only the final 165u endpoints to the exact joins, retain every
     // other live road vertex and append the one closed ring. The live and
@@ -742,7 +766,7 @@
       ? [join].concat(road.slice(1))
       : road.slice(0, -1).concat([join]);
     for (let i = 0; i < spec.arms.length; i++) {
-      next[spec.arms[i].road] = clip(profile.paths[spec.arms[i].road], joins[i], spec.arms[i].atStart);
+      next[spec.arms[i].road] = clip(world.paths[spec.arms[i].road], joins[i], spec.arms[i].atStart);
     }
     next.push(ringClosed);
     world.paths = next;
