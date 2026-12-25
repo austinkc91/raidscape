@@ -1312,6 +1312,14 @@
   };
   // Keep one binding across round trips, even when the raid starts elsewhere.
   let pactWorld, pactRaid, pactRng;
+  // 35storm — Siren Reaver "Crosswind Guard": ONE optional flank-or-wait
+  // positioning choice on the exact Storm Relic pact guardian. A single fixed
+  // 2.2s windup from the spawn origin/yaw cone: frontal hits deflect for zero
+  // HP/shield/XP/credit, a legal flank or a wait is safe, and at resolve
+  // exactly one capped in-cone gust may land — refused by real LOS, range or
+  // campfire shelter. Never re-arms; the guardian returns to ordinary AI.
+  const CROSSWIND = { range: 360, halfAngle: 35 * Math.PI / 180, warn: 2.2, bodyR: 25, budget: 220 };
+  let sirenCrosswind = null; // {guardian,x,y,yaw,startedAt,resolveAt} while winding up
   // 34storm — terminal Siren's Tide Chart proof. Captured while the pact is
   // still live (before stopRaid wipes it) and retained per-raid so a refused
   // settlement can retry the exact same raid; cleared only by a new raid.
@@ -1431,6 +1439,99 @@
     };
   }
 
+  // ------------------------------------------------- 35storm Crosswind Guard
+  function crosswindWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+
+  // The authored flank-or-wait feasibility contract: a point within the 220u
+  // budget from the player that sits OUTSIDE the visible cone (range 360,
+  // half-angle 35°, body 25) and is reachable on body-25-clear ground.
+  function crosswindExitLegal(world, e, from, yaw, sign) {
+    for (let d = 40; d <= CROSSWIND.budget; d += 20) {
+      for (let ang = 55; ang <= 145; ang += 15) {
+        const v = yaw + sign * ang * Math.PI / 180;
+        const bx = from[0] + d * Math.cos(v), by = from[1] + d * Math.sin(v);
+        const dx = bx - e.x, dy = by - e.y, n = Math.hypot(dx, dy);
+        const angleDelta = Math.abs(crosswindWrap(Math.atan2(dy, dx) - yaw));
+        if (n < CROSSWIND.range + CROSSWIND.bodyR &&
+            angleDelta < CROSSWIND.halfAngle + Math.asin(Math.min(1, CROSSWIND.bodyR / Math.max(1, n)))) continue;
+        const steps = Math.max(1, Math.ceil(Math.hypot(bx - from[0], by - from[1]) / 5));
+        let ok = true;
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps;
+          if (world.isBlocked(from[0] + (bx - from[0]) * t, from[1] + (by - from[1]) * t, CROSSWIND.bodyR)) { ok = false; break; }
+        }
+        if (ok) return true;
+      }
+    }
+    return false;
+  }
+
+  // Arm the one-shot opening only for the exact storm relic guardian and only
+  // when the fixed warning is genuinely survivable: native initial LOS from
+  // the spawn origin, player in range, and a legal escape on BOTH flanks.
+  function armSirenCrosswind(pact, guardian) {
+    sirenCrosswind = null;
+    if (!pact || pact.regionId !== 'storm' || !guardian || !guardian.alive) return;
+    const world = state.world, player = state.player;
+    if (!world || !player || !player.alive) return;
+    const from = [player.x, player.y];
+    const dx = from[0] - guardian.x, dy = from[1] - guardian.y;
+    const dist = Math.hypot(dx, dy);
+    if (!(dist > 0) || dist > CROSSWIND.range) return;
+    if (!RS.CombatUtil || typeof RS.CombatUtil.losClear !== 'function' ||
+        !RS.CombatUtil.losClear(world, guardian.x, guardian.y, player.x, player.y)) return;
+    const yaw = Math.atan2(dy, dx);
+    if (!crosswindExitLegal(world, guardian, from, yaw, -1) ||
+        !crosswindExitLegal(world, guardian, from, yaw, 1)) return;
+    sirenCrosswind = { guardian: guardian, x: guardian.x, y: guardian.y, yaw: yaw,
+      startedAt: state.elapsed, resolveAt: state.elapsed + CROSSWIND.warn };
+  }
+
+  // Resolve/cancel tick, called from update() on the live frame clock.
+  function updateSirenCrosswind() {
+    const cw = sirenCrosswind;
+    if (!cw) return;
+    const g = cw.guardian;
+    const pact = getObeliskPact();
+    // Death, MIA, region transfer, player death or a replaced pact cancels
+    // the warning for good — no stale gust, no revival on a return trip.
+    if (!pact || pact.guardian !== g || !g || !g.alive) { sirenCrosswind = null; return; }
+    if (state.elapsed < cw.resolveAt) return; // still winding up
+    sirenCrosswind = null; // consumed once, whether or not the gust lands
+    const p = state.player, world = state.world;
+    if (!p || !p.alive || !world) return;
+    const dx = p.x - cw.x, dy = p.y - cw.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > CROSSWIND.range) return; // waited out of range
+    if (Math.abs(crosswindWrap(Math.atan2(dy, dx) - cw.yaw)) > CROSSWIND.halfAngle) return; // flanked
+    if (!RS.CombatUtil || typeof RS.CombatUtil.losClear !== 'function' ||
+        !RS.CombatUtil.losClear(world, cw.x, cw.y, p.x, p.y)) return; // solid cover
+    if (world.campfireAt && world.campfireAt(p.x, p.y)) return; // resting shelter
+    const atk = g.def && g.def.attack;
+    if (!atk) return;
+    // Ordinary enemy-strike cap: round(base * dmgMul * world damage mul).
+    const dmg = Math.max(1, Math.round(atk.damage * (g.dmgMul || 1) * getEnemyDamageMul(g)));
+    const ang = Math.atan2(dy, dx);
+    const applied = p.takeDamage(dmg, ang);
+    if (applied && RS.Render && p.lastDamage > 0) {
+      RS.Render.spawnSparks(p.x, p.y - 8, 10, '#9fe8ff');
+      RS.Render.spawnDebris(p.x, p.y, 2, ang, 2);
+      RS.Render.hitStop(0.05);
+      if (g.flash !== undefined) g.flash = 1;
+      if (RS.Camera && RS.Camera.addShake) RS.Camera.addShake(0.18);
+    }
+  }
+
+  // Read-only live snapshot for the EXACT bound guardian only; null outside
+  // the active windup. Spread copies/aliases and undefined are safely null.
+  function getSirenCrosswindGuard(enemy) {
+    const cw = sirenCrosswind;
+    if (!enemy || !cw || cw.guardian !== enemy || !enemy.alive) return null;
+    return { phase: 'windup', x: cw.x, y: cw.y, yaw: cw.yaw,
+      range: CROSSWIND.range, halfAngle: CROSSWIND.halfAngle,
+      startedAt: cw.startedAt, resolveAt: cw.resolveAt };
+  }
+
   function chooseObeliskPact(choice) {
     const pact = nearbyPact();
     if (!pact) return false;
@@ -1465,6 +1566,9 @@
       pact.chosen = 'relic';
       if (chartRun && player === chartRun.player) chartRun.choice = pact.chosen;
       pact.guardian = g;
+      // 35storm — arm the one-shot Crosswind Guard opening for this exact
+      // guardian; silently skipped when the fixed warning is not survivable.
+      armSirenCrosswind(pact, g);
       if (RS.Render) RS.Render.spawnShockwave(pact.x, pact.y, 90);
       if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
       showBanner('PACT: RELIC', pact.relicBlurb, pact.color, 4.6);
@@ -1580,6 +1684,8 @@
     state.obeliskPact = buildObeliskPact(state.world);
     // 34storm — a new raid never inherits a previous raid's chart proof.
     chartProof = null;
+    // 35storm — a new raid never inherits a previous Crosswind Guard windup.
+    sirenCrosswind = null;
     bindShrineClicks();
     // Roadmap #14: seed the pacing director from the genuine live context so
     // the first frames already label real actor states (pure label, no timers).
@@ -1599,6 +1705,7 @@
     state.teleChannel = null;
     state.nearShrine = null;
     state.obeliskPact = null;
+    sirenCrosswind = null;
     chartRun = null;
     pactWorld = pactRaid = pactRng = null;
     state.inCursedZone = false;
@@ -1769,6 +1876,10 @@
 
     state.elapsed += dt;
     if (state.shrineCd > 0) state.shrineCd = Math.max(0, state.shrineCd - dt);
+
+    // 35storm — Crosswind Guard: resolve or cancel the one-shot opening on
+    // the live frame clock (fixed 2.2s warning, one capped in-cone gust).
+    if (sirenCrosswind) updateSirenCrosswind();
 
     // 1. Advance day/night cycle
     state.dayTime = (state.dayTime + dt / CYCLE_SECONDS) % 1;
@@ -2524,6 +2635,34 @@
       }
     }
 
+    // 2c. 35storm Crosswind Guard: the fixed flank-or-wait warning pinned
+    // above the bound storm relic guardian while its opening winds up.
+    const cwGuard = sirenCrosswind;
+    if (cwGuard && cwGuard.guardian && cwGuard.guardian.alive) {
+      const cwp = proj(cwGuard.x, cwGuard.y, 46);
+      if (cwp && cwp.x >= -80 && cwp.x <= W + 80 && cwp.y >= -80 && cwp.y <= H + 80) {
+        const cwpulse = 0.5 + 0.5 * Math.sin(time * 6.4);
+        ctx.strokeStyle = 'rgba(127, 212, 255, ' + (0.55 + cwpulse * 0.35).toFixed(3) + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cwp.x, cwp.y + 10, 30 + cwpulse * 6, 14 + cwpulse * 4, 0, 0, TAU);
+        ctx.stroke();
+        ctx.font = '700 11px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#eaffff';
+        ctx.strokeStyle = 'rgba(6, 16, 26, 0.9)';
+        ctx.lineWidth = 3;
+        const cwSlot1 = labelSlot(cwp.x, cwp.y - 26, 56,
+          [[cwp.x, cwp.y - 46], [W / 2, 34], [W / 2, H - 26]], 8);
+        ctx.strokeText('CROSSWIND GUARD', cwSlot1[0], cwSlot1[1]);
+        ctx.fillText('CROSSWIND GUARD', cwSlot1[0], cwSlot1[1]);
+        const cwSlot2 = labelSlot(cwp.x, cwp.y - 13, 46,
+          [[cwp.x, cwp.y - 33], [W / 2, 47], [W / 2, H - 13]], 8);
+        ctx.strokeText('FLANK OR WAIT', cwSlot2[0], cwSlot2[1]);
+        ctx.fillText('FLANK OR WAIT', cwSlot2[0], cwSlot2[1]);
+      }
+    }
+
     // 3a. Star-chart lantern compass: ONLY the current lantern is revealed in
     // the world — future procession steps stay hidden until the trail reaches
     // them. When the current step lies off-screen, a readable arrow with a
@@ -2984,6 +3123,7 @@
     getShrines: function () { return state.shrines; },
     getObeliskPact: getObeliskPact,
     chooseObeliskPact: chooseObeliskPact,
+    getSirenCrosswindGuard: getSirenCrosswindGuard,
     captureSirenChartProof: captureSirenChartProof,
     getSirenChartProof: getSirenChartProof,
     isShrineUnlocked: isShrineUnlocked,
