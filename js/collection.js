@@ -1032,6 +1032,10 @@
     if (actual.tier !== expected.tier || actual.step !== expected.step ||
         actual.totalSteps !== expected.totalSteps || actual.startedAt !== expected.startedAt) return false;
     if (actual.regionId !== expected.regionId || actual.journalLoreId !== expected.journalLoreId) return false;
+    // 35storm: the trail KIND is part of the committed identity — a silent
+    // setter that drops or alters trailKind (ordinary vs regional) must fail
+    // the readback and roll back, never leave a mislabelled trail behind.
+    if ((actual.trailKind || null) !== (expected.trailKind || null)) return false;
     if (actual.steps.length !== expected.steps.length) return false;
     try {
       if (JSON.stringify(actual.steps) !== JSON.stringify(expected.steps)) return false;
@@ -1039,10 +1043,115 @@
     return true;
   }
 
-  function activateClue(tier, consumeFromStash) {
+  // ---- 35storm optional regional treasure trail ---------------------------
+  // Opt-in bank choice beside the ordinary Medium scroll: one scroll starts a
+  // two-place trail tied to REAL physical Storm places (Siren's Teeth, then
+  // the Salt Lantern). Unlike the 34adv journal vault chain this is an
+  // ORDINARY trail — no lore journal, no vault, no story checkpoint, no new
+  // reward: the finale is the existing Medium casket machinery. The saved
+  // steps carry stable place identity only; dig points, names and riddles
+  // resolve LIVE against the entered world's authored places and native
+  // roads, so a saved trail can never point at stale coordinates or another
+  // world's geography. Fail closed on unknown region, malformed step, missing
+  // place or unresolvable ground.
+  const OPTIONAL_REGIONAL_TRAILS = {
+    storm: {
+      regionId: 'storm',
+      tier: 'medium',
+      label: 'Stormfang',
+      steps: [
+        // Bands mirror the authored-road feasibility proof: 140–620u for the
+        // headland; the Salt Lantern dig stays ≥310u so it never lands in the
+        // coastal channel (the live contract's floor is 290u).
+        { id: 'stormfang_siren_teeth', placeId: 'storm-landmark', minDist: 140, maxDist: 620 },
+        { id: 'stormfang_salt_lantern', placeId: 'storm-extract', minDist: 310, maxDist: 620 },
+      ],
+    },
+  };
+
+  function optionalRegionalTrail(regionId) {
+    return Object.prototype.hasOwnProperty.call(OPTIONAL_REGIONAL_TRAILS, regionId)
+      ? OPTIONAL_REGIONAL_TRAILS[regionId] : null;
+  }
+
+  // Continuous body-22 clearance along a segment (sampled at ≤5u) — the same
+  // predicate shape the dig postconditions and the road proof use.
+  function trailSegClear(world, x0, y0, x1, y1, r) {
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    const k = Math.max(1, Math.ceil(d / 5));
+    for (let i = 0; i <= k; i++) {
+      const t = i / k;
+      if (world.isBlocked(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r)) return false;
+    }
+    return true;
+  }
+
+  // Deterministic live resolution: the first sampled native-road point inside
+  // the authored distance band that is genuinely open at body-22 clearance
+  // AND has a continuous clear approach along its own road (an ≥25u run to
+  // the 80u-ahead road point) — the exact feasibility shape proven on the
+  // generated Storm worlds. Same seed → same paths → same dig point; no RNG.
+  function resolveRegionalStepPoint(world, st, sdef) {
+    if (!world || !st || !sdef || typeof st.placeId !== 'string') return null;
+    if (typeof world.isBlocked !== 'function' || !Array.isArray(world.paths) ||
+        !world.continentProfile || !Array.isArray(world.continentProfile.places)) return null;
+    let anchor = null;
+    for (let i = 0; i < world.continentProfile.places.length; i++) {
+      const pl = world.continentProfile.places[i];
+      if (pl && pl.id === st.placeId) { anchor = pl; break; }
+    }
+    if (!anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
+    const lo = sdef.minDist, hi = sdef.maxDist;
+    for (let pi = 0; pi < world.paths.length; pi++) {
+      const path = world.paths[pi];
+      if (!Array.isArray(path)) continue;
+      for (let i = 1; i < path.length; i++) {
+        const u = path[i - 1], v = path[i];
+        if (!Array.isArray(u) || !Array.isArray(v) || u.length < 2 || v.length < 2) continue;
+        const len = Math.hypot(v[0] - u[0], v[1] - u[1]);
+        if (!(len > 0)) continue;
+        const steps = Math.max(1, Math.ceil(len / 20));
+        for (let j = 0; j <= steps; j++) {
+          const t = j / steps;
+          const x = u[0] + (v[0] - u[0]) * t, y = u[1] + (v[1] - u[1]) * t;
+          const d = Math.hypot(x - anchor.x, y - anchor.y);
+          if (d < lo || d > hi || world.isBlocked(x, y, 22)) continue;
+          const t2 = Math.min(1, t + 80 / len);
+          const X = u[0] + (v[0] - u[0]) * t2, Y = u[1] + (v[1] - u[1]) * t2;
+          if (Math.hypot(x - X, y - Y) < 25 || !trailSegClear(world, x, y, X, Y, 22)) continue;
+          return { x: x, y: y };
+        }
+      }
+    }
+    return null;
+  }
+
+  function activateClue(tier, consumeFromStash, optionalRegionId) {
     if (!RS.Save || !RS.Save.getClues) return { ok: false, msg: 'Save unavailable' };
     const meta = CLUE_TIER_META[tier];
     if (!meta) return { ok: false, msg: 'Invalid clue tier' };
+    // 35storm: an explicit optional-region choice is opt-in, bank-only and
+    // fail-closed. Unknown/unsupported region, wrong tier, a locked region
+    // gate or any missing precondition refuses BEFORE any debit, transaction
+    // or feedback — the save stays untouched. The legacy 2-arg call and the
+    // raid-pickup autoactivation (no region argument) keep their exact
+    // existing behaviour.
+    let regionalDef = null;
+    if (optionalRegionId !== undefined && optionalRegionId !== null) {
+      if (!consumeFromStash) return { ok: false, msg: 'Optional trails start at the bank only' };
+      regionalDef = optionalRegionalTrail(optionalRegionId);
+      if (!regionalDef) return { ok: false, msg: 'Unknown treasure trail region' };
+      if (tier !== regionalDef.tier) {
+        return { ok: false, msg: 'That trail needs a ' + CLUE_TIER_META[regionalDef.tier].name + ' Clue Scroll' };
+      }
+      const rt = RS.ContinentRuntime;
+      if (!rt || typeof rt.gate !== 'function') return { ok: false, msg: 'Region unavailable — Bank intact' };
+      let regionGate = null;
+      try { regionGate = rt.gate(regionalDef.regionId); } catch (e) { regionGate = null; }
+      if (!regionGate || !regionGate.ok) {
+        return { ok: false, msg: regionalDef.label + ' is not yet reachable — Bank intact' };
+      }
+    }
     if (!consumeFromStash) {
       // Non-bank path (raid pickup auto-activation): no stash debit and the
       // physically picked scroll is never removed. Same durable contract as
@@ -1117,6 +1226,42 @@
     const guardActive = RS.Save.getClues().active;
     if (guardActive && typeof guardActive.regionId === 'string') {
       return { ok: false, msg: 'Finish the regional trail first — Bank intact' };
+    }
+    if (regionalDef) {
+      // 35storm ordinary regional trail: the SAME single durable transaction
+      // shape as the ordinary bank activation (one checked scroll debit, one
+      // commit, exact snapshot rollback). What is stored is stable place
+      // identity only — never coordinates, lore, vault flags or checkpoints —
+      // so the dig points resolve live against whatever world is entered.
+      return clueRunTransaction(function () {
+        const before = RS.Save.stashCount(meta.itemId);
+        if (before <= 0) return { ok: false, msg: 'No ' + meta.name + ' Clue Scroll in Bank' };
+        if (!RS.Save.removeFromStash(meta.itemId, 1) || RS.Save.stashCount(meta.itemId) !== before - 1) {
+          return { ok: false, msg: 'Scroll debit failed — Bank restored' };
+        }
+        const active = {
+          tier: tier,
+          step: 0,
+          totalSteps: regionalDef.steps.length,
+          startedAt: Date.now(),
+          regionId: regionalDef.regionId,
+          trailKind: 'ordinary-regional',
+          steps: deepCopyTrail(regionalDef.steps)
+        };
+        // Independent immutable snapshot BEFORE the setter (Save keeps the
+        // passed object by reference); a silent setter that strips or alters
+        // trailKind fails the readback and rolls the debit back exactly.
+        const intended = deepCopyTrail(active);
+        RS.Save.setActiveClue(active, true);
+        if (!clueTrailCommitted(intended)) {
+          return { ok: false, msg: 'Trail activation failed — Bank restored' };
+        }
+        RS.Save.txDefer(function () {
+          showToast('TREASURE TRAIL', regionalDef.label + ' trail active — two ' +
+            CLUE_TIER_META[tier].name + ' places marked; the usual Reward Casket ends it.', meta.color);
+        });
+        return { ok: true, clue: active };
+      });
     }
     return clueRunTransaction(function () {
       const before = RS.Save.stashCount(meta.itemId);
@@ -1458,13 +1603,43 @@
     tickMarket(true);
   }
 
-  function getActiveClueStep() {
+  function getActiveClueStep(world) {
     if (!RS.Save || !RS.Save.getClues) return null;
     const c = RS.Save.getClues();
     if (!c || !c.active || !Array.isArray(c.active.steps)) return null;
-    const st = c.active.steps[c.active.step || 0];
+    const clue = c.active;
+    const st = clue.steps[clue.step || 0];
     if (!st) return null;
-    return { clue: c.active, step: st, meta: CLUE_TIER_META[c.active.tier] || CLUE_TIER_META.easy };
+    const meta = CLUE_TIER_META[clue.tier] || CLUE_TIER_META.easy;
+    // 35storm: an ordinary regional trail stores stable place identity only;
+    // dig point, name and riddle resolve LIVE against the entered world's
+    // authored places + native roads. Unresolvable (no world context, wrong
+    // world, malformed/unknown step or place, blocked ground) fails closed:
+    // the returned step carries no finite coordinates, so the HUD, marker
+    // and dig all refuse it.
+    if (clue.trailKind === 'ordinary-regional') {
+      const def = clue.regionId ? optionalRegionalTrail(clue.regionId) : null;
+      const sdef = def && Array.isArray(def.steps) ? def.steps[clue.step || 0] : null;
+      const pt = (def && sdef) ? resolveRegionalStepPoint(world, st, sdef) : null;
+      if (!pt || !sdef || st.placeId !== sdef.placeId) {
+        return { clue: clue, step: { id: st.id, placeId: st.placeId, x: NaN, y: NaN, name: 'Unmarked ground', riddle: 'The trail’s marks have washed away.' }, meta: meta };
+      }
+      let anchorName = st.placeId;
+      for (let i = 0; i < world.continentProfile.places.length; i++) {
+        const pl = world.continentProfile.places[i];
+        if (pl && pl.id === st.placeId && typeof pl.name === 'string') { anchorName = pl.name; break; }
+      }
+      return {
+        clue: clue,
+        step: {
+          id: st.id, placeId: st.placeId, x: pt.x, y: pt.y,
+          name: anchorName,
+          riddle: 'Follow the old Storm road to ' + anchorName + ' and dig where it stands open.'
+        },
+        meta: meta
+      };
+    }
+    return { clue: clue, step: st, meta: meta };
   }
 
   // CLUE_SPOTS are legacy authored Isle (Haven) landmarks. Continental worlds
@@ -1484,11 +1659,15 @@
   }
 
   function digClue(ctx) {
-    const activeInfo = getActiveClueStep();
+    const activeInfo = getActiveClueStep(ctx && ctx.world);
     if (!activeInfo || !ctx || !ctx.player) return false;
     if (!clueRegionOk(ctx.world, activeInfo.clue)) return false;
     const p = ctx.player;
     const st = activeInfo.step;
+    // 35storm fail-closed: an unresolvable regional step (wrong world, malformed
+    // step, missing place, blocked ground) carries no finite coordinates —
+    // never compare NaN distances or debit anything.
+    if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) return false;
     const dist = Math.hypot(st.x - p.x, st.y - p.y);
     if (dist > 155) return false;
 
@@ -1527,11 +1706,14 @@
         // anchor and journal provenance ride along with the trail.
         if (typeof clue.regionId === 'string') intended.regionId = clue.regionId;
         if (typeof clue.journalLoreId === 'string') intended.journalLoreId = clue.journalLoreId;
+        // 35storm: an ordinary regional trail must stay labelled ordinary —
+        // a dropped trailKind would misroute the finale into the vault branch.
+        if (typeof clue.trailKind === 'string') intended.trailKind = clue.trailKind;
         RS.Save.setActiveClue(intended, true);
         if (!clueTrailCommitted(intended)) {
           return { ok: false, msg: 'Clue advance failed — trail intact' };
         }
-      } else if (clue.regionId) {
+      } else if (clue.regionId && clue.trailKind !== 'ordinary-regional') {
         // 34adv regional finale: the reward is the physical vault itself, not
         // a bank credit. No casket stash grant, no completion counters, no
         // collection/diary changes — one durable commit unseals the vault and
@@ -1642,7 +1824,7 @@
           RS.Render.spawnSparks(st.x, st.y - 12, 22, meta.color);
         }
         if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
-        if (isFinal && clue.regionId) {
+        if (isFinal && clue.regionId && clue.trailKind !== 'ordinary-regional') {
           if (RS.Render) RS.Render.spawnFloat('THE VAULT IS UNSEALED', p.x, p.y - 64, '#ffe08a', 17);
           showToast('THE LANTERN TRAIL ENDS', 'The Sealed Lantern Vault stands open in Verdant Hollow. Carry its casket out — the bank will not hold it for you.', '#5fe0a0');
         } else if (isFinal) {
@@ -1650,8 +1832,15 @@
           showToast('TREASURE TRAIL COMPLETE', meta.name + ' Reward Casket banked! Open in Camp → Log → Clues.', meta.color);
         } else {
           const ns = clue.steps[nextStep];
+          let nsName = ns && ns.name;
+          // 35storm: regional steps carry no stored name — resolve the next
+          // place's live name for the toast (post-commit, so step 1 is current).
+          if (!nsName && typeof clue.regionId === 'string' && ctx.world) {
+            const nx = getActiveClueStep(ctx.world);
+            if (nx && nx.step && nx.step.name) nsName = nx.step.name;
+          }
           if (RS.Render) RS.Render.spawnFloat('CLUE STEP ' + (nextStep + 1) + '/' + clue.steps.length + '!', p.x, p.y - 56, meta.color, 15);
-          showToast('CLUE SCROLL', 'Next dig: ' + ns.name, meta.color);
+          showToast('CLUE SCROLL', 'Next dig: ' + (nsName || 'the next marked place'), meta.color);
         }
       });
       return { ok: true };
@@ -1697,10 +1886,12 @@
     // 2. Update Clue Scroll HUD tracker
     ensureClueHud();
     if (hudClueEl) {
-      const info = getActiveClueStep();
+      const info = getActiveClueStep(ctx.world);
       const inOverworld = clueRegionOk(ctx.world, info && info.clue);
       let layoutKey = '';
-      if (!info || !inOverworld) {
+      if (!info || !inOverworld || !Number.isFinite(info.step.x) || !Number.isFinite(info.step.y)) {
+        // An unresolvable regional step (wrong world, malformed place) hides
+        // the tracker instead of showing stale or NaN positions.
         hudClueEl.classList.add('hidden');
       } else {
         hudClueEl.classList.remove('hidden');
@@ -1874,9 +2065,10 @@
   }
 
   function drawWorldMarkers(ctx, viewW, viewH, camera, time) {
-    const info = getActiveClueStep();
+    const info = getActiveClueStep(lastRaidCtx && lastRaidCtx.world);
     if (!info || !camera || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world, info.clue)) return;
     const st = info.step;
+    if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) return;
     const meta = info.meta;
     const p = lastRaidCtx.player;
     if (!p) return;
@@ -1920,9 +2112,10 @@
   }
 
   function drawMinimapMarker(ctx, toX, toY, time) {
-    const info = getActiveClueStep();
+    const info = getActiveClueStep(lastRaidCtx && lastRaidCtx.world);
     if (!info || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world, info.clue)) return;
     const st = info.step;
+    if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) return;
     const meta = info.meta;
     const mx = toX(st.x);
     const my = toY(st.y);
@@ -2511,6 +2704,10 @@
           '<div><strong>' + m.name + ' Clue</strong> <span>(' + doneN + ' completed)</span></div>' +
           '<div class="ctr-acts">' +
             '<button type="button" class="mini-btn" data-clue-start="' + t + '"' + (sc > 0 && !regionalTrailActive ? '' : ' disabled') + (regionalTrailActive ? ' title="Finish the regional trail first"' : '') + '>START (' + sc + ')</button>' +
+            // 35storm: opt-in Stormfang alternative on the Medium row only —
+            // same single Medium scroll, same bank stock; disabled whenever the
+            // ordinary START is (no stock / regional trail active).
+            (t === 'medium' ? '<button type="button" class="mini-btn" data-clue-start="medium" data-clue-region="storm"' + (sc > 0 && !regionalTrailActive ? '' : ' disabled') + (regionalTrailActive ? ' title="Finish the regional trail first"' : '') + '>STORMFANG TRAIL (' + sc + ')</button>' : '') +
             '<button type="button" class="mini-btn clue-open-btn" data-casket-open="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>OPEN CASKET (' + cc + ')</button>' +
             '<button type="button" class="mini-btn clue-attune-btn" data-casket-attune="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>ATTUNE: SUPPLIES (' + cc + ')</button>' +
           '</div>' +
@@ -2690,7 +2887,10 @@
       }
       const startBtn = e.target.closest('[data-clue-start]');
       if (startBtn && !startBtn.disabled) {
-        activateClue(startBtn.getAttribute('data-clue-start'), true);
+        // 35storm: the optional Stormfang button carries data-clue-region;
+        // plain START buttons carry no region and keep the legacy call shape.
+        const regionBtn = typeof startBtn.getAttribute === 'function' ? startBtn.getAttribute('data-clue-region') : null;
+        activateClue(startBtn.getAttribute('data-clue-start'), true, regionBtn || undefined);
         renderLogPanel(rootEl, onRefresh);
         if (onRefresh) onRefresh();
         return;
