@@ -15,6 +15,17 @@
   const BOW_SIDE = 4;
   const AIM_READY_TIME = 0.9;   // seconds of stillness before the next shot is aimed
   const AIM_SPREAD_MUL = 0.25;  // aimed shot holds 75% tighter native spread
+  // 35verdant-hushed-hunter — deliberate buildcraft alternative. A genuinely
+  // charged (0.9 s), stationary, fully aimed, paid Hunter's Bow shot launches
+  // with only a faint 104 px noise (vs the native 260 px), and on the first
+  // genuine positive hit of that exact shot an ordinary, unaware, surviving
+  // patrol victim omits only that one original camp shout. Every native
+  // victim-alert semantic (alertT, lastSeen, '!' notify, attack state) stays.
+  // No cooldown, no stealth, no invisibility.
+  const HUSHED_LAUNCH_NOISE = 104;
+  function isHushedHunterBowDef(def) {
+    return !!def && def.id === 'hunter_bow' && def.kind === 'ranged';
+  }
   const AIM_ACC_BONUS = 0.06;   // aimed shot reads the target more accurately
 
   function hexA(hex, a) {
@@ -551,9 +562,14 @@
     if (!this.alive) return;
     this.lastSeenX = x;
     this.lastSeenY = y;
+    // 35verdant-hushed-hunter: a one-shot hush credit (bound to a single
+    // charged Hunter Bow bolt) omits only this victim's original camp shout.
+    // Consumed here exactly once; every other alert semantic stays native.
+    const hushedShout = !!this._hushedCampSkip;
+    this._hushedCampSkip = false;
     if (this.state === 'combat') {
       this.alertT = Math.max(this.alertT, this.def.loseTime * 0.7);
-      if (this.camp) this.camp.alert(c, this, x, y);
+      if (this.camp && !hushedShout) this.camp.alert(c, this, x, y);
       return;
     }
     this.state = 'combat';
@@ -564,7 +580,7 @@
     c._notifyAlert(this);
     // Only this enemy's own camp hears the call; neighbouring camps stay out
     // of the fight.
-    if (this.camp) this.camp.alert(c, this, x, y);
+    if (this.camp && !hushedShout) this.camp.alert(c, this, x, y);
   };
 
   // Give up the chase and head home once the player is well away from the
@@ -1345,7 +1361,16 @@
     this.hitAnimT = dmg > 0 ? 0.222 : 0.1;
     c.setTarget(this);
     if (this.state !== 'combat') this.alert(c, c.player.x, c.player.y);
-    else this.alertT = def.loseTime;
+    else {
+      this.alertT = def.loseTime;
+      // 35verdant-hushed-hunter: a foe whose single camp shout was hushed on
+      // its first quiet hit pays that debt on the next genuine hit — the camp
+      // is re-alerted by ordinary combat, never permanently silenced.
+      if (this._hushedCampDebt) {
+        this._hushedCampDebt = false;
+        if (this.camp) this.camp.alert(c, this, c.player.x, c.player.y);
+      }
+    }
 
     if (dmg <= 0) {
       // Shield soak: cyan ward flash only, no blood/debris or knockback.
@@ -2721,6 +2746,7 @@
     b.spell = spell || '';
     b.accuracy = (typeof accuracy === 'number') ? accuracy : 1;
     b.aimed = false;            // roadmap #22: recycled bolts never inherit aim
+    b.hushed = null;            // 35verdant: recycled bolts never inherit a hush credit
     // Piercing distinct-hit identities: every target this bolt has already
     // contacted, reset on each spawn so pooled reuse never inherits them.
     if (!Array.isArray(b._hitTargets)) b._hitTargets = [];
@@ -2730,6 +2756,55 @@
   };
 
   // Shared damage application for melee, abilities and projectile hits.
+  // 35verdant-hushed-hunter — eligibility gate for the one-shot hush credit.
+  // Only a genuinely unaware, ordinary, ward-free patrol victim qualifies;
+  // ward/boss/elite/champion/superunique/rare/rival and sighted/awake/
+  // returning contacts all keep the exact native path.
+  Combat.prototype._hushedShotQualifies = function (en) {
+    if (!en || !en.alive) return false;
+    if (en.state !== 'patrol') return false;
+    if (en.sees(this.player, this.world)) return false;
+    if (en.shieldHp > 0) return false;                        // ward
+    if (en.def.boss || en.rank === 'boss') return false;
+    if (en.rank === 'elite' || en.rank === 'champion') return false;
+    if (en.rareKind || en.affix) return false;                // superunique/rare
+    if (en.isRivalRaider) return false;
+    return true;
+  };
+
+  // 35verdant-hushed-hunter — resolve one player-projectile contact. The hush
+  // marker is a one-shot identity bound to the exact bolt, the world it was
+  // launched in and the Hunter Bow worn at launch; any hit contact consumes
+  // it (pool reuse clears it in spawnProjectile, gear swap breaks the weapon
+  // identity check). Only a genuine positive hit on a surviving qualifying
+  // victim omits that one camp shout; lethal/soaked contact replays the
+  // original native camp shout.
+  Combat.prototype._applyProjectileDamage = function (b, en, ang, skillId, hx, hy) {
+    const token = b.hushed;
+    b.hushed = null;
+    if (!token || token.world !== this.world || token.weapon !== this.player.weapon) {
+      return this._applyDamage(en, b.damage, ang, skillId, hx, hy);
+    }
+    const quiet = this._hushedShotQualifies(en);
+    if (quiet) en._hushedCampSkip = true;   // consumed exactly once by Enemy.alert
+    const killed = this._applyDamage(en, b.damage, ang, skillId, hx, hy);
+    if (quiet) {
+      en._hushedCampSkip = false;           // safety: never leave a stale credit
+      if (!killed && en.alive && en.lastHitDamage > 0) {
+        // Genuine positive surviving hit: the single camp shout is omitted.
+        // The authored cue text renders only here — never on launch, never
+        // on a near miss. The omitted shout becomes a one-time camp debt,
+        // paid by the next genuine hit on this foe (no permanent stealth).
+        en._hushedCampDebt = true;
+        RS.Render.spawnFloat('HUSHED SHOT', en.x, en.y - en.r - 18, '#b8d48a', 13);
+      } else if (en.camp) {
+        // Lethal (or otherwise non-positive) contact keeps the native shout.
+        en.camp.alert(this, en, this.player.x, this.player.y);
+      }
+    }
+    return killed;
+  };
+
   Combat.prototype._applyDamage = function (en, dmg, ang, skillId, hx, hy, silent) {
     if (!en || !en.alive) return false;
     const p = this.player;
@@ -2865,6 +2940,9 @@
     // same mana cost. The window is spent on release and never repeats while
     // the trigger stays held.
     const aimedShot = def.kind === 'ranged' && this._aimReady();
+    // 35verdant-hushed-hunter: only a genuinely aimed, fully paid, native
+    // Hunter's Bow shot carries the one-shot hush credit to its bolts.
+    const hushedBow = aimedShot && isHushedHunterBowDef(def);
     const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul
       * (aimedShot ? AIM_SPREAD_MUL : 1);
     const bolts = def.bolts || 1;
@@ -2878,7 +2956,11 @@
       const bolt = this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, aimedShot ? Math.min(0.98, accuracy + AIM_ACC_BONUS) : accuracy);
       // Bolts spawn 44px ahead of the player, so an enemy standing closer than
       // that sits behind the spawn point and the forward flight never touches it.
-      if (bolt) { bolt.aimed = aimedShot; this._hitEnemiesBeforeMuzzle(bolt, p.x, p.y, mx, my); }
+      if (bolt) {
+        bolt.aimed = aimedShot;
+        if (hushedBow) bolt.hushed = { world: this.world, weapon: w };
+        this._hitEnemiesBeforeMuzzle(bolt, p.x, p.y, mx, my);
+      }
     }
     p.mana = Math.max(0, p.mana - def.manaCost * p.manaCostMul());
     if (p.playAnim) p.playAnim('cast', 0.44);
@@ -2907,7 +2989,9 @@
     }
     RS.Audio.cast(def);
     if (def && def.kind === 'magic' && RS.Juice && RS.Juice.onSpellCast) RS.Juice.onSpellCast(def);
-    this.makeNoise(p.x, p.y, def.noise || 0);
+    // 35verdant-hushed-hunter: the charged aimed Hunter Bow shot launches
+    // capped at 104 px; every other weapon/shot keeps its native noise.
+    this.makeNoise(p.x, p.y, hushedBow ? Math.min(def.noise || 0, HUSHED_LAUNCH_NOISE) : (def.noise || 0));
     if (this.onAttack) this.onAttack('cast');
   };
 
@@ -3395,9 +3479,10 @@
       this.setTarget(en);
       RS.Render.spawnSmoke(en.x, en.y, ang, 10);
       b.active = false;
+      b.hushed = null;            // 35verdant: a near miss consumes the credit
       return;
     }
-    this._applyDamage(en, b.damage, ang, skillId, hx, hy);
+    this._applyProjectileDamage(b, en, ang, skillId, hx, hy);
     if (b.pierce > 0 && !muzzleBlocked) {
       b.pierce -= 1;
       b._hitTargets.push(en);
@@ -3516,7 +3601,7 @@
           } else {
             if (isFireSpell(b.spell)) this.spawnFireImpact(en.x, en.y - 26, 1.06, 0.36);
             else if (isLightningSpell(b.spell)) this.spawnLightningStrike(en.x, en.y, 0.52, 0.38);
-            this._applyDamage(en, b.damage, ang, skillId, hx, hy);
+            this._applyProjectileDamage(b, en, ang, skillId, hx, hy);
             if (b.pierce > 0) {
               // Punch through: remember every pierced target so this bolt
               // never damages the same enemy twice across frames.

@@ -116,6 +116,17 @@
     { id: 'shortbow', cat: 'crafting', skill: 'crafting', out: 'shortbow', count: 1, xp: 180,
       req: { crafting: 5, ranged: 3 },
       inputs: [{ id: 'alloy_plate', n: 1 }, { id: 'scrap_metal', n: 3 }, { id: 'ether', n: 1 }] },
+    // 35verdant-hushed-hunter — deliberate buildcraft alternative: the
+    // Hunter's Bow is the quiet counterpart to the shortbow/longbow line,
+    // tier XP between them and gated on the persisted Verdant Crown landmark
+    // discovery. One durable craft through the shared txCommit path (exact
+    // debit, single write, full rollback on refusal/short/throw/quota; stash
+    // only, equipped items never touched). Native item def, loot tables and
+    // existing rune_nature recipes stay unchanged.
+    { id: 'hunter_bow', cat: 'crafting', skill: 'crafting', out: 'hunter_bow', count: 1, xp: 300,
+      req: { crafting: 12, ranged: 7 }, discovery: 'landmark:verdant-landmark',
+      discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
+      inputs: [{ id: 'willow_logs', n: 3 }, { id: 'rune_nature', n: 2 }, { id: 'wiring', n: 1 }] },
     { id: 'fly_rod', cat: 'crafting', skill: 'crafting', out: 'fly_rod', count: 1, xp: 80,
       req: { crafting: 5, fishing: 10 },
       inputs: [{ id: 'willow_logs', n: 3 }, { id: 'wiring', n: 2 }] },
