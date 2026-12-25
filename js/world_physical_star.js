@@ -117,6 +117,16 @@
       .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
       .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])));
     const visual = detach(native.visual);
+    // One physical-only geological focal at the Skybridge Camp arrival:
+    // the owner-approved fallen astral crystal, staged on the detached
+    // profile only. The native 48k source keeps no scenicSites, and the
+    // continent_landmarks profile-site gate renders it through the existing
+    // native world dressing (one prop + one conservative collider).
+    visual.scenicSites = (visual.scenicSites || []).concat([{
+      id: 'star-spawn',
+      anchor: [15440, 18362],
+      props: [['dungeons/crystal_cluster', 14960, 18422, 2.2, 128, 205, 0]]
+    }]);
     for (const q of visual.townProps || []) {
       const shift = roadClearRelocations[q.key];
       if (shift) {
