@@ -48,6 +48,24 @@
   ];
   const ridgeTrailName = 'Galehold–Tempest Ridge Trail';
 
+  // Siren's Road: the single opt-in, transit-only route choice. This is an
+  // authored *request* only — junction vertex on the existing Thunder Gate
+  // authored road, the nominal coastal line and the sheltered district road
+  // it must genuinely beat. world_continent_runtime.js resolves it against
+  // the fully dressed world (fail-closed) and only then does a world append
+  // the resolved path; nothing here unlocks, rewards or changes the static
+  // native atlas. Deep-detached per factory build, never shared between
+  // staged profiles or the native source profile.
+  const transitFork = [{
+    id: 'storm-siren-salt-lantern-fork',
+    name: 'Siren’s Road — Salt Lantern coastal fork',
+    fromLandmarkId: 'storm-landmark',
+    destinationPlaceId: 'storm-extract',
+    junction: [10392, 16506],
+    nominalPoints: [[10392, 16506], [11600, 18400], [12700, 20700], [14500, 22400], [17180, 23976]],
+    shelteredPoints: [[10392, 16506], [13180, 16838], [15440, 18362], [15744, 20236], [16924, 21962], [17180, 23976]]
+  }];
+
   // Staged geography only: named districts inside the physical extent.
   const districts = [
     { name: "Siren's Teeth Headland",      x: 4600,  y: 13800 },
@@ -190,6 +208,7 @@
         name: ridgeTrailName,
         points: ridgeTrail.map(pt => pt.slice())
       }],
+      transitRoutes: detach(transitFork),
       additionalSpurs: detach(native.additionalSpurs || []),
       terrain: detach(native.terrain),
       visual,
