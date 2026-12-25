@@ -964,12 +964,14 @@
       this.face(ang);
       const want = atk.range * 0.68;
       if (dist > want) {
-        this.steer(dt, c, p.x, p.y, def.speed);
+        // 31boss-phase-speed-authority: the authored boss phase/enrage speed
+        // multiplier applies once here; ordinary foes keep _phaseSpeedMul 1.
+        this.steer(dt, c, p.x, p.y, def.speed * (this._phaseSpeedMul || 1));
       } else {
         // slow shuffling advance while the slam recharges
         const tx = p.x - Math.cos(ang) * want;
         const ty = p.y - Math.sin(ang) * want;
-        this.steer(dt, c, tx, ty, def.speed * 0.55);
+        this.steer(dt, c, tx, ty, def.speed * 0.55 * (this._phaseSpeedMul || 1));
       }
       // lich secondary volleys (independent of the slam cooldown)
       if (sec) {
@@ -998,7 +1000,7 @@
       this.burstLeft = 0;
       const d = Math.hypot(this.lastSeenX - this.x, this.lastSeenY - this.y);
       if (d > 34) {
-        this.steer(dt, c, this.lastSeenX, this.lastSeenY, def.speed * 0.85);
+        this.steer(dt, c, this.lastSeenX, this.lastSeenY, def.speed * 0.85 * (this._phaseSpeedMul || 1));
         this.face(Math.atan2(this.vy, this.vx));
       } else {
         this.brake(dt, c);
