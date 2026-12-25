@@ -880,13 +880,30 @@
       rewardCoins: 900,
       rewardXp: [{ skill: 'agility', xp: 180 }],
     },
+    {
+      // Gated weekly named boss: joins only the second objective card slot
+      // on day-of-year % 7 === 4 while the real continent runtime reports the
+      // Tidemarch gate open. Fail closed (never offered) otherwise, and never
+      // part of the base objective rotation. The proof is the genuine personal
+      // death of the authored Coral Leviathan lair actor; the reward uses the
+      // real strength skill.
+      id: 'tide_leviathan_bounty', kind: 'boss', region: 'tide', gated: true,
+      boss: 'wolf_matriarch', bossPlaceId: 'tide-boss',
+      bossName: 'The Coral Leviathan', count: 1,
+      icon: 'contract_boss', accent: '#6fd6ff',
+      title: 'Slay the Coral Leviathan',
+      short: 'Coral Leviathan · Tide',
+      desc: 'Track the authored Coral Leviathan to its lair in the Tidemarch Isles, cut it down yourself and extract.',
+      rewardCoins: 1200,
+      rewardXp: [{ skill: 'strength', xp: 220 }],
+    },
   ];
   const ITEM_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind === 'item' && !c.gated; });
   // The gated weekly reconnaissance card is deliberately excluded from the
   // base objective rotation: it only ever replaces the second offered card on
   // its own cadence day (see offered()).
   const OBJECTIVE_CONTRACTS = CONTRACTS.filter(function (c) {
-    return c.kind !== 'item' && c.kind !== 'reconnaissance';
+    return !c.gated && c.kind !== 'item' && c.kind !== 'reconnaissance';
   });
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
@@ -946,6 +963,25 @@
     return doy % 7 === 0;
   }
 
+  // Whether the Tidemarch Isles gate is live right now. Fail closed whenever
+  // the continent runtime is not installed, the profile is not registered or
+  // the gate itself is not satisfied.
+  function tideGateOpen() {
+    try {
+      if (!RS.ContinentRuntime || typeof RS.ContinentRuntime.gate !== 'function') return false;
+      const g = RS.ContinentRuntime.gate('tide');
+      return !!(g && g.ok === true);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // Tide bounty days: one day out of every seven (day-of-year cadence),
+  // distinct from the Verdant (%7 === 2) and Storm (%7 === 0) rhythms.
+  function isTideBountyDay(doy) {
+    return doy % 7 === 4;
+  }
+
   // The authored Siren's Road transit descriptor must be live in the real
   // storm profile: exact fork id, Salt Lantern destination, a real junction
   // and both authored branch point lists. Fail closed on any missing piece.
@@ -991,6 +1027,10 @@
     if (isStormReconDay(doy) && stormGateOpen() && stormReconDescriptorReady()) {
       const recon = contractFor('storm_reconnaissance');
       if (recon) list[2] = recon;
+    }
+    if (isTideBountyDay(doy) && tideGateOpen()) {
+      const bounty = contractFor('tide_leviathan_bounty');
+      if (bounty) list[2] = bounty;
     }
     return list;
   }
@@ -1137,7 +1177,13 @@
       if (!this.done) {
         let lair = null;
         const lairs = (world && world.bossLairs) || RS.BOSS_LAIRS || [];
-        for (let i = 0; i < lairs.length; i++) if (lairs[i].boss === contract.boss) { lair = lairs[i]; break; }
+        if (contract.bossPlaceId) {
+          // Named-lair bounty: resolve the actual authored lair by its own
+          // id, never by a shared archetype of the same boss kind.
+          for (let i = 0; i < lairs.length; i++) if (lairs[i].id === contract.bossPlaceId) { lair = lairs[i]; break; }
+        } else {
+          for (let i = 0; i < lairs.length; i++) if (lairs[i].boss === contract.boss) { lair = lairs[i]; break; }
+        }
         if (lair && player) {
           const d = Math.hypot(lair.x - player.x, lair.y - player.y);
           this.detail = lair.name + ' lair · ' + this.fmtDist(d, mpp);
@@ -1377,6 +1423,16 @@
   ContractTracker.prototype.onEnemyDeath = function (enemy) {
     if (!enemy || !enemy.def || !enemy.def.boss) return;
     if (this.kind === 'boss' && enemy.kind === this.contract.boss) {
+      if (this.contract.bossPlaceId) {
+        // Named-lair bounty: only the genuine personal death of an actor from
+        // the exact authored lair, in the contract region, counts. A still-
+        // alive callback, an unassisted NPC kill or a shared-archetype kill
+        // without the lair can never satisfy it.
+        if (enemy.alive !== false) return;
+        if (enemy._unassistedNpcKill === true) return;
+        if (enemy.regionId !== this.contract.region) return;
+        if (!enemy.lair || enemy.lair.id !== this.contract.bossPlaceId) return;
+      }
       this._bossSlain = true;
       this.count = 1;
       this.done = true;
@@ -1430,6 +1486,9 @@
         if (contract.region && contract.region !== regionId) return false;
         return countItems(summary.items || [], contract.item) >= contract.count;
       }
+      // Regional contracts (e.g. the Tidemarch bounty) only pay at the same
+      // region's extraction; region-less legacy cards are unaffected.
+      if (contract.region && contract.region !== regionId) return false;
       return !!snap.done;
     }
     // Legacy path without a tracker snapshot (item contracts only).
