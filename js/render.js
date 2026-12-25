@@ -1792,10 +1792,14 @@
     }
   }
 
-  function drawEdgeArrow(ctx, W, H, z, sx, sy, distText, active, time, obs, obsN, placed, placedN, slot) {
-    // Small, unobtrusive edge chevron pointing toward an off-screen extraction
-    // zone. No letter badge or distance pill — the HUD timer panel already shows
-    // the nearest extraction cue with its distance.
+  const PRIMARY_LABEL_FONT = '700 11px system-ui, -apple-system, sans-serif';
+  const PRIMARY_LABEL_TOP = 10, PRIMARY_LABEL_H = 15;
+
+  function drawEdgeArrow(ctx, W, H, z, sx, sy, distText, active, time, obs, obsN, placed, placedN, slot, primary) {
+    // Small edge chevron pointing toward an off-screen extraction zone. The
+    // single primary cue (pinned lastLightGate, else nearest discovered open
+    // gate) additionally carries a compact horizontal name + real distance
+    // badge; ordinary secondary arrows stay minimal and unlabeled.
     const cx = W / 2, cy = H / 2;
     let dx = sx - cx, dy = sy - cy;
     const len = Math.hypot(dx, dy);
@@ -1804,6 +1808,24 @@
     p.dx = dx; p.dy = dy;
     p.tw = 0;
     computePointerExtents(p, dx, dy, 0);
+
+    // Primary footprint expands to include the horizontal label badge so the
+    // safe placement search keeps the whole cue clear of real HUD controls,
+    // safe insets and other indicators. The text itself is never rotated.
+    let labelText = '';
+    if (primary) {
+      ctx.save();
+      ctx.font = PRIMARY_LABEL_FONT;
+      labelText = z.name + ' ' + distText;
+      const tw = ctx.measureText(labelText).width;
+      ctx.restore();
+      const half = Math.max(12, tw / 2 + 8);
+      if (-half < p.rx0) p.rx0 = -half;
+      if (half > p.rx1) p.rx1 = half;
+      if (PRIMARY_LABEL_TOP + PRIMARY_LABEL_H + 1 > p.ry1) {
+        p.ry1 = PRIMARY_LABEL_TOP + PRIMARY_LABEL_H + 1;
+      }
+    }
 
     const pad = 10;
     const minX = hudBounds.l + pad - p.rx0, maxX = hudBounds.r - pad - p.rx1;
@@ -1847,6 +1869,27 @@
     ctx.lineTo(-5, 5.5);
     ctx.stroke();
     ctx.restore();
+    if (primary && labelText) {
+      // Compact high-contrast badge: horizontal, stable alpha, >=9px type.
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.font = PRIMARY_LABEL_FONT;
+      const tw = ctx.measureText(labelText).width;
+      const bw = tw + 14;
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = 'rgba(10,14,9,0.85)';
+      ctx.fillRect(-bw / 2, PRIMARY_LABEL_TOP, bw, PRIMARY_LABEL_H);
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = active ? 'rgba(245,201,122,0.95)' : 'rgba(140,235,170,0.95)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-bw / 2 + 0.5, PRIMARY_LABEL_TOP + 0.5, bw - 1, PRIMARY_LABEL_H - 1);
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = active ? '#ffe3b8' : '#e9fff0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, 0, PRIMARY_LABEL_TOP + PRIMARY_LABEL_H / 2);
+      ctx.restore();
+    }
     return placedN + 1;
   }
 
@@ -1955,9 +1998,31 @@
       }
     }
 
+    // Single primary offscreen cue: the explicit valid native lastLightGate
+    // pin wins; otherwise the nearest discovered open gate by real center
+    // distance (same estimate as the HUD distance label). Sealed and unknown
+    // gates are never the primary. Drawn first so secondary arrows yield
+    // footprint space to its label.
+    let primaryZone = (raid.lastLightGate ? raid.lastLightGate() : null) || null;
+    if (!primaryZone && player && RS.Save && RS.Save.isDiscovered && raid.region) {
+      let bestD = Infinity;
+      for (let i = 0; i < raid.zones.length; i++) {
+        const z = raid.zones[i];
+        if (z.open === false) continue;
+        if (!RS.Save.isDiscovered('zone:' + raid.region.id + ':' + z.id)) continue;
+        const d = Math.hypot(z.x - player.x, z.y - player.y);
+        if (d < bestD) { bestD = d; primaryZone = z; }
+      }
+    }
+    const cueZones = [];
+    for (let i = 0; i < raid.zones.length; i++) {
+      if (raid.zones[i] !== primaryZone) cueZones.push(raid.zones[i]);
+    }
+    if (primaryZone) cueZones.unshift(primaryZone);
+
     // Overworld extraction portals are not drawn while inside a dungeon.
-    for (let i = 0; !indoor && i < raid.zones.length; i++) {
-      const z = raid.zones[i];
+    for (let i = 0; !indoor && i < cueZones.length; i++) {
+      const z = cueZones[i];
       const active = raid.activeZone === z;
       const dist = distLabel(z, player);
       if (s3d) {
@@ -1975,11 +2040,11 @@
             // Point using the world delta so the arrow reads correctly even for
             // zones behind the camera or far off-screen.
             const dx = z.x - player.x, dy = z.y - player.y;
-            placedN = drawEdgeArrow(ctx, W, H, z, W / 2 + dx * 60, H / 2 + dy * 60, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
+            placedN = drawEdgeArrow(ctx, W, H, z, W / 2 + dx * 60, H / 2 + dy * 60, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++, z === primaryZone);
           }
         } else if (!extracting && z.open !== false) {
           const dx = z.x - player.x, dy = z.y - player.y;
-          placedN = drawEdgeArrow(ctx, W, H, z, W / 2 + dx * 60, H / 2 + dy * 60, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
+          placedN = drawEdgeArrow(ctx, W, H, z, W / 2 + dx * 60, H / 2 + dy * 60, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++, z === primaryZone);
         }
       } else {
         const sx = z.x * zoom + ox, sy = z.y * zoom + oy;
@@ -1991,7 +2056,7 @@
         } else if (!extracting && z.open !== false) {
           // While extracting the prompt owns the bottom of the screen; skip arrows then.
           // Sealed late portals stay minimap-only; no off-screen pointers to a locked gate.
-          placedN = drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
+          placedN = drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++, z === primaryZone);
         }
       }
     }
