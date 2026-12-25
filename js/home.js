@@ -1577,15 +1577,15 @@
     }
     if (!rows.length) return '';
     const baseName = (RS.ITEMS[r.base] && RS.ITEMS[r.base].name) || r.base;
-    let h = '<section class="rc-mk2" data-mk2-compare="' + r.id + '">';
-    h += '<div class="rc-mk2-h" style="margin-top:6px;font:700 8px/1.3 var(--mono);letter-spacing:.05em;color:#c9b48a;text-transform:uppercase">Effective output vs worn ' + baseName + '</div>';
-    h += '<div class="ds-compare-rows">';
+    let h = '<section class="rc-mk2" style="grid-area:compare;min-width:0;margin:6px 0" data-mk2-compare="' + r.id + '">';
+    h += '<div class="rc-mk2-h" style="font:700 12px/1.3 var(--mono);letter-spacing:.05em;color:#ffe0a1;text-transform:uppercase">Effective output vs worn ' + baseName + '</div>';
+    h += '<div class="ds-compare-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px">';
     for (let i = 0; i < rows.length; i++) {
       const x = rows[i];
       h += '<div class="ds-cmp ' + x.tone + '" data-mk2-stat="' + x.key + '">' +
-        '<span class="ds-cmp-lbl">' + x.label + '</span>' +
-        '<span class="ds-cmp-ba">' + x.before + ' → ' + x.after + '</span>' +
-        '<strong class="ds-cmp-d">' + x.deltaStr + '</strong>' +
+        '<span class="ds-cmp-lbl" style="font:600 12px/1.35 var(--sans);color:#ffe0a1;white-space:normal;overflow-wrap:anywhere">' + x.label + '</span>' +
+        '<span class="ds-cmp-ba" style="font-size:12px;color:#fff2d6;white-space:normal">' + x.before + ' → ' + x.after + '</span>' +
+        '<strong class="ds-cmp-d" style="font-size:12px">' + x.deltaStr + '</strong>' +
       '</div>';
     }
     h += '</div>';
@@ -1599,7 +1599,7 @@
       if (e > 0) parts.push('Enchant +' + e);
       outCtx = ' Output already invested: ' + parts.join(' · ') + ' — honored on the new output.';
     }
-    h += '<div class="rc-mk2-note" style="margin-top:4px;font:600 8.5px/1.35 var(--sans);color:#9fb0c2">Uses a spare copy — the equipped base stays worn and its investment does not transfer.' + outCtx + '</div>';
+    h += '<div class="rc-mk2-note" style="margin-top:4px;font:600 12px/1.4 var(--sans);color:#e1eaf4">Uses a spare copy — the equipped base stays worn and its investment does not transfer.' + outCtx + '</div>';
     h += '</section>';
     return h;
   }
@@ -1617,7 +1617,14 @@
     if (isCrafted) cls += ' crafted';
 
     const kicker = Items.catLabel(def).toUpperCase() + ' · ' + rc.name.toUpperCase() + (r.base ? ' · MK II UPGRADE' : '');
-    let h = '<article class="' + cls + '" data-recipe="' + r.id + '">' +
+    // Landscape assigns the footer to the top right. Give the comparison
+    // and action consecutive full-width rows, matching normal block flow.
+    const mk2Cmp = mk2EffectiveCompareHtml(r, c, def);
+    const layout = mk2Cmp
+      ? ` style="grid-template-areas:'head ings ings' 'head reqs reqs' 'head stats stats'
+          'compare compare compare' 'foot foot foot' 'reason reason reason' 'done done done'"`
+      : '';
+    let h = '<article class="' + cls + '" data-recipe="' + r.id + '"' + layout + '>' +
       '<div class="rc-head">' +
         '<div class="rc-ico">' + Items.icon(def.id) + '</div>' +
         '<div class="rc-title">' +
@@ -1637,11 +1644,6 @@
       }
       h += '</div>';
     }
-
-    // Mk II: exact ready recipe only — effective equipped-base comparison
-    // before Craft (read-only; raw output chips above stay as raw output).
-    const mk2Cmp = mk2EffectiveCompareHtml(r, c, def);
-    if (mk2Cmp) h += mk2Cmp;
 
     // Required skill levels
     if (c.reqs.length) {
@@ -1669,6 +1671,8 @@
       '</span>';
     }
     h += '</div>';
+
+    h += mk2Cmp;
 
     // Craft buttons (1x + quick-repeat / batch for consumables, runes, bars)
     const prim = C.primarySkill ? C.primarySkill(r) : (r.skill || 'crafting');
