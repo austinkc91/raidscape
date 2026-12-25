@@ -1428,6 +1428,15 @@
       revealHint: 'A pact obelisk hums above the breakers... choose your blessing.',
       rewardTitle: "SIREN'S GUARDIAN FELLED",
     },
+    // Ashfall Dominion "Black Sun Pact": identical machinery at the real
+    // Black Sun Monolith, guardian bound to the authored Ash nonboss roster.
+    ash: {
+      name: 'Black Sun Pact Obelisk', color: '#ff9a5a',
+      guardianKind: 'golem', guardianName: 'Cinderbound Golem',
+      relicBlurb: 'A Cinderbound Golem hauls itself from the ash — fell it to claim the cache.',
+      revealHint: 'A pact obelisk smoulders in the cinder drift... choose your blessing.',
+      rewardTitle: 'BLACK SUN GUARDIAN FELLED',
+    },
   };
   // Keep one binding across round trips, even when the raid starts elsewhere.
   let pactWorld, pactRaid, pactRng;
