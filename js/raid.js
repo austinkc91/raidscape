@@ -181,6 +181,153 @@
     return c;
   }
 
+  // ---- P-STORMFANG: optional coastal Cursed Shrine side venue ----
+  // Deterministic, RNG-free venue search for real outdoor Storm worlds that
+  // hold the exact registered 'storm-siren-salt-lantern-fork' transit route.
+  // Fail-closed everywhere: missing geometry, wrong context, any disqualified
+  // candidate or theme/tier drift keeps the original ordinary shrine spot,
+  // every native draw, stat, reward and objective byte-identical. No new RNG
+  // streams, actors or loot are ever introduced.
+
+  // Mirrors the fixture-style corridor probe: sample the segment at <=10u
+  // steps and require body clearance r the whole way.
+  function segClearR(world, ax, ay, bx, by, r) {
+    const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 10);
+    for (let i = 0; i <= n; i++) {
+      const t = i / Math.max(1, n);
+      if (world.isBlocked(ax + (bx - ax) * t, ay + (by - ay) * t, r)) return false;
+    }
+    return true;
+  }
+
+  // Resolve the *existing* authored fork exactly: unique registered record in
+  // both the profile and the resolved world, exact junction/leg geometry and
+  // both legs mounted as real roads. Never edits shared route geometry.
+  function stormForkLegs(world) {
+    if (!world || world.isDungeon || !world.region || world.region.id !== 'storm') return null;
+    const R = typeof RS !== 'undefined' ? RS : null;
+    const runtime = R && R.ContinentRuntime;
+    if (!runtime || typeof runtime.localDistanceToPath !== 'function' || typeof runtime.getProfile !== 'function') return null;
+    const profile = world.continentProfile;
+    if (!profile || profile !== runtime.getProfile('storm') || profile !== world.region.continentProfile) return null;
+    const unique = (items, id) => {
+      const m = Array.isArray(items) && items.filter(it => it && it.id === id);
+      return m && m.length === 1 ? m[0] : null;
+    };
+    const authored = unique(profile.transitRoutes, 'storm-siren-salt-lantern-fork');
+    const fork = authored && unique(world.transitRoutes, authored.id);
+    if (!fork || authored.fromLandmarkId !== 'storm-landmark' || authored.destinationPlaceId !== 'storm-extract' ||
+        fork.fromLandmarkId !== authored.fromLandmarkId || fork.destinationPlaceId !== authored.destinationPlaceId) return null;
+    const point = q => Array.isArray(q) && q.length === 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]);
+    const same = (a, b) => point(a) && point(b) && a[0] === b[0] && a[1] === b[1];
+    const path = pts => Array.isArray(pts) && pts.length >= 2 && Array.from(pts).every(point);
+    if (!same(fork.junction, authored.junction)) return null;
+    const exposed = fork.exposed && fork.exposed.points;
+    const sheltered = fork.sheltered && fork.sheltered.points;
+    if (!path(exposed) || !path(sheltered) || !same(exposed[0], authored.junction) || !same(sheltered[0], authored.junction)) return null;
+    const end = exposed[exposed.length - 1];
+    if (!same(sheltered[sheltered.length - 1], end)) return null;
+    if (!Array.isArray(world.paths) || !world.paths.includes(exposed) || !world.paths.includes(sheltered)) return null;
+    return { runtime, exposed, sheltered };
+  }
+
+  // First deterministic legal coastal side venue along the exposed leg:
+  // 3500-6500u from the junction, 220-470u off the exposed road, >=1000u from
+  // the sheltered leg, radius-170 body clear, no campfire, connected approach,
+  // and the *same* shrine theme/tier identity as the original spot.
+  function stormCoastalShrineVenue(world, combat, lootSys, enc, others) {
+    const geo = stormForkLegs(world);
+    if (!geo) return null;
+    const dExposed = (x, y) => geo.runtime.localDistanceToPath([geo.exposed], x, y);
+    const dShelter = (x, y) => geo.runtime.localDistanceToPath([geo.sheltered], x, y);
+    // Already-near ordinary spots stay untouched (protected control path).
+    if (dExposed(enc.x, enc.y) <= 550) return null;
+    const origTheme = shrineThemeFor(world, enc.x, enc.y);
+    const pts = geo.exposed;
+    const dists = [300, 260, 340, 230, 400, 460];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const v = pts[i];
+      if (Math.hypot(v[0] - pts[0][0], v[1] - pts[0][1]) < 3500 || Math.hypot(v[0] - pts[0][0], v[1] - pts[0][1]) > 6500) continue;
+      const a = pts[i - 1], b = pts[i + 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (!len) continue;
+      const nx = -dy / len, ny = dx / len;
+      for (let s = 0; s < 2; s++) {
+        const side = s === 0 ? 1 : -1;
+        for (let k = 0; k < dists.length; k++) {
+          const d = dists[k];
+          const cx = v[0] + nx * d * side, cy = v[1] + ny * d * side;
+          if (cx < 400 || cy < 400 || cx > (world.w || 24000) - 400 || cy > (world.h || 16000) - 400) continue;
+          const ex = dExposed(cx, cy);
+          if (ex < 220 || ex > 470) continue;
+          if (dShelter(cx, cy) < 1000) continue;
+          if (world.isBlocked(cx, cy, 170)) continue;
+          if (world.campfireAt && world.campfireAt(cx, cy, 180)) continue;
+          if (!segClearR(world, v[0], v[1], cx, cy, 25)) continue;
+          if (Math.hypot(cx - v[0], cy - v[1]) > 550) continue;
+          let clash = false;
+          for (let o = 0; o < others.length && !clash; o++) {
+            if (others[o] && Math.hypot(cx - others[o].x, cy - others[o].y) < 850) clash = true;
+          }
+          if (clash) continue;
+          if (lootSys && Array.isArray(lootSys.containers)) {
+            for (let c = 0; c < lootSys.containers.length; c++) {
+              const cc = lootSys.containers[c];
+              if (cc && Math.hypot(cx - cc.x, cy - cc.y) < 300) { clash = true; break; }
+            }
+          }
+          if (clash) continue;
+          if (combat && Array.isArray(combat.camps)) {
+            for (let m = 0; m < combat.camps.length; m++) {
+              const cp = combat.camps[m];
+              if (cp && Math.hypot(cx - cp.x, cy - cp.y) < (cp.radius || 120) + 260) { clash = true; break; }
+            }
+          }
+          if (clash) continue;
+          // Identity preservation: the relocated stop must keep the exact
+          // native theme name and tier, or the venue is disqualified.
+          if (shrineThemeFor(world, cx, cy).name !== origTheme.name) continue;
+          const t = Math.max(2, (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(cx, cy, world).tier : 2);
+          if (t !== enc.tier) continue;
+          return { x: cx, y: cy };
+        }
+      }
+    }
+    return null;
+  }
+
+  // Translate one native wave foe onto the relocated venue: the wave itself
+  // was constructed at the original logical origin (exact native draws), so
+  // only the physical body, home and patrol waypoints move, contracting
+  // deterministically toward the new legal home when terrain objects.
+  function relocateShrineFoe(world, enc, en) {
+    const dx = enc.x - enc._originX, dy = enc.y - enc._originY;
+    const r = en.r || 24;
+    let x = en.x + dx, y = en.y + dy;
+    for (let t = 0; t < 24 && world.isBlocked(x, y, r); t++) { x += (enc.x - x) * 0.2; y += (enc.y - y) * 0.2; }
+    en.x = x; en.y = y;
+    en.homeX = x; en.homeY = y;
+    const wps = en.waypoints;
+    if (wps && wps.length) {
+      const out = [];
+      for (let i = 0; i < wps.length; i++) {
+        let wx = wps[i].x + dx, wy = wps[i].y + dy;
+        for (let t = 0; t < 24; t++) {
+          if (!world.isBlocked(wx, wy, r + 12) && segClearR(world, x, y, wx, wy, r + 12)) break;
+          wx += (x - wx) * 0.25; wy += (y - wy) * 0.25;
+        }
+        if (world.isBlocked(wx, wy, r + 12) || !segClearR(world, x, y, wx, wy, r + 12)) {
+          // Deterministic ring fallback inside the radius-170 cleared venue.
+          const ang = i * 2.4;
+          wx = x + Math.cos(ang) * (r + 60); wy = y + Math.sin(ang) * (r + 60);
+        }
+        out.push({ x: wx, y: wy });
+      }
+      en.waypoints = out;
+    }
+  }
+
   function spawnEncounterEnemy(world, combat, kind, x, y, rng, rank, extra) {
     if (!RS.Enemy || !combat || !combat.enemies) return null;
     const spot = findOpenSpotNear(world, x, y, 24, 110, rng);
@@ -424,6 +571,19 @@
       bntEnc.y = bEnemy.y;
     }
     target.encounters.push(bntEnc);
+
+    // ---- P-STORMFANG: optional coastal shrine relocation ----
+    // Deterministic and RNG-free (all native draws above already happened);
+    // runs before objectives are built so the objective pins the real venue.
+    // Fail-closed: any miss keeps the original spot untouched.
+    const coastalVenue = stormCoastalShrineVenue(world, combat, lootSys, shrEnc, target.encounters.filter(q => q !== shrEnc));
+    if (coastalVenue) {
+      shrEnc._originX = shrSpot.x;
+      shrEnc._originY = shrSpot.y;
+      shrEnc.x = coastalVenue.x;
+      shrEnc.y = coastalVenue.y;
+      if (shrEnc.shrine) { shrEnc.shrine.x = coastalVenue.x; shrEnc.shrine.y = coastalVenue.y; }
+    }
 
     // ---- Build 3 Trackable Raid Objectives ----
     // Obj 1: Clear a real hostile camp at an approachable expedition distance.
@@ -684,13 +844,18 @@
     enc.wave = 1;
     enc.waveEnemies = [];
     const rng = this._encRng || U.mulberry32(0x10f9);
-    const shrineTheme = shrineThemeFor(world, con.x, con.y);
+    // Relocated venues keep the *original* logical origin for every native
+    // wave/reward draw; only the physical bodies are translated afterwards.
+    const nativeX = enc._originX != null ? enc._originX : con.x;
+    const nativeY = enc._originY != null ? enc._originY : con.y;
+    const shrineTheme = shrineThemeFor(world, nativeX, nativeY);
     const wave1Kinds = shrineTheme.kinds;
     for (let i = 0; i < 3; i++) {
-      const en = spawnEncounterEnemy(world, combat, wave1Kinds[i % wave1Kinds.length], con.x, con.y, rng, null, { encounterId: enc.id, wave: 1 });
+      const en = spawnEncounterEnemy(world, combat, wave1Kinds[i % wave1Kinds.length], nativeX, nativeY, rng, null, { encounterId: enc.id, wave: 1 });
       if (en) {
         en.state = 'combat';
         if (player) { en.lastSeenX = player.x; en.lastSeenY = player.y; }
+        if (enc._originX != null) relocateShrineFoe(world, enc, en);
         enc.waveEnemies.push(en);
       }
     }
@@ -830,13 +995,16 @@
             if (enc.wave === 1) {
               enc.wave = 2;
               enc.waveEnemies = [];
-              const wave2Theme = shrineThemeFor(world, enc.x, enc.y);
+              const wave2NativeX = enc._originX != null ? enc._originX : enc.x;
+              const wave2NativeY = enc._originY != null ? enc._originY : enc.y;
+              const wave2Theme = shrineThemeFor(world, wave2NativeX, wave2NativeY);
               const wave2Kinds = wave2Theme.finalKinds;
               for (let k = 0; k < 3; k++) {
-                const en = spawnEncounterEnemy(world, combat, wave2Kinds[k % wave2Kinds.length], enc.x, enc.y, rng, k === 0 ? 'elite' : null, { encounterId: enc.id, wave: 2 });
+                const en = spawnEncounterEnemy(world, combat, wave2Kinds[k % wave2Kinds.length], wave2NativeX, wave2NativeY, rng, k === 0 ? 'elite' : null, { encounterId: enc.id, wave: 2 });
                 if (en) {
                   en.state = 'combat';
                   if (player) { en.lastSeenX = player.x; en.lastSeenY = player.y; }
+                  if (enc._originX != null) relocateShrineFoe(world, enc, en);
                   enc.waveEnemies.push(en);
                 }
               }
@@ -849,7 +1017,20 @@
               enc.wave = 3;
               enc.done = true;
               if (lootSys && lootSys.containers) {
-                const spot = findOpenSpotNear(world, enc.x, enc.y, 44, 96, rng);
+                const chestNativeX = enc._originX != null ? enc._originX : enc.x;
+                const chestNativeY = enc._originY != null ? enc._originY : enc.y;
+                const spot = findOpenSpotNear(world, chestNativeX, chestNativeY, 44, 96, rng);
+                if (enc._originX != null) {
+                  // Native chest draw happened at the original origin; move the
+                  // physical chest onto the venue, contracting deterministically
+                  // until it is body-clear and reachable from the shrine.
+                  const cdx = enc.x - enc._originX, cdy = enc.y - enc._originY;
+                  let ccx = spot.x + cdx, ccy = spot.y + cdy;
+                  for (let t = 0; t < 24 && (world.isBlocked(ccx, ccy, 26) || !segClearR(world, enc.x, enc.y, ccx, ccy, 25)); t++) {
+                    ccx += (enc.x - ccx) * 0.2; ccy += (enc.y - ccy) * 0.2;
+                  }
+                  spot.x = ccx; spot.y = ccy;
+                }
                 const chest = makeEncounterContainer(world, {
                   id: 'shrine_reward_' + Date.now(),
                   type: 'locker',
