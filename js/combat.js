@@ -1659,7 +1659,7 @@
       this.projectiles.push({
         active: false, owner: 0, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0,
         life: 0, damage: 0, r: 2, color: '#fff', knock: 0, pierce: 0,
-        kind: '', spell: '', _lastHit: null,
+        kind: '', spell: '', _hitTargets: [],
       });
     }
     this.pcur = 0;
@@ -2698,7 +2698,10 @@
     b.spell = spell || '';
     b.accuracy = (typeof accuracy === 'number') ? accuracy : 1;
     b.aimed = false;            // roadmap #22: recycled bolts never inherit aim
-    b._lastHit = null;
+    // Piercing distinct-hit identities: every target this bolt has already
+    // contacted, reset on each spawn so pooled reuse never inherits them.
+    if (!Array.isArray(b._hitTargets)) b._hitTargets = [];
+    b._hitTargets.length = 0;
     b._srcEnemy = null;
     return b;
   };
@@ -3296,7 +3299,7 @@
     let targetBlocked = false;
     for (let e = 0; e < enemies.length; e++) {
       const en = enemies[e];
-      if (!en.alive || en === b._lastHit) continue;
+      if (!en.alive || b._hitTargets.indexOf(en) !== -1) continue;
       const rr = en.r + b.r;
       if (segCircleDist2(ax, ay, bx, by, en.x, en.y) <= rr * rr) {
         // Never resolve the close-muzzle hit through solid cover: the skipped
@@ -3330,7 +3333,7 @@
     this._applyDamage(en, b.damage, ang, skillId, hx, hy);
     if (b.pierce > 0 && !muzzleBlocked) {
       b.pierce -= 1;
-      b._lastHit = en;
+      b._hitTargets.push(en);
     } else {
       b.active = false;
     }
@@ -3417,7 +3420,7 @@
         let best = null, bestT = Infinity;
         for (let e = 0; e < enemies.length; e++) {
           const en = enemies[e];
-          if (!en.alive || en === b._lastHit) continue;
+          if (!en.alive || b._hitTargets.indexOf(en) !== -1) continue;
           const rr = en.r + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, en.x, en.y) > rr * rr) continue;
           const t = segEntryT(b.px, b.py, nx, ny, en.x, en.y, rr);
@@ -3448,9 +3451,10 @@
             else if (isLightningSpell(b.spell)) this.spawnLightningStrike(en.x, en.y, 0.52, 0.38);
             this._applyDamage(en, b.damage, ang, skillId, hx, hy);
             if (b.pierce > 0) {
-              // Punch through: remember this target so it isn't hit twice.
+              // Punch through: remember every pierced target so this bolt
+              // never damages the same enemy twice across frames.
               b.pierce -= 1;
-              b._lastHit = en;
+              b._hitTargets.push(en);
             } else {
               hitAny = true;
             }
