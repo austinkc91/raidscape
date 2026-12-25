@@ -372,6 +372,131 @@
     }
   }
 
+  // ------------------------------------------------------ Chartmaker's Ridge
+  // Pure, read-only projection of the earned Siren Tide Chart story checkpoint
+  // into an optional local-map route trace. No writes of any kind (no save,
+  // no world.paths, no place flags): the trace is chart ink — a remembered
+  // sketch — and every step must sit on real generated world.paths edges.
+
+  const CHARTMAKER_CHART_ID = 'storm_siren_tide_chart';
+  const CHARTMAKER_APPROACH_ID = 'route-35';
+  const CHARTMAKER_TRAIL_ID = 'storm-galehold-tempest-ridge-trail';
+
+  function chartPtEq(a, b) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === 2 && b.length === 2 &&
+      a[0] === b[0] && a[1] === b[1];
+  }
+
+  function chartPtsEq(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!chartPtEq(a[i], b[i])) return false;
+    return true;
+  }
+
+  // World generation preserves authored path slots and appends travel roads.
+  // Use a private copy from the layout factory so edits to live profile data
+  // and generated paths cannot corroborate one another.
+  let chartLayout = null;
+  function chartRoad(world, index) {
+    if (index < 0) return null;
+    const authored = chartLayout.paths[index];
+    if (!authored || !chartPtsEq(world.continentProfile.paths[index], authored)) return null;
+    return chartPtsEq(world.paths[index], authored) ? world.paths[index] : null;
+  }
+
+  function chartCopyPoint(pt) { return [pt[0], pt[1]]; }
+
+  function chartPlaceDiscovered(key) {
+    return !!(RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(key));
+  }
+
+  function chartmakerEligible(world) {
+    if (!world || world.isDungeon) return false;
+    if (!world.region || world.region.id !== 'storm') return false;
+    const profile = world.continentProfile;
+    const runtime = RS.ContinentRuntime;
+    if (profile?.id !== 'storm' || !runtime?.physicalActive?.('storm') ||
+        profile !== runtime.getProfile('storm') || profile !== world.region.continentProfile ||
+        world.region !== RS.Regions.get('storm') || !Array.isArray(profile.paths)) return false;
+    if (!RS.Save || typeof RS.Save.isStoryCheckpointEarned !== 'function') return false;
+    return !!RS.Save.isStoryCheckpointEarned('storm', CHARTMAKER_CHART_ID);
+  }
+
+  // Returns {choice,fromKey,toKey,points,discovered,recommended} or null.
+  // scout: Siren's Teeth road straight into Galehold Grotto.
+  // push:  that road + the Grotto terrace spur + the native ridge trail +
+  //        the reversed summit spur into the Tomb — every junction on real
+  //        generated paths; unknown shape, missing road or tampered endpoint
+  //        fails closed to null. Pure read.
+  function chartmakerRoute(world, choice) {
+    if (choice !== 'scout' && choice !== 'push') return null;
+    if (!chartmakerEligible(world)) return null;
+    if (!Array.isArray(world.paths) || !world.paths.length) return null;
+    if (!chartLayout) chartLayout = RS.PhysicalRegionLayouts?.storm?.()?.profile;
+    if (!chartLayout) return null;
+    const profile = world.continentProfile;
+    const approach = chartLayout.authoredRouteIds.indexOf(CHARTMAKER_APPROACH_ID);
+    if (approach < 0 || profile.authoredRouteIds?.[approach] !== CHARTMAKER_APPROACH_ID) return null;
+    const start = findPlace(world, 'landmark:storm-landmark');
+    const grotto = findPlace(world, 'cave:storm-cave');
+    const tomb = findPlace(world, 'cave:storm-dungeon');
+    if (!start || !grotto || !tomb) return null;
+    const startPt = [start.x, start.y];
+    const grottoPt = [grotto.x, grotto.y];
+    const tombPt = [tomb.x, tomb.y];
+    if (!Number.isFinite(startPt[0]) || !Number.isFinite(startPt[1])) return null;
+    if (!Number.isFinite(grottoPt[0]) || !Number.isFinite(grottoPt[1])) return null;
+    if (!Number.isFinite(tombPt[0]) || !Number.isFinite(tombPt[1])) return null;
+
+    const scout = chartRoad(world, approach);
+    if (!scout || !chartPtEq(scout[0], startPt) || !chartPtEq(scout[scout.length - 1], grottoPt)) return null;
+    const grottoKnown = chartPlaceDiscovered(grotto.key);
+
+    if (choice === 'scout') {
+      return {
+        choice: 'scout', fromKey: start.key, toKey: grotto.key,
+        points: scout.map(chartCopyPoint),
+        discovered: grottoKnown,
+        recommended: !grottoKnown,
+      };
+    }
+
+    // push — the ridge trail itself must be an actually generated path.
+    const isRidge = r => r && r.id === CHARTMAKER_TRAIL_ID;
+    const authored = chartLayout.localScenicRoutes.find(isRidge);
+    if (!authored || !Array.isArray(profile.localScenicRoutes)) return null;
+    const scenic = profile.localScenicRoutes.find(isRidge);
+    if (!chartPtsEq(scenic?.points, authored.points)) return null;
+    const ridge = chartRoad(world, chartLayout.paths.findIndex(r => chartPtsEq(r, authored.points)));
+    if (!ridge) return null;
+    const scenicStart = ridge[0];
+    const scenicEnd = ridge[ridge.length - 1];
+    function spur(place, junction) {
+      const index = chartLayout.paths.findIndex(r =>
+        chartPtEq(r[0], place) && r.some(q => chartPtEq(q, junction)));
+      return chartRoad(world, index);
+    }
+    const spurFrom = spur(grottoPt, scenicStart);
+    const spurTo = spur(tombPt, scenicEnd);
+    if (!spurFrom || !spurTo) return null;
+    const iFrom = spurFrom.findIndex(function (q) { return chartPtEq(q, scenicStart); });
+    const iTo = spurTo.findIndex(function (q) { return chartPtEq(q, scenicEnd); });
+    if (iFrom < 0 || iTo < 0) return null;
+    const points = scout.slice()
+      .concat(spurFrom.slice(1, iFrom + 1))
+      .concat(ridge.slice(1))
+      .concat(spurTo.slice(0, iTo).reverse());
+    if (points.length < 3) return null;
+    if (!chartPtEq(points[0], startPt) || !chartPtEq(points[points.length - 1], tombPt)) return null;
+    const tombKnown = chartPlaceDiscovered(tomb.key);
+    return {
+      choice: 'push', fromKey: start.key, toKey: tomb.key,
+      points: points.map(chartCopyPoint),
+      discovered: tombKnown,
+      recommended: grottoKnown && !tombKnown,
+    };
+  }
+
   // Mark a place in the save and pay its Agility XP + first-discovery coins,
   // and unlock any Waystone drop point tied to that location.
   //
@@ -1225,6 +1350,7 @@
   let footEl = null;
   let atlasViewport = null;
   let lastError = null;
+  let chartChoice = 'off';      // 'off' | 'scout' | 'push' — Chartmaker's chart ink
 
   function legendRectCss() {
     if (!legendEl || !stage) return null;
@@ -1492,6 +1618,29 @@
       // Roads + signpost dots only; bridge name plates are placed after the
       // name-pill pass via drawAtlasBridgeLabels so they can't be covered.
       RS.WorldRoads.drawAtlasOverlay(ctx, mx, my, mapScale, { deferLabels: true });
+    }
+
+    // Chartmaker's chart ink: an earned, remembered route sketch only. Drawn
+    // over fog and roads without revealing or clearing anything, and never
+    // before the durable storm_siren_tide_chart checkpoint is earned.
+    const chartTrace = chartActiveTrace(world);
+    if (chartTrace && Array.isArray(chartTrace.points) && chartTrace.points.length >= 2) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(mx(chartTrace.points[0][0]), my(chartTrace.points[0][1]));
+      for (let i = 1; i < chartTrace.points.length; i++) {
+        ctx.lineTo(mx(chartTrace.points[i][0]), my(chartTrace.points[i][1]));
+      }
+      ctx.setLineDash([7, 5]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(38,26,8,0.55)';
+      ctx.stroke();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(255,209,102,0.88)';
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Faint atlas grid lines (every 3000 world units) for a cartographic feel.
@@ -2384,6 +2533,83 @@
       '<span style="flex:1 1 100%;min-width:0;color:#9fc9d8;font-size:11px">Observational survey only — no rewards, locked gates included.</span></div>';
   }
 
+  // ------------------------------------------------ Chartmaker's chart panel
+  function chartRouteUnits(points) {
+    let u = 0;
+    for (let i = 0; i + 1 < points.length; i++) {
+      u += Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
+    }
+    return u;
+  }
+
+  function chartMapActive(world) {
+    const game = window.__game;
+    return mapOpen && mapMode === 'raid' && game?.screen === 'raid' && !game.insideDungeon &&
+      currentRaid?.state === 'active' && !currentRaid.outcome && game.raid === currentRaid &&
+      world === currentWorld && world === game.world;
+  }
+
+  // Current chart trace for the open map, or null. Recomputed live so the
+  // honest discovered/recommended state always matches the saved place flags.
+  function chartActiveTrace(world) {
+    if (chartChoice === 'off' || !chartMapActive(world)) return null;
+    return chartmakerRoute(world, chartChoice);
+  }
+
+  function chartmakerPanelHtml(world) {
+    if (!chartMapActive(world) || !chartmakerEligible(world)) return '';
+    const scout = chartmakerRoute(world, 'scout');
+    const push = chartmakerRoute(world, 'push');
+    if (!scout && !push) return ''; // no real generated roads — show nothing
+    const start = findPlace(world, 'landmark:storm-landmark');
+    const grotto = findPlace(world, 'cave:storm-cave');
+    const tomb = findPlace(world, 'cave:storm-dungeon');
+    const grottoKnown = chartPlaceDiscovered('cave:storm-cave');
+    const tombKnown = chartPlaceDiscovered('cave:storm-dungeon');
+    const speed = (RS.CFG && RS.CFG.player && RS.CFG.player.speed) || 252;
+    const activeRoute = chartChoice === 'scout' ? scout : (chartChoice === 'push' ? push : null);
+    const active = activeRoute ? chartChoice : 'off';
+    function opt(id, label) {
+      if (!routes_have(id)) return '';
+      const on = active === id;
+      return '<button type="button" data-chart-choice="' + id + '" aria-pressed="' + on + '" ' +
+        'style="flex:0 0 auto;min-height:30px;padding:4px 10px;border-radius:8px;cursor:pointer;' +
+        'font:inherit;font-size:11px;font-weight:700;letter-spacing:0.04em;' +
+        (on ? 'border:1px solid #ffd166;background:rgba(255,209,102,0.18);color:#ffe9b3' :
+              'border:1px solid #3f6f7f88;background:rgba(8,18,24,0.7);color:#9fc9d8') + '">' +
+        escHtml(label) + '</button>';
+    }
+    function routes_have(id) { return id === 'off' || (id === 'scout' ? scout : push); }
+    let detail = 'Chart ink from the Siren Tide chart — a remembered sketch, not revealed ground, a safe path or a travel guarantee.';
+    let lead = '';
+    const tr = active === 'off' ? null : (active === 'scout' ? scout : push);
+    if (tr) {
+      const u = chartRouteUnits(tr.points);
+      const target = tr.toKey === (tomb && tomb.key) ? tomb : grotto;
+      detail = escHtml((start && start.name) || 'Siren’s Teeth') + ' → ' +
+        escHtml((target && target.name) || 'the ridge') + ' · ≈' + Math.round(u / 16) + ' m · ~' +
+        Math.round(u / speed) + ' s on foot · chart ink only — not revealed, safe or guaranteed.';
+      if (tr.recommended) lead = 'First-discovery lead — ' +
+        escHtml((target && target.name) || 'the destination') + ' is not charted yet.';
+    }
+    return '<div class="map-chart-row" data-chart-panel="storm" role="group" aria-label="Chartmaker’s chart" ' +
+      'style="display:flex;flex-direction:column;gap:6px;margin:0 0 10px;padding:8px 10px;' +
+      'border:1px solid #8a6d2f88;border-left:4px solid #ffd166;border-radius:10px;' +
+      'background:rgba(24,18,8,0.84);color:#f3e6c2;font-size:12px;line-height:1.35">' +
+      '<div style="display:flex;align-items:center;gap:6px;font-weight:700">' +
+      '<span aria-hidden="true">🗺️</span>Chartmaker’s chart</div>' +
+      '<span style="min-width:0;white-space:normal;overflow-wrap:anywhere;color:#c9b98a;font-size:10.5px;font-weight:400">' +
+      '<span style="display:inline-block">Grotto ' + (grottoKnown ? 'charted' : 'not charted') + '</span> · ' +
+      '<span style="display:inline-block">Tomb ' + (tombKnown ? 'charted' : 'not charted') + '</span>' +
+      '</span>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+      opt('off', 'Off') + opt('scout', 'Scout Grotto') + opt('push', 'Push to Tomb') +
+      '</div>' +
+      '<span style="min-width:0;overflow-wrap:anywhere;color:#e8d9a8;font-size:11px">' + detail + '</span>' +
+      (lead ? '<span style="min-width:0;color:#ffd166;font-size:11px;font-weight:700">' + lead + '</span>' : '') +
+      '</div>';
+  }
+
   function refreshPanel() {
     if (!currentWorld || !countEl) return;
     const world = currentWorld;
@@ -2479,7 +2705,7 @@
     if (footEl) footEl.innerHTML = mapFootHtml();
 
     if (!listEl) return;
-    let html = activeEventStatusHtml(world) + cartographerBearingHtml(world) + routePassportHtml(world) +
+    let html = chartmakerPanelHtml(world) + activeEventStatusHtml(world) + cartographerBearingHtml(world) + routePassportHtml(world) +
       ((RS.SpawnUnlocks && RS.SpawnUnlocks.renderBiomeProgressHtml) ? RS.SpawnUnlocks.renderBiomeProgressHtml(world) : '');
     for (let c = 0; c < CAT_ORDER.length; c++) {
       const kind = CAT_ORDER[c];
@@ -2521,6 +2747,17 @@
         drawMap();
       });
     }
+    const chartBtns = listEl.querySelectorAll('[data-chart-choice]');
+    for (let i = 0; i < chartBtns.length; i++) {
+      chartBtns[i].addEventListener('click', function () {
+        if (!chartMapActive(world)) return;
+        const c = this.getAttribute('data-chart-choice');
+        chartChoice = (c === 'off' || chartChoice === c) ? 'off' : c;
+        if (chartChoice !== 'off' && !chartmakerRoute(currentWorld, chartChoice)) chartChoice = 'off';
+        refreshPanel();
+        drawMap();
+      });
+    }
   }
 
   // ------------------------------------------------------------- open/close
@@ -2557,6 +2794,7 @@
     mapOnPick = selectMode && opts && opts.onPick ? opts.onPick : null;
     mapHitTargets = [];
     selectedKey = null;
+    chartChoice = 'off';
     if (modal) modal.classList.toggle('map-select-mode', selectMode);
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
@@ -2584,6 +2822,7 @@
     mapOnPick = null;
     mapHitTargets = [];
     selectedKey = null;
+    chartChoice = 'off';
     if (RS.Audio && RS.Audio.uiClose) RS.Audio.uiClose();
     const game = window.__game;
     if (game && game.input && game.input.reset) game.input.reset();
@@ -2805,6 +3044,7 @@
     init: init,
     placesFor: placesFor,
     routePassportStatus: routePassportStatus,
+    chartmakerRoute: chartmakerRoute,
     update: update,
     discoverBiome: discoverBiome,
     discoverVillage: discoverVillage,
