@@ -1222,7 +1222,8 @@
       // a prior (cast-time) mark never qualifies. No new pattern/geometry,
       // stats, cooldown, reprieve, loot or damage — the generic kit, wards and
       // every other boss/dungeon fall-through stay untouched.
-      const quenchReady = !!(e.lair && e.lair.id === 'obs-boss' &&
+      const quenchReady = !!(ctx.raid && ctx.raid.state === 'active' &&
+        e.lair && e.lair.id === 'obs-boss' &&
         (e.kind === 'obsidian_behemoth' || e.type === 'obsidian_behemoth') &&
         pat.name === 'OBSIDIAN ERUPTION' &&
         world && !world.isDungeon && world.region && world.region.id === 'obs' &&
@@ -1488,7 +1489,8 @@
       // telegraph are untouched. Expired, stale, foreign, prior or unproven
       // marks — and dead/removed owners, dead players, retreats, world or raid
       // changes — leave the original behavior fully intact.
-      if (tg.frostQuench && state.active && tg.t >= 0 && tg.t < tg.dur) {
+      if (tg.frostQuench && state.active && ctx.raid && ctx.raid.state === 'active' &&
+          tg.t >= 0 && tg.t < tg.dur) {
         const q = tg.frostQuench;
         const owner = tg.owner;
         const pl = ctx.player;
