@@ -863,9 +863,31 @@
       rewardCoins: 1400,
       rewardXp: [{ skill: 'magic', xp: 250 }],
     },
+    {
+      // Gated weekly: joins only the second objective card on day-of-year % 7
+      // === 0 while the real continent runtime reports the Storm gate open and
+      // the authored Siren's Road transit descriptor is live. Fail closed
+      // (never offered) otherwise, and never part of the base objective
+      // rotation. The proof is a full physical walk of the resolved route;
+      // the reward uses the real agility skill.
+      id: 'storm_reconnaissance', kind: 'reconnaissance', region: 'storm',
+      routeId: 'storm-siren-salt-lantern-fork',
+      destinationPlaceId: 'storm-extract', destinationName: 'Salt Lantern',
+      icon: 'contract_dungeon', accent: '#8fe4a0',
+      title: 'Walk Siren\u2019s Road to the Salt Lantern',
+      short: 'Siren\u2019s Road \u00b7 Storm',
+      desc: 'From the Siren\u2019s Teeth fork, walk the whole coastal road \u2014 sheltered cliffs or the exposed shore \u2014 then extract at the Salt Lantern gate.',
+      rewardCoins: 900,
+      rewardXp: [{ skill: 'agility', xp: 180 }],
+    },
   ];
   const ITEM_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind === 'item' && !c.gated; });
-  const OBJECTIVE_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind !== 'item'; });
+  // The gated weekly reconnaissance card is deliberately excluded from the
+  // base objective rotation: it only ever replaces the second offered card on
+  // its own cadence day (see offered()).
+  const OBJECTIVE_CONTRACTS = CONTRACTS.filter(function (c) {
+    return c.kind !== 'item' && c.kind !== 'reconnaissance';
+  });
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
@@ -905,11 +927,54 @@
     return doy % 7 === 2;
   }
 
+  // Whether the Stormfang Coast gate is live right now. Fail closed whenever
+  // the continent runtime is not installed, the profile is not registered or
+  // the gate itself is not satisfied.
+  function stormGateOpen() {
+    try {
+      if (!RS.ContinentRuntime || typeof RS.ContinentRuntime.gate !== 'function') return false;
+      const g = RS.ContinentRuntime.gate('storm');
+      return !!(g && g.ok === true);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // Storm reconnaissance days: the other day out of every seven (day-of-year
+  // cadence), mirroring the Verdant market rhythm.
+  function isStormReconDay(doy) {
+    return doy % 7 === 0;
+  }
+
+  // The authored Siren's Road transit descriptor must be live in the real
+  // storm profile: exact fork id, Salt Lantern destination, a real junction
+  // and both authored branch point lists. Fail closed on any missing piece.
+  function stormReconDescriptorReady() {
+    try {
+      if (!RS.ContinentRuntime || typeof RS.ContinentRuntime.getProfile !== 'function') return false;
+      const p = RS.ContinentRuntime.getProfile('storm');
+      const list = p && p.transitRoutes;
+      if (!Array.isArray(list) || list.length !== 1) return false;
+      const d = list[0];
+      if (!d || d.id !== 'storm-siren-salt-lantern-fork') return false;
+      if (d.destinationPlaceId !== 'storm-extract') return false;
+      if (!Array.isArray(d.junction) || d.junction.length !== 2) return false;
+      if (!Array.isArray(d.nominalPoints) || d.nominalPoints.length < 2) return false;
+      if (!Array.isArray(d.shelteredPoints) || d.shelteredPoints.length < 2) return false;
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
   // Three contracts offered each day: the rotating regional daily contract
   // plus two consecutive rotating objectives. The pair rotates through the
-  // five objectives so every goal comes around every few days. On Verdant
-  // market days, an open Verdant gate swaps the lead slot for the gated
-  // verdant_tribute; the count and the objective rotation never change.
+  // objectives so every goal comes around every few days. On Verdant market
+  // days, an open Verdant gate swaps the lead slot for the gated
+  // verdant_tribute. On Storm recon days with an open Storm gate and the live
+  // Siren's Road descriptor, the gated weekly storm_reconnaissance replaces
+  // only the second objective card; the count and the base rotation never
+  // change.
   function offered() {
     const doy = dayOfYear();
     let lead;
@@ -922,7 +987,12 @@
     const n = OBJECTIVE_CONTRACTS.length;
     const a = ((doy + 4) % n + n) % n;
     const b = (a + 1) % n;
-    return [lead, OBJECTIVE_CONTRACTS[a], OBJECTIVE_CONTRACTS[b]];
+    const list = [lead, OBJECTIVE_CONTRACTS[a], OBJECTIVE_CONTRACTS[b]];
+    if (isStormReconDay(doy) && stormGateOpen() && stormReconDescriptorReady()) {
+      const recon = contractFor('storm_reconnaissance');
+      if (recon) list[2] = recon;
+    }
+    return list;
   }
 
   function today() {
@@ -982,6 +1052,14 @@
     this._unlocks = 0;
     this._campFound = false;
     this._campCleared = false;
+    // Storm reconnaissance witness (kind 'reconnaissance'): a per-frame
+    // physical route proof. Never persisted, never timer-driven: only real
+    // continuous movement frames observed through update() can advance it.
+    this._reconPhase = 'seek';   // seek -> committed -> done
+    this._reconBranch = null;    // 'sheltered' | 'exposed' once committed
+    this._reconCursor = 0;       // next authored waypoint index to reach
+    this._reconLast = null;      // last observed live position {x, y}
+    this._reconSawJunction = false; // the real fork was physically stood on
   }
 
   ContractTracker.prototype.regionOk = function () {
@@ -1135,11 +1213,163 @@
           this.detail = 'Clear a dungeon sanctum boss';
         }
       }
+    } else if (kind === 'reconnaissance') {
+      this._updateRecon(dt, ctx, mpp);
     }
     if (this.done) {
       if (isCompletedToday(contract.id)) this.detail = 'Claimed today';
-      else this.detail = 'Extract to claim ' + fmtCoins(contract.rewardCoins);
+      else if (kind !== 'reconnaissance') this.detail = 'Extract to claim ' + fmtCoins(contract.rewardCoins);
     }
+  };
+
+  // ---- Storm reconnaissance witness (kind 'reconnaissance') ------------
+  // The route is re-resolved from the LIVE world's resolved transitRoutes
+  // every frame — never cached points, never a global table. A missing,
+  // replaced or foreign route fails closed. Progress requires real continuous
+  // movement: start at the authored junction, commit to the first branch
+  // corridor physically entered after leaving the fork, cover every waypoint
+  // in order inside that one corridor, and never survive an impossible
+  // displacement (teleport), branch mixing or a lost road.
+
+  ContractTracker.RECON_JUNCTION_R = 110;   // fork arrival radius (px)
+  ContractTracker.RECON_CORRIDOR_R = 110;   // authored corridor half-width (px)
+  ContractTracker.RECON_ADV_R = 150;        // waypoint reach radius (px)
+
+  ContractTracker.prototype._reconReset = function (detail) {
+    this._reconPhase = 'seek';
+    this._reconBranch = null;
+    this._reconCursor = 0;
+    this._reconLast = null;
+    this.count = 0;
+    this.done = false;
+    if (detail) this.detail = detail;
+  };
+
+  ContractTracker.prototype._reconPolylineDist = function (pts, x, y) {
+    let best = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      const ax = pts[i - 1][0], ay = pts[i - 1][1];
+      const bx = pts[i][0], by = pts[i][1];
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+      if (d < best) best = d;
+    }
+    return best;
+  };
+
+  ContractTracker.prototype._updateRecon = function (dt, ctx, mpp) {
+    const contract = this.contract;
+    const player = ctx.player || null;
+    const world = ctx.world || null;
+    const raid = ctx.raid || null;
+    // The raid is the authority for a live run: once the outcome is terminal
+    // (extracted / killed / mia) the witness freezes exactly as it was.
+    if (raid && raid.state && raid.state !== 'active') return;
+    // Live region authority, same rule as the item contract: the raid is
+    // only ever in the Storm overworld for this card.
+    const liveRegion = world && world.region && world.region.id;
+    if (liveRegion) this.regionId = liveRegion;
+    let route = null;
+    const routes = world && !world.isDungeon && Array.isArray(world.transitRoutes)
+      ? world.transitRoutes : null;
+    if (routes) {
+      for (let i = 0; i < routes.length; i++) {
+        if (routes[i] && routes[i].id === contract.routeId) { route = routes[i]; break; }
+      }
+    }
+    const junction = route && Array.isArray(route.junction) ? route.junction : null;
+    if (!this.regionOk() || !route || !junction || !player ||
+        !Number.isFinite(player.x) || !Number.isFinite(player.y)) {
+      this._reconReset('Walk the Siren\u2019s Road fork at Siren\u2019s Teeth');
+      return;
+    }
+    const sheltered = route.sheltered && Array.isArray(route.sheltered.points) ? route.sheltered.points : null;
+    const exposed = route.exposed && Array.isArray(route.exposed.points) ? route.exposed.points : null;
+    if (!sheltered || sheltered.length < 2 || !exposed || exposed.length < 2) {
+      this._reconReset('The fork road is not walkable right now');
+      return;
+    }
+    const destId = route.destinationPlaceId || contract.destinationPlaceId;
+    const destName = contract.destinationName || 'the far gate';
+    // Continuous-movement plausibility from the existing movement authority:
+    // nothing in a real run moves faster than the player's base speed with
+    // every authored multiplier stacked; anything beyond that is a teleport
+    // and burns the whole witness.
+    const baseSpeed = (RS.CFG && RS.CFG.player && RS.CFG.player.speed) || 252;
+    const moving = dt > 0 && Number.isFinite(dt);
+    if (moving && this._reconLast) {
+      const disp = Math.hypot(player.x - this._reconLast.x, player.y - this._reconLast.y);
+      if (disp > baseSpeed * 4 * dt + 12) {
+        this._reconReset('Too fast to be real feet \u2014 walk from the fork');
+        return;
+      }
+    }
+    if (moving) this._reconLast = { x: player.x, y: player.y };
+    const distJunction = Math.hypot(player.x - junction[0], player.y - junction[1]);
+    // Standing on the real fork (any frame, even a stationary one) is what
+    // licenses a later branch commitment; a run that never touches the fork
+    // can never bank.
+    if (distJunction <= ContractTracker.RECON_JUNCTION_R) this._reconSawJunction = true;
+    if (this._reconPhase === 'seek') {
+      if (distJunction <= ContractTracker.RECON_JUNCTION_R) {
+        this.goal = Math.max(sheltered.length, exposed.length) - 1;
+        this.count = 0;
+        this.detail = 'Siren\u2019s Road fork \u2014 choose sheltered cliffs or exposed shore';
+        return;
+      }
+      // Committed only after physically leaving the fork, only having stood
+      // on the fork, and only into one real authored corridor; the other
+      // branch stays locked out (no branch mixing).
+      if (this._reconSawJunction) {
+        const dSheltered = this._reconPolylineDist(sheltered, player.x, player.y);
+        const dExposed = this._reconPolylineDist(exposed, player.x, player.y);
+        let branch = null, pts = null, best = Infinity;
+        if (dSheltered <= ContractTracker.RECON_CORRIDOR_R && dSheltered <= best) { best = dSheltered; branch = 'sheltered'; pts = sheltered; }
+        if (dExposed <= ContractTracker.RECON_CORRIDOR_R && dExposed < best) { best = dExposed; branch = 'exposed'; pts = exposed; }
+        if (branch) {
+          this._reconPhase = 'committed';
+          this._reconBranch = branch;
+          this._reconCursor = 0;
+          this.goal = pts.length - 1;
+          this.count = 0;
+          this.detail = (branch === 'sheltered' ? 'Sheltered cliffs' : 'Exposed shore') +
+            ' \u00b7 0 / ' + this.goal + ' \u00b7 extract at ' + destName;
+          return;
+        }
+      }
+      this.detail = this._reconSawJunction
+        ? 'Leave the fork on the Siren\u2019s Road'
+        : 'Reach the Siren\u2019s Road fork \u00b7 ' + this.fmtDist(distJunction, mpp);
+      return;
+    }
+    if (this._reconPhase === 'done') {
+      this.detail = 'Extract at ' + destName;
+      return;
+    }
+    // committed: stay inside the chosen corridor, in order, to the end.
+    const pts = this._reconBranch === 'sheltered' ? sheltered : exposed;
+    const branchName = this._reconBranch === 'sheltered' ? 'Sheltered cliffs' : 'Exposed shore';
+    if (this._reconPolylineDist(pts, player.x, player.y) > ContractTracker.RECON_CORRIDOR_R) {
+      this._reconReset('Lost the ' + branchName.toLowerCase() + ' road \u2014 start from the fork');
+      return;
+    }
+    while (this._reconCursor < pts.length - 1 &&
+           Math.hypot(player.x - pts[this._reconCursor + 1][0],
+                      player.y - pts[this._reconCursor + 1][1]) <= ContractTracker.RECON_ADV_R) {
+      this._reconCursor++;
+    }
+    this.count = this._reconCursor;
+    this.goal = pts.length - 1;
+    if (this._reconCursor >= pts.length - 1) {
+      this._reconPhase = 'done';
+      this.done = true;
+      this.count = this.goal;
+      this.detail = 'Route walked \u2014 extract at ' + destName;
+      return;
+    }
+    this.detail = branchName + ' \u00b7 ' + this._reconCursor + ' / ' + this.goal +
+      ' \u00b7 extract at ' + destName;
   };
 
   ContractTracker.prototype.onEnemyDeath = function (enemy) {
