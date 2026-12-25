@@ -26,6 +26,13 @@
   function isHushedHunterBowDef(def) {
     return !!def && (def.base || def.id) === 'hunter_bow' && def.kind === 'ranged';
   }
+  // Tempered definitions are rebuilt even when only armor changes. Match
+  // the full worn ID here; the weapon revision catches swaps away and back.
+  function wearsWeapon(player, id) {
+    const def = player.weapon && player.weapon.def;
+    return !!def && def.id === id &&
+      (!player.gearDefs || (player.gearDefs.weapon && player.gearDefs.weapon.id === id));
+  }
   const AIM_ACC_BONUS = 0.06;   // aimed shot reads the target more accurately
 
   function hexA(hex, a) {
@@ -2783,7 +2790,7 @@
     const token = b.hushed;
     b.hushed = null;
     if (!token || token.world !== this.world || token.weapon !== this.player.weapon ||
-        token.def !== this.player.weapon.def || token.revision !== this.player.weaponRevision) {
+        !wearsWeapon(this.player, token.weaponId) || token.revision !== this.player.weaponRevision) {
       return this._applyDamage(en, b.damage, ang, skillId, hx, hy);
     }
     const quiet = this._hushedShotQualifies(en);
@@ -2944,7 +2951,7 @@
     // 35verdant-hushed-hunter: only a genuinely aimed, fully paid, native
     // Hunter's Bow shot carries the one-shot hush credit to its bolts.
     const hushedBow = aimedShot && isHushedHunterBowDef(def) &&
-      (!p.gearDefs || p.gearDefs.weapon === def);
+      wearsWeapon(p, def.id);
     const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul
       * (aimedShot ? AIM_SPREAD_MUL : 1);
     const bolts = def.bolts || 1;
@@ -2960,7 +2967,7 @@
       // that sits behind the spawn point and the forward flight never touches it.
       if (bolt) {
         bolt.aimed = aimedShot;
-        if (hushedBow) bolt.hushed = { world: this.world, weapon: w, def: def, revision: p.weaponRevision };
+        if (hushedBow) bolt.hushed = { world: this.world, weapon: w, weaponId: def.id, revision: p.weaponRevision };
         this._hitEnemiesBeforeMuzzle(bolt, p.x, p.y, mx, my);
       }
     }
