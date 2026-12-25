@@ -1443,6 +1443,8 @@
     for (let i = 0; i < prev.inputs.length; i++) matBefore.push(cntOf(prev.inputs[i].id));
     const craftSnap = (snap.content.stats && snap.content.stats.crafted) || 0;
     let leveled = 0;
+    // Actual credited XP, overwritten by the verified stored delta below.
+    let xpGot = prev.xp;
     try {
       // Every input must actually leave the stash — a silent no-op or short
       // debit is refused and the earlier real debits roll back with it.
@@ -1467,7 +1469,7 @@
         const xpPrev = skillXpNow(prev.skill);
         const xpWant = xpGrantExpected(prev.skill, xpPrev, prev.xp);
         leveled += RS.Skills.addXp(prev.skill, prev.xp);
-        const xpGot = Math.round((skillXpNow(prev.skill) - xpPrev) * 10) / 10;
+        xpGot = Math.round((skillXpNow(prev.skill) - xpPrev) * 10) / 10;
         if (xpGot !== xpWant) throw new Error('temper-xp');
       }
       const committed = RS.Save.txCommit ? RS.Save.txCommit() : (RS.Save.save ? RS.Save.save() : true);
@@ -1487,7 +1489,9 @@
       cur: prev.cur,
       next: prev.next,
       label: prev.label,
-      xp: prev.xp,
+      // Report the ACTUAL credited delta (never the nominal preview amount):
+      // a legitimately capped grant must not show phantom XP feedback.
+      xp: xpGot > 0 ? xpGot : 0,
       skill: prev.skill,
       skillName: prev.skillName,
       leveled: leveled,
