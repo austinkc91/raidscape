@@ -213,8 +213,8 @@
       width: 96,
     },
     // Mirrorpine Tarn West shore (1250, 3750) -> Cairn Isle west lip (1780, 3750).
-    // Appended last so every existing crossing keeps its array index and the
-    // ford builder's 9100 + i * 173 seeds stay stable.
+    // Appended after every pre-#693 crossing so all earlier crossings keep
+    // their array index and the ford builder's 9100 + i * 173 seeds stay stable.
     {
       id: 'mirrorpine_west_footbridge',
       kind: 'footbridge',
@@ -225,7 +225,28 @@
       length: 560,
       width: 96,
     },
+    // Witchmere West shore (1500, 10060) -> Sunken Lantern Isle west lip
+    // (2080, 10060). Appended last so every existing crossing keeps its array
+    // index and the ford builder's 9100 + i * 173 seeds stay stable.
+    {
+      id: 'witchmere_west_ford',
+      kind: 'ford',
+      lakeId: 'witchmere_lagoon',
+      name: 'Witchmere West Stone Ford',
+      x: 1790, y: 10060,
+      angle: 0,
+      length: 610,
+      width: 110,
+    },
   ];
+
+  // Exact stable count of the ORIGINAL first-six crossings that predate the
+  // first late-skip crossing (Mirrorpine West Footbridge, #693). Vegetation
+  // and boulder passes must keep using this named constant as their early-skip
+  // set, so Mirrorpine AND every crossing appended after it (e.g. Witchmere
+  // West Stone Ford) are only excluded after consuming the same size/rotation
+  // RNG draws — never before — preserving the legacy shared generation stream.
+  const LEGACY_EARLY_SKIP_COUNT = 6;
 
   // Precompute trig for crossings
   for (let i = 0; i < CROSSINGS.length; i++) {
@@ -417,8 +438,8 @@
   }
 
   // `upTo` optionally limits iteration to the first `upTo` entries; used by
-  // the island boulder pass so a newly appended crossing cannot change the
-  // legacy single-draw skip pattern of older crossings.
+  // the vegetation/boulder passes with LEGACY_EARLY_SKIP_COUNT so a newly
+  // appended crossing cannot change the legacy skip pattern of older crossings.
   function onCrossing(x, y, r, upTo) {
     const rr = r || 0;
     const count = upTo === undefined ? CROSSINGS.length : upTo;
@@ -793,7 +814,7 @@
         // crossings or jetties already covered consumed only the angle + radius
         // draws, so keep that exact pattern for them (the limit excludes the
         // newest appended crossing).
-        if (onCrossing(px, py, 28, CROSSINGS.length - 1) || onJetty(px, py, 24)) continue;
+        if (onCrossing(px, py, 28, LEGACY_EARLY_SKIP_COUNT) || onJetty(px, py, 24)) continue;
         const reedS = 0.78 + rngVeg() * 0.58;
         const reedR = rngVeg() * TAU;
         if (onCrossing(px, py, 28) || onJetty(px, py, 24)) continue;
@@ -807,7 +828,7 @@
         // Same legacy draw preservation as the reed ring above: lilies covered
         // by older crossings/jetties consumed only angle + radius; the newest
         // crossing keeps the full three-draw pattern even when it now covers them.
-        if (onIsland(px, py, -16) || onCrossing(px, py, 20, CROSSINGS.length - 1) || onJetty(px, py, 16)) continue;
+        if (onIsland(px, py, -16) || onCrossing(px, py, 20, LEGACY_EARLY_SKIP_COUNT) || onJetty(px, py, 16)) continue;
         const lilyS = 0.8 + rngVeg() * 0.65;
         const lilyR = rngVeg() * TAU;
         const lilyFlower = rngVeg() < 0.34;
@@ -836,7 +857,7 @@
         const py = cv.cy + cv.sn * fwd + cv.cs * side;
         // Legacy draw preservation (see addRingVeg): only the newest crossing
         // may skip after its size draws, never before.
-        if (onCrossing(px, py, 20, CROSSINGS.length - 1) || onJetty(px, py, 18)) continue;
+        if (onCrossing(px, py, 20, LEGACY_EARLY_SKIP_COUNT) || onJetty(px, py, 18)) continue;
         const creedS = 0.75 + rngVeg() * 0.55;
         const creedR = rngVeg() * TAU;
         if (onCrossing(px, py, 20) || onJetty(px, py, 18)) continue;
@@ -964,7 +985,7 @@
         // Rocks overlapping an older crossing have always consumed only the
         // single angle draw; keep that exact pattern (the limit excludes the
         // newest appended crossing) so the shared generation stream never shifts.
-        if (onCrossing(rx, ry, 55, CROSSINGS.length - 1)) continue;
+        if (onCrossing(rx, ry, 55, LEGACY_EARLY_SKIP_COUNT)) continue;
         // A rock clear of older crossings always consumes all three draws, even
         // when the newest footbridge deck now covers the spot: the boulder is
         // dropped visually, but its original RNG consumption is preserved.
