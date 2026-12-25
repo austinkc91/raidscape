@@ -1154,6 +1154,10 @@
   };
   // Keep one binding across round trips, even when the raid starts elsewhere.
   let pactWorld, pactRaid, pactRng;
+  // 34storm — terminal Siren's Tide Chart proof. Captured while the pact is
+  // still live (before stopRaid wipes it) and retained per-raid so a refused
+  // settlement can retry the exact same raid; cleared only by a new raid.
+  let chartProof = null, chartRun = null;
   function buildObeliskPact(world) {
     if (!world || !world.continentProfile) return null;
     const regionId = world.continentProfile.id;
@@ -1163,6 +1167,7 @@
     const spot = findOpenSpot(world, (lm ? lm.x : world.w / 2) + 170, (lm ? lm.y : world.h / 2) + 110, 120, 260, pactRng);
     if (!Number.isFinite(spot.x) || !Number.isFinite(spot.y) || world.isBlocked?.(spot.x, spot.y, 22)) return null;
     pactWorld = world;
+    if (regionId === 'storm') bindChartRun();
     return { regionId: regionId, name: spec.name, color: spec.color, x: spot.x, y: spot.y, chosen: null, guardian: null, rewarded: false, revealed: false,
       guardianKind: spec.guardianKind, guardianName: spec.guardianName, relicBlurb: spec.relicBlurb, revealHint: spec.revealHint, rewardTitle: spec.rewardTitle };
   }
@@ -1180,6 +1185,62 @@
     const pact = getObeliskPact();
     return pact && !pact.chosen && !state.teleChannel &&
       Math.hypot(state.player.x - pact.x, state.player.y - pact.y) <= 150 ? pact : null;
+  }
+
+  // Observe the native channel on this Storm raid only. The public terminal
+  // fields alone cannot prove which player advanced the channel.
+  function bindChartRun() {
+    const { raid, player, lootSys } = state;
+    if (!raid || !lootSys || !RS.Raid || raid.update !== RS.Raid.prototype.update) return;
+    const update = raid.update;
+    const run = { player, lootSys, inv: lootSys.inv, zone: null };
+    chartRun = run;
+    // Track continuity on the original gates. Travel resets progress to zero.
+    const gates = raid.zones.map(zone => ({ zone, progress: 0 }));
+    raid.update = function (dt, actor, indoor) {
+      const local = this === raid && chartRun === run && actor === player &&
+        state.world === pactWorld && !indoor && raid.state === 'active' && !raid.outcome;
+      if (local) {
+        for (const gate of gates) {
+          const current = gate.zone.progress;
+          gate.valid = current === 0 || current === gate.progress;
+        }
+      }
+      const result = update.apply(this, arguments);
+      if (local) {
+        for (const gate of gates) {
+          gate.progress = gate.valid ? gate.zone.progress : null;
+          if (gate.valid && raid.state === 'extracted' && raid.zone === gate.zone) run.zone = gate.zone;
+        }
+      }
+      return result;
+    };
+  }
+
+  function captureSirenChartProof(raid) {
+    const pact = state.obeliskPact, run = chartRun;
+    const { world, player, lootSys } = state;
+    if (!run || !run.zone || !pact || !state.active || !raid || raid !== state.raid ||
+        raid !== pactRaid || raid.state !== 'extracted' || raid.outcome !== 'extracted' ||
+        world !== pactWorld || world.isDungeon || world.region?.id !== 'storm' ||
+        world.continentProfile?.id !== 'storm' || raid.region?.id !== 'storm' ||
+        player !== run.player || !player.alive || lootSys !== run.lootSys ||
+        lootSys.player !== player || lootSys.raid !== raid || lootSys.world !== world ||
+        lootSys.inv !== run.inv || lootSys.inv.player !== player || lootSys.inv.world !== world) return null;
+    const z = run.zone;
+    if (raid.zone !== z || raid.activeZone !== z || !raid.zones.includes(z) ||
+        (z.id !== 'storm-extract' && z.id !== 'storm-town-exit') ||
+        z.open !== true || z.inside !== true || !(raid.elapsed >= z.openAt) ||
+        !(z.progress >= RS.CFG.extractTime - 1e-9) ||
+        !(Math.hypot(player.x - z.x, player.y - z.y) <= z.radius - 8)) return null;
+    if (run.choice !== pact.chosen || !(run.choice === 'sanctuary' ||
+        (run.choice === 'relic' && pact.defeated === true && run.consume?.()))) return null;
+    chartProof = { chart: 'storm_siren_tide_chart', via: run.choice, raid, regionId: 'storm' };
+    return chartProof;
+  }
+
+  function getSirenChartProof(raid) {
+    return chartProof && raid && chartProof.raid === raid ? chartProof : null;
   }
 
   // Combat sets dropLoot immediately before dispatching onEnemyDeath.
@@ -1200,6 +1261,7 @@
           // as personal kill credit on this exact flag.
           pact.defeated = getObeliskPact() === pact && combat === state.combat &&
             combat.enemies.includes(guardian) && !enemy._unassistedNpcKill;
+          if (chartRun && pact.defeated) chartRun.guardian = guardian;
         }
         if (onDeath) return onDeath.call(this, enemy);
       };
@@ -1217,6 +1279,7 @@
     const player = state.player;
     if (choice === 'sanctuary') {
       pact.chosen = 'sanctuary';
+      if (chartRun && player === chartRun.player) chartRun.choice = pact.chosen;
       if (player.grantBuff) {
         player.grantBuff({ kind: 'arcane_blessing', name: 'Runic Blessing', dur: 45, dmgMul: 1.25, speedMul: 1.18 });
       }
@@ -1242,6 +1305,7 @@
       if (!g) return false;
       bindGuardian(pact, g);
       pact.chosen = 'relic';
+      if (chartRun && player === chartRun.player) chartRun.choice = pact.chosen;
       pact.guardian = g;
       if (RS.Render) RS.Render.spawnShockwave(pact.x, pact.y, 90);
       if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
@@ -1353,7 +1417,10 @@
     pactWorld = null;
     pactRaid = state.raid;
     pactRng = U.mulberry32(seed ^ 0x70616374);
+    chartRun = null;
     state.obeliskPact = buildObeliskPact(state.world);
+    // 34storm — a new raid never inherits a previous raid's chart proof.
+    chartProof = null;
     bindShrineClicks();
     // Roadmap #14: seed the pacing director from the genuine live context so
     // the first frames already label real actor states (pure label, no timers).
@@ -1372,6 +1439,7 @@
     state.teleChannel = null;
     state.nearShrine = null;
     state.obeliskPact = null;
+    chartRun = null;
     pactWorld = pactRaid = pactRng = null;
     state.inCursedZone = false;
     bannerWait.length = 0;
@@ -1691,7 +1759,12 @@
         const spot = findPactCacheSpot(world, gx, gy, player);
         if (spot) {
           opact.rewarded = true;
-          lootSys.spawnEventChest(spot.x, spot.y, 'Runic Obelisk Cache', 3);
+          const boundCache = lootSys.spawnEventChest(spot.x, spot.y, 'Runic Obelisk Cache', 3);
+          if (chartRun && chartRun.guardian && chartRun.guardian === opact.guardian && !chartRun.consume &&
+              lootSys === chartRun.lootSys && lootSys.player === chartRun.player &&
+              lootSys.inv === chartRun.inv && lootSys.world === pactWorld && lootSys.raid === pactRaid) {
+            chartRun.consume = lootSys.bindPactCache?.(boundCache);
+          }
           if (RS.Render) {
             RS.Render.spawnShockwave(gx, gy, 120);
             RS.Render.spawnSparks(gx, gy, 28, opact.color);
@@ -2640,6 +2713,8 @@
     getShrines: function () { return state.shrines; },
     getObeliskPact: getObeliskPact,
     chooseObeliskPact: chooseObeliskPact,
+    captureSirenChartProof: captureSirenChartProof,
+    getSirenChartProof: getSirenChartProof,
     isShrineUnlocked: isShrineUnlocked,
     isSpawnUnlocked: isSpawnUnlocked,
     spawnUnlockHint: spawnUnlockHint,
