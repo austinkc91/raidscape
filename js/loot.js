@@ -2279,19 +2279,25 @@
     // Distinct native gathering activity choices (physical 48k worlds only:
     // this pass sits behind every physicalBounds gate above, so legacy 24k
     // regions and non-physical worlds never run it). The first tier-1 wood
-    // pair and the first tier-1 herb pair become named Quick (fast, loud)
-    // and Quiet (slow, silent) variants of the ordinary node — a real
+    // pair, the first tier-1 herb pair and — roadmap #28 existing-mine
+    // activity parity — the first two actual tier-1 ore nodes (only when a
+    // real pair exists, never a lone styled node) become named Quick (fast,
+    // loud) and Quiet (slow, quieter) variants of the ordinary node — a real
     // timing/noise trade for the player. Pure in-place relabel of
     // already-placed nodes: zero RNG draws, identical coordinates/seed/
     // tier/tool gates/stock/yield/XP/drop tables, and the quick+quiet
     // harvestTime and noise aggregates stay at exactly 2x the ordinary
-    // values, so no free value is created. Every other node keeps the
-    // ordinary timing and noise it has always had.
+    // values, so no free value is created. Every other node — including all
+    // remaining ore and every higher tier — keeps the ordinary timing and
+    // noise it has always had.
     const ACTIVITY_STYLES = [
       { style: 'quick', label: 'Quick', timeMul: 0.75, noiseMul: 1.4 },
       { style: 'quiet', label: 'Quiet', timeMul: 1.25, noiseMul: 0.6 },
     ];
     const activitySeen = { wood: 0, herb: 0 };
+    let tier1OreCount = 0;
+    for (const n of world.nodes) if (n && n.isNode && n.type === 'ore' && n.nodeTier === 1) tier1OreCount++;
+    if (tier1OreCount >= 2) activitySeen.ore = 0;
     for (const n of world.nodes) {
       const slot = (n && n.isNode && n.nodeTier === 1) ? activitySeen[n.type] : -1;
       if (!(slot >= 0) || slot > 1) continue;
