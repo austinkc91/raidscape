@@ -951,21 +951,19 @@
     this.windupDur = 0;
   };
 
-  // 36fun-wayfarer-goblin-pincer: ordinary mixed goblin/skeleton camps fight
-  // as a coordinated pair. Only native outdoor camp members take part: no
-  // bosses, dungeon rooms, event/grave actors, affixes or unalerted partners.
-  // Every other foe (solo camps, wraiths, raid elites, everything else) keeps
-  // its native solo semantics untouched.
+  // Only ordinary Wayfarer Isle camp members can coordinate a pincer.
+  function isWayfarerFighter(e) {
+    return e.regionId === 'isle' && e.rank === 'normal' && e.alive &&
+      e.state === 'combat' && !e.def.boss && !e.affix && !e._eventTarget && !e._isGraveRaider;
+  }
+
   Enemy.prototype.mixedPackPartner = function (kinds) {
-    if (!this.alive || !this.camp || this.camp.room || this._eventTarget) return null;
-    if (this.def.boss || this.affix) return null;
+    if (!isWayfarerFighter(this) || !this.camp || this.camp.room || this.camp.isDungeonCamp) return null;
     const members = this.camp.members;
     if (!members) return null;
     for (let i = 0; i < members.length; i++) {
       const m = members[i];
-      if (m === this || !m.alive || m._eventTarget || m.def.boss || m.affix) continue;
-      if (kinds.indexOf(m.kind) < 0) continue;
-      if (m.state === 'combat') return m;
+      if (m !== this && m.camp === this.camp && kinds.indexOf(m.kind) >= 0 && isWayfarerFighter(m)) return m;
     }
     return null;
   };
