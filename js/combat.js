@@ -2970,6 +2970,10 @@
     const halfArc = def.arc || 0.75;
     const dmg = def.damage * mstats.damageMul * (RS.Enchanting ? RS.Enchanting.weaponDamageMul(def.id) : 1);
     const acc = Math.min(0.99, (mstats.accuracy || 0.85) + (gs.meleeAccuracy || 0));
+    const fangFrostbreakReady = def.kind === 'melee' &&
+      (def.base || def.id) === 'matriarch_fang' &&
+      !(RS.Equipment && RS.Equipment.meetsReq && !RS.Equipment.meetsReq(def));
+    let frostbreakUsed = false;
     if (p.playAnim) p.playAnim('melee', 0.44);
     w.cooldown = 1 / (def.fireRate * mstats.swingMul * (1 + Math.min(0.5, gs.meleeSpeedMul || 0)));
     w.kick = def.kick;
@@ -2993,7 +2997,30 @@
         this.setTarget(e);
         continue;
       }
+      const hpBefore = e.hp;
       this._applyDamage(e, dmg, angTo, 'melee', e.x, e.y, true);
+      // 32adventure-fangblade-frostbreak: Matriarch's Fangblade FROSTBREAK.
+      // A true positive melee HP hit from the exact boss-earned catalog blade
+      // (paid socketed variants keep .base, Attack req genuinely earned) against
+      // an ordinary nonboss/superunique/world-boss foe that is still winding up
+      // and genuinely frost-slowed consumes that slow, cancels the one pending
+      // strike via native cancelWindup and imposes the fair existing >= 0.8s
+      // recovery, with one visible cue. Shared six-second Combat cooldown
+      // survives native gear swaps; at most one proc per swing, never per
+      // target repeat, and no extra damage/XP/loot.
+      if (fangFrostbreakReady && !frostbreakUsed && e.hp < hpBefore && e.alive &&
+          e.windup >= 0 && (e.slowT || 0) > 0 &&
+          !(e.def && e.def.boss) && e.rank !== 'boss' && !e.isWorldBoss && !e.isSuperunique &&
+          !(this._fangFrostbreakT > 0) && typeof e.cancelWindup === 'function') {
+        frostbreakUsed = true;
+        this._fangFrostbreakT = 6.0;
+        e.slowT = 0;
+        e.cancelWindup();
+        e.attackCd = Math.max(e.attackCd || 0, 0.8);
+        if (RS.Render) {
+          RS.Render.spawnFloat('FANGBLADE FROSTBREAK', e.x, e.y - e.r - 44, '#9cc7ff', 13);
+        }
+      }
     }
     // Smash barrels and crates caught in the swing arc.
     const breakables = this.world.breakables;
@@ -3632,6 +3659,10 @@
     for (const key in this.abilityCd) {
       if (this.abilityCd[key] > 0) this.abilityCd[key] = Math.max(0, this.abilityCd[key] - dt);
     }
+    // 32adventure-fangblade-frostbreak: shared six-second per-Combat Frostbreak
+    // window; purely transient, ticks on the native Combat clock and survives
+    // gear swaps because it lives on this Combat, never on the weapon or save.
+    if (this._fangFrostbreakT > 0) this._fangFrostbreakT = Math.max(0, this._fangFrostbreakT - dt);
     const fxList = this.fx;
     for (let i = fxList.length - 1; i >= 0; i--) {
       const fx = fxList[i];
