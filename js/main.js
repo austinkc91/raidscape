@@ -487,6 +487,7 @@
     if (RS.RaidEvents && RS.RaidEvents.startRaid) {
       RS.RaidEvents.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: seed });
     }
+    RS.ContinentLandmarks?.openBasilicaForecourt?.(world,combat);
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -523,7 +524,8 @@
     try{
       const nextRegion=RS.Regions.get(dest);
       let next=regionSessions.get(dest);
-      if(!next){
+      const fresh=!next;
+      if(fresh){
         // Generate each kingdom once, using a stable different seed. Cache the
         // world and enemies, not a new Player, Raid, Save deployment or pack.
         const seed=service.seedFor(api.seed,dest);
@@ -580,6 +582,7 @@
         if(RS[m]?.regionSwap){swapped.push(m);RS[m].regionSwap(ctx);}
       if(RS.Followers?.onWorldSwap)RS.Followers.onWorldSwap(world,player);
       if(RS.Bosses?.onWorldChange)RS.Bosses.onWorldChange(ctx);
+      if(fresh)RS.ContinentLandmarks?.openBasilicaForecourt?.(world,combat);
       syncOverworldTracking();
       for(const shot of combat.projectiles)shot.active=false;
       for(const splat of combat.splatPool)splat.active=false;
