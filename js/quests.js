@@ -1257,6 +1257,10 @@
     return null;
   }
 
+  // One-shot guard so a genuine storage refusal yields a single truthful
+  // retry hint, never a hint spam on every 0.45s periodic tick.
+  let locSaveWarned = false;
+
   function onQuestLocationCheck(player) {
     if (!player || !player.alive || !RS.Save) return;
     // Continent worlds keep live region authority with World.onRegionVisit
@@ -1268,11 +1272,17 @@
     const profile = legacy ? null : liveContinentProfile();
     if (!legacy && !profile) return;
     let dirty = false;
+    // Location credit must agree with durable storage: collect the credit and
+    // its announcements, then release/roll back only once the actual save
+    // result is known (same transaction discipline as the kill counters).
+    const undo = []; // {qSt, key, had} — exact pre-mutation step counters
+    let createdSteps = null; // quest state whose empty steps map we created
+    const pendingMsgs = [];
     for (let i = 0; i < QUESTS.length; i++) {
       const q = QUESTS[i];
       const qSt = rawQuest(q.id);
       if (!qSt || qSt.status !== 'in_progress') continue;
-      if (!qSt.steps) qSt.steps = {};
+      if (!qSt.steps) { qSt.steps = {}; if (!createdSteps) createdSteps = qSt; }
       for (let j = 0; j < q.steps.length; j++) {
         const s = q.steps[j];
         if (stepProgress(q, qSt, s) >= s.goal) continue;
@@ -1294,16 +1304,47 @@
             witnessPlace(q, s, player);
             continue;
           }
+          undo.push({ qSt, key: s.id, had: qSt.steps[s.id] });
           qSt.steps[s.id] = s.goal;
           dirty = true;
-          notifyRaid('Quest location reached: ' + target.name + ' (' + q.title + ')');
+          pendingMsgs.push('Quest location reached: ' + target.name + ' (' + q.title + ')');
           if (allStepsDone(q, qSt)) {
-            notifyRaid('Quest ready to turn in: ' + q.title + '!');
+            pendingMsgs.push('Quest ready to turn in: ' + q.title + '!');
           }
         }
       }
     }
-    if (dirty) RS.Save.save();
+    if (!dirty) return;
+    if (RS.Save.txOpen && RS.Save.txOpen()) {
+      // An open turn-in transaction owns the single durable write (txCommit);
+      // queue the announcements so they release only if that write succeeds,
+      // and drop with the rolled-back profile if it aborts.
+      for (let m = 0; m < pendingMsgs.length; m++) {
+        const msg = pendingMsgs[m];
+        RS.Save.txDefer(function () { notifyRaid(msg); });
+      }
+      return;
+    }
+    if (RS.Save.save() === false) {
+      // Genuine storage refusal: restore the exact pre-visit counters (status
+      // derives from steps, so it reverts too) and never publish an unqualified
+      // location/ready success. The next genuine same-location callback after
+      // storage recovery writes once and announces once; the refusal hint is
+      // shown only once per failure episode, not every periodic tick.
+      for (let u = undo.length - 1; u >= 0; u--) {
+        const e = undo[u];
+        if (e.had === undefined) delete e.qSt.steps[e.key];
+        else e.qSt.steps[e.key] = e.had;
+      }
+      if (createdSteps && Object.keys(createdSteps.steps).length === 0) delete createdSteps.steps;
+      if (!locSaveWarned) {
+        locSaveWarned = true;
+        notifyRaid('Quest location progress not saved — storage full or unavailable. Your visit was not recorded; it will retry automatically while you stay at the location.');
+      }
+    } else {
+      locSaveWarned = false;
+      for (let m = 0; m < pendingMsgs.length; m++) notifyRaid(pendingMsgs[m]);
+    }
   }
 
   function onQuestExtract(extractedList, regionId) {
