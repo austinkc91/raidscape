@@ -2328,7 +2328,7 @@
     verdant:[TILE.moss,TILE.dirt,'#31563d','#75814c','#a69b72',0x8aa88b,.85],
     storm:[TILE.mud,TILE.moss,'#5a584e','#6e7a50','#b4a181',0x90a9bc,.92],
     frost:[TILE.plaster,TILE.dirt,'#dcebf1','#a5becd','#9cb1bf',0xb7d6e9,1.04],
-    aurora:[TILE.slate,TILE.plaster,'#506575','#9ab5c2','#9fb0b9',0x83b8ce,.91],
+    aurora:[TILE.moss,TILE.dirt,'#75a396','#83919d','#9fb0b9',0x83b8ce,.91],
     star:[TILE.slate,TILE.stone,'#3f4056','#777b94','#8f879e',0x8582ab,.86],
     ash:[TILE.stone,TILE.slate,'#594744','#81716a','#a08573',0xae8576,.89],
     emerald:[TILE.foliage,TILE.moss,'#2b5035','#587b43','#788959',0x6c9977,.78],
@@ -2344,7 +2344,7 @@
   // trails have their own material and width. No legacy curbed road ribbon.
   const CONTINENT_TRAILS = {
     verdant:[42,TILE.dirt,'#72684b'],storm:[49,TILE.stone,'#777f7a'],
-    frost:[38,TILE.dirt,'#7590a8'],aurora:[39,TILE.slate,'#8299aa'],
+    frost:[38,TILE.dirt,'#7590a8'],aurora:[39,TILE.dirt,'#8299aa'],
     star:[44,TILE.stone,'#888397'],ash:[45,TILE.slate,'#887168'],
     emerald:[37,TILE.dirt,'#6c7651'],sable:[36,TILE.mud,'#81765b'],
     sun:[48,TILE.sand,'#c5a473'],dread:[37,TILE.mud,'#777581'],
@@ -2390,6 +2390,23 @@
     const n=noise(x,y,520,911);
     return fall*(.78+.22*smoothstep(clamp((n-.2)/.6,0,1)));
   }
+  // Aurora mineral woodland clearings: smooth, localized pale crystal sheen
+  // around the named Northlight Spire and Singing Crystal Field approaches so
+  // those sites read as brighter mineral clearings inside the cool teal moss
+  // and earth. Distance falloff plus smooth noise keeps the accents coherent
+  // with no seams or tile switches; spawn and Starwatch stay untouched.
+  const AURORA_MINERAL_CLEARINGS=[[8602,15388],[27947,24639]];
+  function auroraClearingWeight(x, y) {
+    let w=0;
+    for(const [cx,cy] of AURORA_MINERAL_CLEARINGS){
+      const dx=x-cx,dy=y-cy;
+      const fall=1-smoothstep(clamp((Math.sqrt(dx*dx+dy*dy)-300)/1200,0,1));
+      if(fall>0)w=Math.max(w,fall);
+    }
+    if(w<=0)return 0;
+    const n=noise(x,y,520,911);
+    return w*.65*(.72+.28*smoothstep(clamp((n-.2)/.6,0,1)));
+  }
   function terrainNode(x, y, world) {
     if(world && world.continentProfile) {
       const style=regionalSurface(world.continentProfile.id);
@@ -2404,6 +2421,12 @@
         // snow, fading smoothly back to untouched bright snow at the edges.
         const cw=frostCorridorWeight(x,y);
         if(cw>0){const k=linHex('#9fd0f6');sr+=(k[0]-sr)*cw;sg+=(k[1]-sg)*cw;sb+=(k[2]-sb)*cw;}
+      }
+      if(world.continentProfile.id==='aurora'){
+        // Pale crystal sheen brightens the named mineral clearings only;
+        // the woodland base stays a smooth moss/earth blend with no seams.
+        const mw=auroraClearingWeight(x,y);
+        if(mw>0){const k=linHex('#dcefe4');sr+=(k[0]-sr)*mw;sg+=(k[1]-sg)*mw;sb+=(k[2]-sb)*mw;}
       }
       _tn.r=(sr*(1-road)+c[0]*road)*v;
       _tn.g=(sg*(1-road)+c[1]*road)*v;
