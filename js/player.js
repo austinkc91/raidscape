@@ -19,7 +19,7 @@
   const EMBER_TEMPER_CD = 12;
 
   // Lich Phylactery rebound (#24): when the exact boss-unique neck is worn
-  // and its Magic requirement genuinely earned, one real HP-reaching hit that
+  // and its Magic requirement genuinely earned, a hit that
   // fully consumes an active Crystal Ward surges native mana regeneration
   // +25% for PHYLACTERY_REGEN_WINDOW s, then the power sleeps for
   // PHYLACTERY_CD s of player clock. The window and cooldown live on the
@@ -537,13 +537,13 @@
       this.knockVy += Math.sin(fromAngle) * kb;
     }
     // Lich Phylactery rebound (#24): a live hero with a genuine mana deficit
-    // whose active Crystal Ward was just fully consumed by a real HP-reaching
-    // hit surges native mana regeneration +25% for 3s and shows one bounded
+    // whose active Crystal Ward was fully consumed, even with no HP damage,
+    // gains +25% native mana regeneration for 3s and shows one bounded
     // cue. Full mana, a killed hero, ordinary gear, unmet requirements,
     // partial absorption, expired or replaced wards never trigger it, and no
     // damage, HP, ward, prayer or reward value changes here - only this pure
     // transient window plus the independent 12s cooldown clock.
-    if (wardFullyConsumed && hpDamage > 0 && this.alive &&
+    if (wardFullyConsumed && this.alive &&
         this.mana < this.manaMax && this._phylacteryCd <= 0 && this._hasPhylacteryGear()) {
       this._phylacteryRegenT = PHYLACTERY_REGEN_WINDOW;
       this._phylacteryCd = PHYLACTERY_CD;
