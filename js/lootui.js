@@ -5,6 +5,13 @@
 
   const el = {};
   const state = { loot: null, container: null, tab: 'container', lore: null, area: false, areaRows: null };
+  // Transient field-omen selection (Wayfarer rest only): the chosen row's band
+  // text, re-validated every render. Never persisted, never an identity.
+  let omenSel = null;
+  // Per-render map of pack index -> { stack, id, loot, world, player } captured
+  // at render time, so a click re-checks the exact row it was offered on.
+  let omenOffers = null;
+  const OMEN_CUE_TEXT = { 'none': 'NO SOCKETS', 'one-or-two': 'ONE OR TWO', 'three-plus': 'THREE OR MORE' };
 
   // Stable key for an area source row: real containers carry no ids, so fall
   // back to the source's position in the freshly-derived eligible list.
@@ -170,6 +177,24 @@
       return;
     }
     if (!isFinite(i)) return;
+    if (a === 'read-omen') {
+      // The glance is re-validated at click time against the row captured at
+      // render: same LootSystem, world, player and the same stack object at
+      // the same index. Anything that moved, identified or dropped simply shows
+      // nothing. No hidden identity is read here beyond the coarse band.
+      const cap = omenOffers ? omenOffers[i] : null;
+      const loot = state.loot;
+      let band = null;
+      if (cap && loot && cap.loot === loot && cap.world === loot.world && cap.player === loot.player &&
+          RS.Sockets && RS.Sockets.readOmenInRaid && loot.inv &&
+          loot.inv.items[i] === cap.stack && cap.stack.id === cap.id) {
+        const res = RS.Sockets.readOmenInRaid(loot, i, cap.id);
+        if (res) band = res.socketBand;
+      }
+      omenSel = band ? { stack: cap.stack, id: cap.id, band: band } : null;
+      render();
+      return;
+    }
     if (a === 'take') {
       takeOne(i);
       return;
@@ -407,6 +432,8 @@
     state.loot = null;
     state.container = null;
     state.area = false;
+    omenSel = null;
+    omenOffers = null;
     RS.Audio.uiClose();
     if (RS.LootUI.onClose) RS.LootUI.onClose();
   }
@@ -582,6 +609,9 @@
     if (!loot) return;
     const inv = loot.inv;
     const con = state.container;
+    // Field-omen offers are rebuilt fresh every render, so walking off the
+    // fire, closing the sheet or any eligibility loss strips them at once.
+    omenOffers = {};
 
     // Area mode re-derives its source list fresh on every render, so emptied,
     // walked-away or stale piles drop out of the sheet by themselves.
@@ -768,6 +798,12 @@
           if (def.unidentified && RS.Sockets) {
             const hasScroll = RS.Sockets.countRaidScrolls(inv) > 0;
             btns += '<button class="lr-btn gold" type="button" data-act="identify" data-i="' + i + '"' + (hasScroll ? '' : ' disabled title="Need Scroll of Identify"') + '>IDENTIFY</button>';
+            // Field omen: only offered at a genuine current Wayfarer rest, and
+            // the button carries the pack index only — never the hidden id.
+            if (RS.Sockets.canReadOmenInRaid && RS.Sockets.canReadOmenInRaid(loot, i, st.id)) {
+              omenOffers[i] = { stack: st, id: st.id, loot: loot, world: loot.world, player: loot.player };
+              btns += '<button class="lr-btn ghost" type="button" data-act="read-omen" data-i="' + i + '" title="Glance the veil\u2019s socket omen beside the Wayfarer fire">READ OMEN</button>';
+            }
           }
           if (def.cat === 'consumable' && (def.heal || def.restoreMana || def.restorePrayer || def.restoreStamina || def.teleport)) {
             const canUse = loot.canUse('pack', i);
@@ -801,14 +837,23 @@
             btns += '<button class="lr-btn ' + (rChk.ok ? 'gold' : 'locked') + '" type="button" data-act="reclaim" data-i="' + i + '" data-id="' + st.id + '"' + rTitle + '>RECLAIM</button>';
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
+          let meta = '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '') + ' · ' + Items.summary(def);
+          if (omenSel && omenSel.stack === st) {
+            if (RS.Sockets && RS.Sockets.canReadOmenInRaid && RS.Sockets.canReadOmenInRaid(loot, i, st.id)) {
+              meta += ' · <span class="lr-omen-cue" role="status">SOCKET OMEN · ' + OMEN_CUE_TEXT[omenSel.band] + '</span>';
+            } else {
+              omenSel = null; // left the rest or lost eligibility — cue dies here
+            }
+          }
           html += rowHtml(def, st.count, {
-            meta: '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '') + ' · ' + Items.summary(def),
+            meta: meta,
             buttons: btns,
             showLock: true,
           });
         }
       }
     }
+    if (omenSel && inv.items.indexOf(omenSel.stack) === -1) omenSel = null;
     el.list.innerHTML = html;
 
     // Capacity footer
