@@ -342,7 +342,8 @@
   }
 
   // Open the lore journal sheet for a read note. `firstTime` controls the
-  // kicker/XP line; the XP itself was already awarded by the loot system.
+  // kicker/XP line; `xpAwarded` is the actual Scavenging credited delta the
+  // loot system measured (post multipliers/cap/rounding), already awarded.
   function openLore(info, firstTime, xpAwarded) {
     if (!el.loreModal || !info) return;
     state.lore = info;
@@ -360,9 +361,16 @@
         el.loreXp.textContent = '+' + xpAwarded + ' Scavenging XP awarded · saved to your journal log';
         el.loreXp.classList.add('fresh');
         el.loreXp.classList.remove('repeat');
+      } else if (firstTime && (info.xp || 0) > 0) {
+        // First read of an XP-bearing note that credited zero (e.g. the
+        // skill is already capped): truthful new-entry line with no positive
+        // claim, and never the clue-only classification.
+        el.loreXp.textContent = 'New journal entry — no Scavenging XP credited';
+        el.loreXp.classList.remove('fresh');
+        el.loreXp.classList.add('repeat');
       } else if (firstTime) {
-        // First read of a clue-only note (xp 0): truthful new-entry line,
-        // never the false repeat label.
+        // First read of a genuine clue-only note (xp 0): truthful new-entry
+        // line, never the false repeat label.
         el.loreXp.textContent = 'New journal entry — clue note, no XP awarded';
         el.loreXp.classList.remove('fresh');
         el.loreXp.classList.add('repeat');
