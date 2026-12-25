@@ -1062,9 +1062,12 @@
         return true;
       };
       const cx = e.x + Math.cos(ang) * probeR0, cy = e.y + Math.sin(ang) * probeR0;
+      const lx = e.x + Math.cos(ang - wingAng) * probeR0, ly = e.y + Math.sin(ang - wingAng) * probeR0;
+      const rx = e.x + Math.cos(ang + wingAng) * probeR0, ry = e.y + Math.sin(ang + wingAng) * probeR0;
+      // Clear radial paths can still leave a wing cut off from the gap.
       if (!segLegal(e.x, e.y, cx, cy) ||
-          !segLegal(e.x, e.y, e.x + Math.cos(ang - wingAng) * probeR0, e.y + Math.sin(ang - wingAng) * probeR0) ||
-          !segLegal(e.x, e.y, e.x + Math.cos(ang + wingAng) * probeR0, e.y + Math.sin(ang + wingAng) * probeR0)) return;
+          !segLegal(e.x, e.y, lx, ly) || !segLegal(e.x, e.y, rx, ry) ||
+          !segLegal(cx, cy, lx, ly) || !segLegal(cx, cy, rx, ry)) return;
       const wingDmg = Math.round((pat.dmg || 30) * (e.dmgMul || 1));
       e._activeCastLabel = '⚔ ' + pat.name;
       e._activeCastT = dur + 0.35;
