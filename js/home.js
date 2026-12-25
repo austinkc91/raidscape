@@ -1804,7 +1804,11 @@
   function doTemper(id) {
     if (!RS.Crafting || !RS.Crafting.temper) return;
     const res = RS.Crafting.temper(id);
-    if (!res.ok) { RS.Audio.deny(); return; }
+    if (!res.ok) {
+      RS.Audio.deny();
+      showCampToast('Could not temper — ' + (res.reason || 'the save transaction was refused') + '. Nothing changed; try again.', 'warn');
+      return;
+    }
     state.craftSeq += 1;
     const seq = state.craftSeq;
     state.crafted = { id: 'temper:' + id, out: id, count: 1, xp: res.xp, seq: seq };
@@ -1929,7 +1933,11 @@
   function doCraft(id, times) {
     if (!RS.Crafting) return;
     const res = RS.Crafting.craft(id, times || 1);
-    if (!res.ok) { RS.Audio.deny(); return; }
+    if (!res.ok) {
+      RS.Audio.deny();
+      showCampToast('Could not craft — ' + (res.reason || 'the bank transaction was refused') + '. Nothing changed; try again.', 'warn');
+      return;
+    }
     state.craftSeq += 1;
     const seq = state.craftSeq;
     state.crafted = { id: id, out: res.out, count: res.count, xp: res.xp, seq: seq };
