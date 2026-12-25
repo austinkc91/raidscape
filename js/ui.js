@@ -1326,6 +1326,10 @@
     // Sentinel keys distinct from the empty no-target key so the next HUD render
     // reconciles (hides) a stale interaction prompt/touch button after a world or floor transition.
     cache.ipKey = null; cache.ipFill = -1; cache.interactBtnKey = null; cache.interactProg = -1; cache.healKey = '';
+    // Force the mobile gather tradeoff cue hidden across world/floor/death
+    // transitions so no stale preview survives a reset.
+    cache.gatherCueKey = '';
+    if (cache.gatherCue) cache.gatherCue.classList.add('hidden');
     cache.buffKey = ''; cache.buffTime = ''; cache.buffFrac = -1; cache.buffLow = null; cache.buffSub = '';
     cache.restKey = ''; cache.restSub = '';
     cache.contractKey = ''; cache.contractTitle = ''; cache.contractCount = '';
@@ -3886,6 +3890,70 @@
         } else if (cache.interactProg !== -1) {
           cache.interactProg = -1;
           el.interactBtn.style.setProperty('--prog', '0');
+        }
+        // Mobile-only Quick/Quiet harvest tradeoff cue: read-only relative
+        // wording (no seconds, no numeric noise/radius) in a
+        // pointer-events:none informational child anchored just outside this
+        // button, reusing one cached node (no stale repeated DOM). Shown only
+        // before acting on an accessible quick/quiet node under touch UI;
+        // hidden while searching, ordinary, locked, no-near, dead or
+        // transitioning. Never changes the action, hit target or saves.
+        const coarseTouch = !!(document.body && document.body.classList &&
+          document.body.classList.contains('touch-ui'));
+        const gatherCueStyle = (coarseTouch && !searching && near && near.isNode &&
+          !locked && !nodeBlocked &&
+          (near.gatherStyle === 'quick' || near.gatherStyle === 'quiet'))
+          ? near.gatherStyle : '';
+        if (cache.gatherCueKey !== gatherCueStyle) {
+          cache.gatherCueKey = gatherCueStyle;
+          if (!gatherCueStyle) {
+            if (cache.gatherCue) cache.gatherCue.classList.add('hidden');
+          } else {
+            let cue = cache.gatherCue;
+            if (!cue) {
+              cue = document.createElement('span');
+              cue.id = 'gather-tradeoff';
+              cue.setAttribute('aria-hidden', 'true');
+              const cs = cue.style;
+              cs.position = 'fixed';
+              cs.left = '0px';
+              cs.top = '0px';
+              cs.whiteSpace = 'nowrap';
+              cs.pointerEvents = 'none';
+              cs.fontFamily = 'var(--mono), Georgia, serif';
+              cs.fontSize = '10px';
+              cs.fontWeight = '800';
+              cs.lineHeight = '1.1';
+              cs.letterSpacing = '.08em';
+              cs.color = '#ffe2c8';
+              cs.background = 'rgba(11,16,22,.78)';
+              cs.border = '1px solid rgba(255,150,75,.55)';
+              cs.borderRadius = '999px';
+              cs.padding = '3px 7px';
+              cs.textShadow = '0 1px 2px #000';
+              cs.zIndex = '11';
+              el.interactBtn.appendChild(cue);
+              cache.gatherCue = cue;
+            }
+            cue.setAttribute('data-gather-tradeoff', gatherCueStyle);
+            cue.textContent = gatherCueStyle === 'quick' ? 'FASTER · LOUDER' : 'SLOWER · QUIETER';
+            cue.classList.remove('hidden');
+          }
+        }
+        // Re-anchor above the live button rect while visible so the cue
+        // tracks the touch layout at any viewport (button position changes
+        // with width/height) without stale offsets.
+        if (gatherCueStyle && cache.gatherCue && el.interactBtn &&
+            typeof el.interactBtn.getBoundingClientRect === 'function') {
+          const br = el.interactBtn.getBoundingClientRect();
+          const lx = Math.round(br.left + br.width / 2), ty = Math.round(br.top - 27);
+          const anchor = lx + ':' + ty;
+          if (cache.gatherCueAnchor !== anchor) {
+            cache.gatherCueAnchor = anchor;
+            cache.gatherCue.style.left = lx + 'px';
+            cache.gatherCue.style.top = ty + 'px';
+            cache.gatherCue.style.transform = 'translateX(-50%)';
+          }
         }
       }
 
