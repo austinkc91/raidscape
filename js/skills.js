@@ -800,6 +800,7 @@
   function showNextBanner(ctx) {
     if (!el.banner || !levelQueue.length) return;
     if (extractingNow()) return; // deferred until the extraction channel ends
+    if (actionNoticeFocused()) return; // parked behind a real active warning
     // Sequential HUD notifications: hold the level-up until any discovery /
     // region / world-event banner has finished its beat.
     if (RS.UI && RS.UI.noticeFree && !RS.UI.noticeFree('levelup')) return;
@@ -829,14 +830,24 @@
     }
   }
 
+  // Read-only mirror of the native UI warning authority (Siren Crosswind
+  // windup on the same live world/player/raid). Never invents a warning flag.
+  function actionNoticeFocused() {
+    return !!(RS.UI && RS.UI.isActionNoticeFocused && RS.UI.isActionNoticeFocused());
+  }
+
   function update(dt, ctx) {
     ctx = ctx || {};
     if (pendingTimer > 0) {
       pendingTimer -= dt;
       if (pendingTimer <= 0) flushPending(ctx);
     }
-    if (bannerActive && extractingNow()) {
-      // Hold the level-up banner (hidden via body.extract-channeling) until extraction ends.
+    const focusPark = bannerActive && actionNoticeFocused();
+    if (el.banner) el.banner.style.visibility = focusPark ? 'hidden' : '';
+    if (bannerActive && (extractingNow() || focusPark)) {
+      // Hold the level-up banner (hidden via body.extract-channeling, or parked
+      // in place behind a real active warning) with its timer paused until it
+      // can show again — identical content, exact remaining time, once.
     } else if (bannerActive) {
       bannerTimer -= dt;
       if (bannerTimer <= 0.34 && !bannerOut && el.banner) {
@@ -845,7 +856,7 @@
       }
       if (bannerTimer <= 0) hideBanner();
     }
-    if (!bannerActive && levelQueue.length) showNextBanner(ctx);
+    if (!bannerActive && levelQueue.length && !actionNoticeFocused()) showNextBanner(ctx);
     if (dirty) {
       saveT += dt;
       if (saveT >= 1.5) {
