@@ -1140,12 +1140,19 @@
     const kind = enemy.kind || (enemy.def && enemy.def.kind) || '';
     if (!kind) return;
     let dirty = false;
+    // Announcements are earned only by an ACTUAL durable write. Collect them
+    // during the pass and release them after the save result is known; on a
+    // quota refusal the counters roll back exactly, so the next genuine kill
+    // re-earns the credit once instead of a false success leaking first.
+    const pendingMsgs = [];
+    const undo = []; // {qSt, key, had} — exact pre-mutation step counters
+    let createdSteps = null; // quest state whose empty steps map we created
     for (let i = 0; i < QUESTS.length; i++) {
       const q = QUESTS[i];
       if (q.regionId && q.regionId !== regionId) continue;
       const qSt = rawQuest(q.id);
       if (!qSt || qSt.status !== 'in_progress') continue;
-      if (!qSt.steps) qSt.steps = {};
+      if (!qSt.steps) { qSt.steps = {}; createdSteps = qSt; }
       // Per-quest change flag: only a quest whose own step changed on this
       // death may announce newly-ready. The aggregate `dirty` still drives the
       // single save, but must never re-announce an unrelated already-ready
@@ -1156,20 +1163,46 @@
         if ((s.kind === 'kill_kind' || s.kind === 'kill_named') && s.enemyKind === kind && stepUnlocked(q, qSt, s)) {
           const prev = stepProgress(q, qSt, s);
           if (prev < s.goal) {
+            undo.push({ qSt, key: s.id, had: qSt.steps[s.id] });
             qSt.steps[s.id] = prev + 1;
             dirty = true;
             questChanged = true;
             if (prev + 1 >= s.goal) {
-              notifyRaid('Quest step done: ' + q.title + ' — ' + s.label);
+              pendingMsgs.push('Quest step done: ' + q.title + ' — ' + s.label);
             }
           }
         }
       }
       if (questChanged && allStepsDone(q, qSt)) {
-        notifyRaid('Quest ready to turn in: ' + q.title + ' (Return to ' + q.giverName + ')');
+        pendingMsgs.push('Quest ready to turn in: ' + q.title + ' (Return to ' + q.giverName + ')');
       }
     }
-    if (dirty) RS.Save.save();
+    if (!dirty) return;
+    if (RS.Save.txOpen && RS.Save.txOpen()) {
+      // An open turn-in transaction owns the single durable write (txCommit);
+      // queue the announcements so they release only if that write succeeds,
+      // and drop with the rolled-back profile if it aborts.
+      for (let m = 0; m < pendingMsgs.length; m++) {
+        const msg = pendingMsgs[m];
+        RS.Save.txDefer(function () { notifyRaid(msg); });
+      }
+      return;
+    }
+    if (RS.Save.save() === false) {
+      // Genuine storage refusal: restore the exact pre-kill counters (status
+      // derives from steps, so it reverts too) and tell the truth instead of
+      // publishing an unqualified durable success. The next matching kill is
+      // an ordinary retry that writes and announces once.
+      for (let u = undo.length - 1; u >= 0; u--) {
+        const e = undo[u];
+        if (e.had === undefined) delete e.qSt.steps[e.key];
+        else e.qSt.steps[e.key] = e.had;
+      }
+      if (createdSteps && Object.keys(createdSteps.steps).length === 0) delete createdSteps.steps;
+      notifyRaid('Quest progress not saved — storage full or unavailable. Your last kill was not recorded; defeat the target again to retry.');
+    } else {
+      for (let m = 0; m < pendingMsgs.length; m++) notifyRaid(pendingMsgs[m]);
+    }
   }
 
   // Legacy Haven reach_loc steps are authored in the original world's
