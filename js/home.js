@@ -2686,7 +2686,7 @@
       for (let i = 0; i < offers.length; i++) {
         const o = offers[i];
         offerBtns += '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-assign" data-slayer-task="' + o.id + '">' +
-          'Accept: ' + escHub(o.title) + '<br><span class="hub-muted-note">' + o.area + ' · ' + o.goal + ' kills · +' + o.xpPerKill + ' Slayer XP/kill<br>' +
+          'Accept: ' + escHub(o.title) + '<br><span style="font-size:11.5px;color:inherit">' + o.area + ' · ' + o.goal + ' kills · +' + o.xpPerKill + ' Slayer XP/kill<br>' +
           '+' + o.bonusXp + ' Bonus Slayer XP · +' + o.points + ' pts · +' + o.coins + ' gp</span>' +
         '</button>';
       }
