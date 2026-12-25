@@ -185,11 +185,65 @@
     world._addCollider({ x: ped.x, y: ped.y - 6, r: recipe.pedR || 14 });
     world.landmarkFx.push({ type: 'shrine', x: site.x, y: site.y, color: recipe.glow, name: recipe.name });
   }
+  // Stormfang — Salt Lantern Wayfarer's Rest: one deliberate physically visible
+  // native stone-ring campfire on the sheltered Siren's Road final approach to
+  // Salt Lantern, off but reachable from the road. Deterministic bounded scan
+  // (no RNG draws), fails closed when the authored identity/geometry is absent
+  // or every candidate slot is unsafe — never a pretend shelter in blocked land.
+  function addStormSaltLanternRestFire(world){
+    if(regionId(world)!=='storm'||world.w!==48000||world.h!==32000)return;
+    const p=profileOf(world);
+    if(!p||p.id!=='storm'||world.campfires.length)return; // never duplicate on re-dress
+    const matches=(p.transitRoutes||[]).filter(r=>r&&r.id==='storm-siren-salt-lantern-fork');
+    if(matches.length!==1)return; // unique authored fork only
+    const route=matches[0];
+    if(route.destinationPlaceId!=='storm-extract'||!(p.places||[]).some(q=>q&&q.id==='storm-extract'))return;
+    const sp=route.shelteredPoints;
+    if(!Array.isArray(sp)||sp.length<2)return;
+    const s=sp[sp.length-2],e=sp[sp.length-1];
+    if(!Array.isArray(s)||!Array.isArray(e)||s[0]!==16924||s[1]!==21962||e[0]!==17180||e[1]!==23976)return;
+    const dx=e[0]-s[0],dy=e[1]-s[1],len=Math.hypot(dx,dy);
+    if(!(len>0))return;
+    const safe=(x,y)=>!!(RS.DangerZones&&RS.DangerZones.tierNameAt(x,y,world.dangerZones)==='safe');
+    const clear=(x,y,r)=>!world.isBlocked(x,y,r);
+    for(let ti=4;ti<=13;ti++){ // t=.20…(.05)…=.65 of the last sheltered leg
+      const t=ti/20,ax=s[0]+dx*t,ay=s[1]+dy*t;
+      for(const side of[-1,1]){
+        for(let off=220;off<=500;off+=40){ // either side, 220…500 by 40
+          const x=ax-dy/len*side*off,y=ay+dx/len*side*off;
+          if(x<=160||y<=160||x>=world.w-160||y>=world.h-160)continue;
+          if(!clear(x,y,155)||!safe(x,y))continue; // body155 clear + native risk center
+          if(Math.hypot(x-e[0],y-e[1])<700)continue; // gate
+          if(localDistanceToPath([route.nominalPoints||[]],x,y)<600)continue; // exposed nominal branch
+          if(localDistanceToPath(world.paths,x,y)<190)continue; // every road
+          let ring=true;
+          for(let k=0;k<16&&ring;k++){ // full native safe ring
+            const a=k*Math.PI/8,px=x+132*Math.cos(a),py=y+132*Math.sin(a);
+            if(!safe(px,py)||!clear(px,py,25))ring=false;
+          }
+          if(!ring)continue;
+          const ux=(ax-x)/off,uy=(ay-y)/off; // radius-25 approach leg→ring
+          let approach=true;const n=Math.ceil(off/20);
+          for(let j=0;j<=n&&approach;j++){const f=j/n;
+            if(!clear(ax+((x+ux*72)-ax)*f,ay+((y+uy*72)-ay)*f,25))approach=false;}
+          if(!approach)continue;
+          let crowded=false;
+          for(const c of world.containers.concat(world.nodes))
+            if(Math.hypot(c.x-x,c.y-y)<190+(c.r||0)){crowded=true;break;}
+          if(crowded)continue;
+          if((p.camps||[]).some(c=>c&&Math.hypot(c.x-x,c.y-y)<600+(c.radius||0)))continue;
+          world._addFire('props/campfire-stone-ring',x,y,.46,'campfire',.84,{smoke:true,safeR:132});
+          return; // exactly one native rest fire
+        }
+      }
+    }
+  }
   function dressScenery(world){
     const p=profileOf(world);if(!p||!RS.ContinentLandmarks?.dress)return [];
     const free=(x,y,r=24)=>x>100&&y>100&&x<world.w-100&&y<world.h-100&&!world.isBlocked(x,y,r);
     const result=RS.ContinentLandmarks.dress(world,p,{free,localDistanceToPath});
     placeVeilEchoes(world);
+    addStormSaltLanternRestFire(world);
     world.sortedProps=world.props.slice().sort((a,b)=>a.sortY-b.sortY);
     return result;
   }
