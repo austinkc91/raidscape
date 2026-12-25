@@ -289,6 +289,14 @@
     // Center coordinates are exactly from the approved design, not inferred
     // from image pixels; button coordinates use the same atlas bounds.
     const [W,H]=D.manifest.worldBounds;
+    // Requested native origin (local-map current region). The genuine
+    // Isle↔Haven alias denotes the same represented region. Any other id the
+    // continent atlas does not represent (legacy Crypts/Foundry worlds) keeps
+    // the deterministic Haven fallback *selection*, but is never synthesized
+    // into a Haven route origin for the whole atlas session.
+    const requestedOrigin=typeof options.selectedId==='string'&&options.selectedId?options.selectedId:null;
+    const requestedAtlasId=requestedOrigin==='isle'?'haven':requestedOrigin;
+    const unrepresentedOrigin=!!(requestedOrigin&&!D.getRegion(requestedAtlasId));
     let selected=D.getRegion(options.selectedId)?options.selectedId:'haven',detailMode=false,chosenPlace=null;
     // Whispered wayfinder route row: read-only planning hint from this atlas's
     // starting region (local-map current region, or Haven for the home picker)
@@ -298,6 +306,17 @@
     function routeRender(){
       const G=RS.ContinentTravelGraph;
       if(!G||typeof G.routePlan!=='function'){routeRow.hidden=true;return;}
+      if(unrepresentedOrigin){
+        // The player's real origin is a legacy region that is not on the
+        // continent atlas. Truthful unavailable notice instead of a fabricated
+        // Haven origin, for every selected destination this session.
+        let name=null;
+        try{const lr=RS.Regions&&typeof RS.Regions.get==='function'?RS.Regions.get(requestedOrigin):null;name=lr&&lr.name?String(lr.name):null;}catch(e){name=null;}
+        routeRow.hidden=false;
+        routeRow.textContent='Route guidance unavailable'+(name?' \u2014 '+name:'')+' is not on the continent atlas; travel from this local region is planned in-game, not here.';
+        routeRow.dataset.state='unavailable';
+        return;
+      }
       routeRow.hidden=false;
       const here=D.getRegion(selected);
       if(selected===startId){routeRow.textContent='No travel needed — '+here.name+' is this map\u2019s starting region.';routeRow.dataset.state='here';return;}
