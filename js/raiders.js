@@ -586,6 +586,8 @@
     const baseHit = RS.Enemy.prototype.hit;
     e.hit = function (dmg, ang, c, hitX, hitY) {
       if (!this.alive) return false;
+      // Provocation can switch a neutral channeler to fight or flee before damage lands.
+      const satchelChannel = liveSatchelChannel(this);
       this.provoked = true;
       // Native provocation instantly ends any earned wary truce (below logic untouched).
       if (this.stormTruceT > 0 || this.stormAidWatch) {
@@ -614,7 +616,15 @@
         this.lootProgress = 0;
         this.targetContainer = null;
       }
-      return baseHit.call(this, dmg, ang, c, hitX, hitY);
+      const killed = baseHit.call(this, dmg, ang, c, hitX, hitY);
+      // Genuine surviving player-side hit of >= 20% max HP on a channeled
+      // loaded rival spills one chest-derived stack. Lethal hits keep the
+      // native single death pack untouched (no duplicate parcel).
+      if (!killed && this.alive && satchelChannel &&
+          this.lastHitDamage >= Math.ceil(this.maxHp * 0.2)) {
+        trySpillSatchel(this, satchelChannel, c);
+      }
+      return killed;
     };
 
     const baseDie = RS.Enemy.prototype.die;
@@ -810,6 +820,136 @@
     return best;
   }
 
+  // ---- Loaded Rival — Spill Satchel -------------------------------------
+  // A rival that genuinely looted an ordinary container may be struck mid-
+  // extraction so one highest-value chest-derived bag stack lands in one
+  // native ordinary parcel. Only units this rival actually took from an
+  // ordinary chest are ever eligible (never seeded starter units), the move
+  // commits only after the native parcel verifiably exists, and refusal
+  // leaves the bag and the once-per-rival opportunity untouched.
+  function satchelOrdinarySource(con) {
+    return !!(con && !con.drop && !con.supplyDrop && !con.wildernessPileId &&
+      !con.journal && !con.portal && !con.broken && !con.isNode && !con.locked &&
+      !con.vaultBonus && !con.starterCache && !con.verdantJournalVault &&
+      !con.bossDrop && !con.wildyDrop && con.type !== 'keycache');
+  }
+
+  // Highest-value chest-derived stack still present in the live bag,
+  // capped by the real bag units. Deterministic: insertion order, strict >.
+  function satchelCandidates(r) {
+    const acq = r && r._satchelFrom;
+    if (!acq || !r.bag || !r.bag.length) return null;
+    let best = null;
+    for (const id in acq) {
+      const have = acq[id] || 0;
+      if (have <= 0) continue;
+      let units = 0;
+      for (let i = 0; i < r.bag.length; i++) {
+        if (r.bag[i].id === id) units += r.bag[i].count;
+      }
+      const moved = Math.min(have, units);
+      if (moved <= 0) continue;
+      const val = itemValue(id, moved);
+      if (!best || val > best.val) best = { id: id, units: moved, val: val };
+    }
+    return best;
+  }
+
+  function inRaiderExtractRange(r, zone) {
+    return Math.hypot(zone.x - r.x, zone.y - r.y) <= (zone.r || 95) * 0.7;
+  }
+
+  function currentOpenExtract(r, zone) {
+    return zone && zone === r.targetExtract && zone.open && state.raid &&
+      state.raid.state === 'active' && state.raid.zones && state.raid.zones.includes(zone);
+  }
+
+  // The cue and hit must agree even when progress lingers outside the portal.
+  function liveSatchelChannel(r) {
+    if (!r || !r.alive || r.removed || r.extracted || r._satchelSpilled ||
+        r.aiState !== 'extract' || !(r.extractProgress > 0 && r.extractProgress < r.extractDuration)) return null;
+    const zone = r.targetExtract;
+    return currentOpenExtract(r, zone) && inRaiderExtractRange(r, zone) ? zone : null;
+  }
+
+  function satchelOpportunity(r) {
+    return !!(liveSatchelChannel(r) && satchelCandidates(r));
+  }
+
+  // Deterministic bounded sampling near the rival: a legal, unsheltered,
+  // line-of-sight point inside the 80u recovery window.
+  function satchelDropPoint(r) {
+    const world = state.world;
+    if (!world) return null;
+    const rng = state.rng || Math.random;
+    const CU = RS.CombatUtil;
+    for (let tries = 0; tries < 64; tries++) {
+      const ang = rng() * TAU;
+      const dist = 32 + rng() * 44; // 32..76, inside the 80u window
+      const x = r.x + Math.cos(ang) * dist;
+      const y = r.y + Math.sin(ang) * dist;
+      if (world.isBlocked && world.isBlocked(x, y, 16)) continue;
+      if (world.campfireAt && world.campfireAt(x, y, 16)) continue;
+      if (world.riverNear && world.riverNear(x, y, 24) &&
+          !(world.onBridge && world.onBridge(x, y, 16))) continue;
+      if (world.lakeNear && world.lakeNear(x, y, 24)) continue;
+      if (CU && CU.losClear && !CU.losClear(world, r.x, r.y, x, y)) continue;
+      return { x: x, y: y };
+    }
+    return null;
+  }
+
+  // Commit path: one native noXp parcel, verified in the same realm's
+  // roster with the exact stack, then the bag units move. Any refusal
+  // (no parcel, mismatch, unsafe spot) returns false without mutating the
+  // bag and without consuming the once-per-rival-lifetime opportunity.
+  function trySpillSatchel(r, zone, c) {
+    if (!r || !r.alive || r.removed || r._satchelSpilled) return false;
+    if (!state.active || !state.world || !state.raid || !state.combat || !state.lootSys) return false;
+    if (c !== state.combat || c.raid !== state.raid || c.player !== state.player) return false;
+    if (c.world !== state.world || state.lootSys.world !== state.world) return false;
+    if (state.raiders.indexOf(r) < 0) return false;
+    if (!currentOpenExtract(r, zone)) return false;
+    const cand = satchelCandidates(r);
+    if (!cand) return false;
+    const pt = satchelDropPoint(r);
+    if (!pt) return false;
+    const ls = state.lootSys;
+    // Like a player drop, _spawnDrop can append before a visual hook throws.
+    const before = ls.containers.length;
+    let con;
+    try {
+      con = ls._spawnDrop(pt.x, pt.y, [{ id: cand.id, count: cand.units }],
+        Math.min(4, r.gearTier || 2), r.raiderName + ' Spilled Satchel', true);
+    } catch (err) {
+      con = null;
+    }
+    if (!con || !con.drop || !con.playerDropped || ls.containers.length !== before + 1 ||
+        ls.containers[before] !== con || !con.items || con.items.length !== 1 ||
+        !con.items[0] || con.items[0].id !== cand.id || con.items[0].count !== cand.units) {
+      ls.containers.splice(before);
+      return false;
+    }
+    // Parcel verified: move the exact units out of the live bag (never
+    // clones, never lost: the parcel is the moved stack itself).
+    let left = cand.units;
+    for (let i = r.bag.length - 1; i >= 0 && left > 0; i--) {
+      if (r.bag[i].id !== cand.id) continue;
+      const take = Math.min(left, r.bag[i].count);
+      r.bag[i].count -= take;
+      left -= take;
+      if (r.bag[i].count <= 0) r.bag.splice(i, 1);
+    }
+    const acq = r._satchelFrom || {};
+    acq[cand.id] = Math.max(0, (acq[cand.id] || 0) - cand.units);
+    r._satchelSpilled = true; // once per rival lifetime (per raid object)
+    say(r, 'Me satchel — it\'s spilling!', '#ffd166');
+    if (RS.Render && RS.Render.spawnFloat) {
+      RS.Render.spawnFloat('SPILL SATCHEL', r.x, r.y - 44, '#ffd166', 12);
+    }
+    return true;
+  }
+
   // ---- Helper: find a nearby non-raider monster to fight
   function findNearbyMonster(r, maxDist) {
     const list = state.combat ? state.combat.enemies : [];
@@ -989,11 +1129,18 @@
       // Take up to 4 items per search (prioritizing highest value)
       con.items.sort(function (a, b) { return itemValue(b.id, b.count) - itemValue(a.id, a.count); });
       const takeN = Math.min(con.items.length, Math.max(1, r.tierDef.bagCap - r.bag.length + 2));
+      const satchelSrc = satchelOrdinarySource(con);
       for (let i = 0; i < takeN; i++) {
         const it = con.items.shift();
         if (it) {
           mergeBagItem(r.bag, it.id, it.count || 1);
           took++;
+          if (satchelSrc) {
+            // Loaded Rival: chest-derived units only; starter bag seeds are
+            // never registered here and so can never be spilled.
+            if (!r._satchelFrom) r._satchelFrom = {};
+            r._satchelFrom[it.id] = (r._satchelFrom[it.id] || 0) + (it.count || 1);
+          }
         }
       }
     }
@@ -1229,8 +1376,7 @@
         r.aiState = 'roam';
       } else {
         r.targetExtract = ez;
-        const d = Math.hypot(ez.x - r.x, ez.y - r.y);
-        if (d > (ez.r || 95) * 0.7) {
+        if (!inRaiderExtractRange(r, ez)) {
           r.steer(dt, c, ez.x, ez.y, moveSpeed * 1.05);
           r.applyTurn(dt);
           return;
@@ -1775,6 +1921,29 @@
           ctx.arc(foot.x, foot.y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
           ctx.stroke();
         }
+      }
+
+      // Loaded Rival: actionable spill-satchel cue on a channeling loaded
+      // rival (gone once the opportunity is spent or the channel breaks).
+      if (satchelOpportunity(r)) {
+        ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+        const sw = ctx.measureText('SPILL SATCHEL').width + 12;
+        // Share the nameplate row on the roomier side, leaving speech above
+        // and keeping the badge away from the outer HUD on landscape screens.
+        const sideX = head.x < W / 2 ? px + pw + 5 : px - sw - 5;
+        const fits = sideX >= 4 && sideX + sw <= W - 4;
+        const sx = fits ? sideX : clamp(head.x - sw / 2, 4, W - sw - 4);
+        const sy = fits ? py + (ph - 14) / 2 : py + ph + 12;
+        ctx.fillStyle = 'rgba(14, 12, 18, 0.78)';
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(sx, sy, sw, 14, 4);
+        else ctx.rect(sx, sy, sw, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('SPILL SATCHEL', sx + sw / 2, sy + 7.5);
       }
 
       // Brief OSRS overhead speech bark
