@@ -255,6 +255,44 @@
     return pts;
   }
 
+  // Only the physical Stormfang approach has this road. Keep the seeded
+  // home waypoints intact so a blocked watch falls back to normal patrol.
+  function assignTempestWatch(world, camp) {
+    if (world.modifier?.id !== 'swarm' || world.region?.id !== 'storm' ||
+        world.continentProfile?.id !== 'storm' || camp.id !== 'storm-camp-2' ||
+        camp.x !== 24796 || camp.y !== 5020 || camp.radius !== 170 || camp.leash !== 930 ||
+        camp.room || !Array.isArray(world.paths)) return;
+    const elite = camp.members.find(e => e.rank === 'elite');
+    const champion = camp.members.find(e => e.rank === 'champion');
+    if (!elite || !champion) return;
+
+    const home = { x: camp.x, y: camp.y };
+    const east = { x: 25090.30, y: 5753.12 };
+    const west = { x: 24964.63, y: 5800.71 };
+    const distance = RS.ContinentRuntime?.localDistanceToPath;
+    if (!distance || !world.paths.some(line => Array.isArray(line) &&
+        line.every(pt => Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) &&
+        distance([line], east.x, east.y) < 1 && distance([line], west.x, west.y) < 1)) return;
+
+    // Sample the entire triangle and both spawn approaches with room for
+    // the body's radius and the turn before each waypoint.
+    const pad = Math.max(elite.r, champion.r) + 26;
+    function clear(a, b) {
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8) || 1;
+      for (let i = 0; i <= steps; i++) {
+        const x = a.x + (b.x - a.x) * i / steps;
+        const y = a.y + (b.y - a.y) * i / steps;
+        if (Math.hypot(x - home.x, y - home.y) + pad > camp.leash ||
+            world.isBlocked(x, y, pad) || world.campfireAt?.(x, y, pad)) return false;
+      }
+      return true;
+    }
+    if (!clear(elite, home) || !clear(champion, home) || !clear(home, east) ||
+        !clear(east, west) || !clear(west, home)) return;
+    elite.tempestWatch = [home, east, west];
+    champion.tempestWatch = [home, west, east];
+  }
+
   // Scale a camp roster to a headcount multiplier. Boss entries (the Lich and
   // lair bosses) stay unique, while the rest are distributed proportionally
   // so Monster Swarm's +40% grows the camp without cloning bosses.
@@ -632,6 +670,7 @@
     if (d <= Math.max(40, camp.radius * 0.2)) {
       this.state = 'patrol';
       this.wpIdx = this.waypoints.length ? Math.floor(Math.random() * this.waypoints.length) : 0;
+      if (this.tempestWatch) this.wpIdx = 0;
       this.wpWait = 0.5 + Math.random() * 1.4;
       this.wpT = 0;
       this.stuckCount = 0;
@@ -831,7 +870,8 @@
       }
       if (canSee) {
         this.alert(c, p.x, p.y);
-      } else if (this.camp && !this._eventTarget && (Math.hypot(this.x - this.camp.x, this.y - this.camp.y) > this.camp.radius + 90 ||
+      } else if (this.camp && !this._eventTarget && (Math.hypot(this.x - this.camp.x, this.y - this.camp.y) >
+          (this.tempestWatch ? this.camp.leash - this.r : this.camp.radius + 90) ||
           (this.camp.room && !inCampRoom(this.camp, this.x, this.y)))) {
         this.giveUpAndReturn();
       }
@@ -907,7 +947,7 @@
 
   Enemy.prototype.updatePatrol = function (dt, c) {
     const def = this.def;
-    const wps = this.waypoints;
+    const wps = this.tempestWatch || this.waypoints;
     if (!wps || wps.length === 0) { this.brake(dt, c); return; }
     const wp = wps[this.wpIdx % wps.length];
     const d = Math.hypot(wp.x - this.x, wp.y - this.y);
@@ -917,7 +957,14 @@
       this.face(this.angle + Math.sin(this.phase * 0.9) * 0.012);
       return;
     }
+    // Never skip a long leg and cut across unvalidated ground.
+    if (this.tempestWatch && (this.stuckCount > 2 || this.wpT > 15)) {
+      this.tempestWatch = null;
+      this.giveUpAndReturn();
+      return;
+    }
     if (d < 26 || this.stuckCount > 2) {
+      if (this.tempestWatch) this.wpT = 0;
       this.stuckCount = 0;
       this.detourT = 0;
       this.wpIdx = (this.wpIdx + 1) % wps.length;
@@ -925,7 +972,7 @@
       return;
     }
     this.wpT += dt;
-    if (this.wpT > 9) { this.wpT = 0; this.wpIdx = (this.wpIdx + 1) % wps.length; return; }
+    if (!this.tempestWatch && this.wpT > 9) { this.wpT = 0; this.wpIdx = (this.wpIdx + 1) % wps.length; return; }
     const sp = def.speed * (isHeavy(this.kind) ? 0.55 : 0.5);
     this.steer(dt, c, wp.x, wp.y, sp);
     this.face(Math.atan2(this.vy, this.vx));
@@ -1926,6 +1973,7 @@
         camp.spawnPlan.push({ type: type, x: spot.x, y: spot.y, rank: rank, affix: affix });
         self.enemies.push(en);
       }
+      assignTempestWatch(world, camp);
     }
 
     // Spawn one boss inside each marked lair. The boss patrols a ring inside
@@ -2672,6 +2720,7 @@
       camp.members.push(en);
       this.enemies.push(en);
     }
+    assignTempestWatch(this.world, camp);
   };
 
   Combat.prototype.spawnSpecialEnemy = function (kind, x, y, opts) {
